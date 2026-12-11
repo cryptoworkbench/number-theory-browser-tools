@@ -66,6 +66,7 @@
       'nav.rsa': 'RSA',
       'nav.fermat': "Fermat's Method",
       'nav.shor': "Shor's Algorithm",
+      'nav.lwe': 'Learning With Errors',
       'lang.label': 'Language',
       'theme.toggle': 'Toggle day and night mode'
     },

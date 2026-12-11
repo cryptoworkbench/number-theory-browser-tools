@@ -2394,6 +2394,7 @@ var PAGES = [
   { file: "RSA/rsa.html", dataFile: "assets/i18n/rsa.js", ns: "rsa", slug: "rsa" },
   { file: "Fermats Method/fermats-method.html", dataFile: "assets/i18n/fermats-method.js", ns: "fermat", slug: "fermats-method" },
   { file: "Shors Algorithm/shors-algorithm.html", dataFile: "assets/i18n/shors-algorithm.js", ns: "shor", slug: "shors-algorithm" },
+  { file: "Learning With Errors/learning-with-errors.html", dataFile: "assets/i18n/learning-with-errors.js", ns: "lwe", slug: "learning-with-errors" },
   { file: "QR Code/qr-code.html", dataFile: "assets/i18n/qr-code.js", ns: "qr", slug: "qr-code" }
 ];
 
