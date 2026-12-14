@@ -101,7 +101,10 @@
   .err-edit input[type="number"]:focus{ outline:none; }
   .err-edit button{ padding:4px 10px; font-size:.78rem; }
   .s-cell{ font-family:var(--font-mono); padding:3px 8px; min-width:2.6em; color:var(--role-special); background:var(--role-special-soft); border-color:transparent; }
-  .s-entries{ display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; vertical-align:middle; }
+  /* s = (x, y, z) above = (2, 4, 10): one grid, each value under its unknown */
+  #secretVec{ display:inline-grid; grid-template-columns:repeat(var(--s-cols, 9), auto); align-items:center; justify-items:center; gap:4px 4px; vertical-align:middle; }
+  #secretVec .s-comma{ justify-self:start; margin-left:-2px; }
+  #secretVec .s-msg{ grid-column:1 / -1; justify-self:start; margin-left:0; }
   /* up/down buttons inside a number field, as on Finite Groups' modulus field */
   .err-edit .n-spin > input[type="number"]{ -moz-appearance:textfield; appearance:textfield; padding-right:24px; }
   .err-msg{ color:var(--role-warn); font-size:.75rem; font-family:var(--font-sans); margin-left:6px; }
@@ -758,10 +761,20 @@ function renderSecret(){
   const hadFocus = !!(act && act.tagName === 'INPUT' && secretVec.contains(act));
   translateInto(secretHint, 'lwe.secretHint', { 0: state.q - 1 });
   secretVec.textContent = '';
-  appendParts(secretVec, ['s = ', ...unknownTuple(), ' = ']);
-  const box = el('span', 's-entries');
-  box.appendChild(document.createTextNode('('));
+  // Two rows on one grid, so every value sits under its unknown:
+  //   s = ( x , y , z  )
+  //     = ( 2 , 4 , 10 )
+  secretVec.style.setProperty('--s-cols', String(2 * state.n + 3));
+  const cell = (text, cls) => secretVec.appendChild(el('span', cls || 's-g', text));
+  cell('s', 's-g s-name'); cell('='); cell('(');
+  for (let j = 0; j < state.n; j++){
+    if (j) cell(',', 's-g s-comma');
+    appendParts(secretVec.appendChild(el('span', 's-g')), [unknownPart(j)]);
+  }
+  cell(')');
+  cell(''); cell('='); cell('(');
   state.s.forEach((x, j) => {
+    if (j) cell(',', 's-g s-comma');
     if (state.sEditing === j){
       const wrap = el('span', 'err-edit');
       const inp = document.createElement('input');
@@ -771,17 +784,15 @@ function renderSecret(){
       inp.setAttribute('aria-label', unknownText(j));
       wrap.appendChild(wrapSpin(inp, (by) => stepInput(inp, by, { bubbles: true })).box);
       wrap.appendChild(button('ghost s-rand', translate('lwe.errRandomize')));
-      box.appendChild(wrap);
-      if (state.sEditBad) box.appendChild(el('span', 'err-msg', translate('lwe.secretBound', { 0: state.q - 1 })));
+      secretVec.appendChild(wrap);
     } else {
       const bt = button('s-cell', String(x));
       bt.dataset.j = String(j);
-      box.appendChild(bt);
+      secretVec.appendChild(bt);
     }
-    if (j < state.s.length - 1) box.appendChild(document.createTextNode(','));
   });
-  box.appendChild(document.createTextNode(')'));
-  secretVec.appendChild(box);
+  cell(')');
+  if (state.sEditing >= 0 && state.sEditBad) secretVec.appendChild(el('span', 'err-msg s-msg', translate('lwe.secretBound', { 0: state.q - 1 })));
   if (hadFocus) focusSecretEditor(false);
 }
 
