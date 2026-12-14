@@ -96,6 +96,8 @@
     border-radius:var(--radius-ctl); padding:4px 8px; color:var(--text); font-family:var(--font-mono); font-size:.9rem; }
   .err-edit input[type="number"]:focus{ outline:none; }
   .err-edit button{ padding:4px 10px; font-size:.78rem; }
+  .s-cell{ font-family:var(--font-mono); padding:3px 8px; min-width:2.6em; color:var(--role-special); background:var(--role-special-soft); border-color:transparent; }
+  .s-entries{ display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; vertical-align:middle; }
   .err-msg{ color:var(--role-warn); font-size:.75rem; font-family:var(--font-sans); margin-left:6px; }
   table.eqs tr.is-pending .pubcell{ opacity:.45; animation:pending 1s ease-in-out infinite; }
   @keyframes pending{ 50%{ opacity:.8; } }
@@ -405,6 +407,7 @@
     <div class="key-box">
       <div><span class="kl" data-i18n="lwe.privateLabel">Alice's private key</span> <span class="vec k-secret" id="secretVec"></span></div>
     </div>
+    <p class="note eqs-hint" id="secretHint"></p>
     <p class="note eqs-hint" id="eqsHint"></p>
     <label class="check"><input type="checkbox" id="showErrors" checked> <span data-i18n="lwe.showErrors">Show the errors in the table</span></label>
     <div class="table-wrap"><table class="eqs" id="keyTable"></table></div>
@@ -531,7 +534,7 @@ const centered = (x, q) => { const r = mod(x, q); return r > q / 2 ? r - q : r; 
 // e = the errors Alice has chosen (private); ePub = the errors the published b already contains.
 // An edited error reaches ePub (and so the public key) PUB_DELAY ms later.
 const state = { n:3, v0:23, M:8, q:97, E:2, ch:'A', s:[], A:[], e:[], ePub:[], R:[], mode:[], sel:0,
-                editing:-1, editVal:'', editBad:false, noteBit:-1 };
+                editing:-1, editVal:'', editBad:false, sEditing:-1, sEditVal:'', sEditBad:false, noteBit:-1 };
 let data = null;                               // everything derived from state
 let pubTimer = 0;
 
@@ -560,7 +563,7 @@ function randomSubset(){
   do { row = Array.from({length:state.M}, () => Math.random() < 0.5); } while (!row.some(Boolean));
   return row;
 }
-function rollSecret(){ state.s = Array.from({length:state.n}, () => randomInt(1, state.q - 1)); }
+function rollSecret(){ state.s = Array.from({length:state.n}, () => randomInt(1, state.q - 1)); state.sEditing = -1; }
 function rollMatrix(){ state.A = Array.from({length:state.M}, () => Array.from({length:state.n}, () => randomInt(0, state.q - 1))); }
 function rollErrors(){ state.e = Array.from({length:state.M}, () => randomInt(-state.E, state.E)); state.editing = -1; flushPub(); }
 function rollSubsets(){ state.R = Array.from({length:BITS}, () => randomSubset()); }
@@ -768,7 +771,7 @@ function renderKeys(){
   const { q, exact, b } = data;
   const act = document.activeElement;
   const hadFocus = !!(act && act.tagName === 'INPUT' && keyTable.contains(act));
-  $('secretVec').textContent = 's = (' + unknowns().join(', ') + ') = ' + vec(state.s);
+  renderSecret();
   keyTable.textContent = '';
   keyTable.classList.toggle('hide-err', !showErrors.checked);
   const hr = el('tr');
@@ -812,6 +815,91 @@ function renderKeys(){
   if (hadFocus) focusEditor(false);
 }
 
+/* Alice's secret s: every entry is a button that opens an editor, like the errors */
+const secretVec = $('secretVec'), secretHint = $('secretHint');
+
+function renderSecret(){
+  const act = document.activeElement;
+  const hadFocus = !!(act && act.tagName === 'INPUT' && secretVec.contains(act));
+  translateInto(secretHint, 'lwe.secretHint', { 0: state.q - 1 });
+  secretVec.textContent = '';
+  secretVec.appendChild(document.createTextNode('s = (' + unknowns().join(', ') + ') = '));
+  const box = el('span', 's-entries');
+  box.appendChild(document.createTextNode('('));
+  state.s.forEach((x, j) => {
+    if (state.sEditing === j){
+      const wrap = el('span', 'err-edit');
+      const inp = document.createElement('input');
+      inp.type = 'number'; inp.className = 's-input'; inp.step = '1';
+      inp.min = '0'; inp.max = String(state.q - 1); inp.value = state.sEditVal;
+      inp.setAttribute('aria-label', unknowns()[j]);
+      wrap.appendChild(inp);
+      wrap.appendChild(button('ghost s-rand', translate('lwe.errRandomize')));
+      box.appendChild(wrap);
+      if (state.sEditBad) box.appendChild(el('span', 'err-msg', translate('lwe.secretBound', { 0: state.q - 1 })));
+    } else {
+      const bt = button('s-cell', String(x));
+      bt.dataset.j = String(j);
+      box.appendChild(bt);
+    }
+    if (j < state.s.length - 1) box.appendChild(document.createTextNode(','));
+  });
+  box.appendChild(document.createTextNode(')'));
+  secretVec.appendChild(box);
+  if (hadFocus) focusSecretEditor(false);
+}
+
+function focusSecretEditor(select){
+  const inp = secretVec.querySelector('.s-input');
+  if (!inp) return;
+  inp.focus();
+  if (select) inp.select();
+}
+
+function commitSecret(){
+  const txt = state.sEditVal.trim();
+  const v = Number(txt);
+  if (!/^[0-9]+$/.test(txt) || v > state.q - 1){
+    state.sEditBad = true;
+    renderSecret();
+    focusSecretEditor(false);
+    return;
+  }
+  const j = state.sEditing;
+  state.sEditing = -1;
+  state.sEditBad = false;
+  if (state.s[j] !== v){ state.s[j] = v; refresh(); }
+  else renderSecret();
+}
+
+secretVec.addEventListener('click', (ev) => {
+  const cell = ev.target.closest('.s-cell');
+  if (cell){
+    state.editing = -1; state.editBad = false;   // one editor at a time
+    state.sEditing = +cell.dataset.j;
+    state.sEditVal = String(state.s[state.sEditing]);
+    state.sEditBad = false;
+    renderKeys();
+    focusSecretEditor(true);
+    return;
+  }
+  if (ev.target.closest('.s-rand')){
+    // only fills the number field; Enter still has to confirm it
+    state.sEditVal = String(randomInt(1, state.q - 1));
+    state.sEditBad = false;
+    renderSecret();
+    focusSecretEditor(true);
+  }
+});
+secretVec.addEventListener('input', (ev) => {
+  if (ev.target.classList.contains('s-input')) state.sEditVal = ev.target.value;
+});
+secretVec.addEventListener('keydown', (ev) => {
+  if (!ev.target.classList.contains('s-input')) return;
+  if (ev.key === 'Enter'){ ev.preventDefault(); commitSecret(); }
+  else if (ev.key === 'Escape'){ state.sEditing = -1; state.sEditBad = false; renderSecret(); }
+});
+
 function focusEditor(select){
   const inp = keyTable.querySelector('.err-input');
   if (!inp) return;
@@ -839,6 +927,7 @@ function commitError(){
 keyTable.addEventListener('click', (ev) => {
   const cell = ev.target.closest('.err-cell');
   if (cell){
+    state.sEditing = -1; state.sEditBad = false;  // one editor at a time
     state.editing = +cell.dataset.i;
     state.editVal = String(state.e[state.editing]);
     state.editBad = false;

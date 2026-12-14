@@ -37,6 +37,8 @@
       pickE: 'Then, choose the error bound',
       eqsHeading: 'Alice’s equations and the errors she introduced',
       eqsHint: 'Click an error to edit it: a whole number from −{0} to {0}. Press Enter to confirm it.',
+      secretHint: 'Click an entry of s to edit it: a whole number from 0 to {0}. Press Enter to confirm it.',
+      secretBound: 'An entry of s must be a whole number from 0 to {0}.',
       errRandomize: 'Randomize',
       qBad: 'q must be a prime from {0} to {1}.',
       errBound: 'The error must be a whole number from −{0} to {0}.',
