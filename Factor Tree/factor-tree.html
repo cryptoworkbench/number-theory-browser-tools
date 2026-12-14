@@ -604,6 +604,7 @@
 <script src="../assets/nt-store.js"></script>
 <script src="../assets/nt-layout.js"></script>
 <script src="../assets/nt-i18n.js"></script>
+<script src="../assets/nt-undo.js"></script>
 <script src="../assets/i18n/site.js"></script>
 <script src="../assets/i18n/factor-tree.js"></script>
 <script src="../assets/site-header.js"></script>
@@ -615,6 +616,7 @@
   const { SHARED_PALETTE_KEY, SHARED_PALETTE_MAX, addToSharedPalette, clearSharedPalette, loadSharedPalette, readSharedPalette, removeFromSharedPalette, writeSharedPalette } = NT.store;
   const { BALANCED_MAX_N, assignTreeX, buildFactorTree, buildOverlapTree, flattenTree } = NT.layout;
   const { onLangChange, translate } = NT.i18n;
+  const { bindKeys: bindUndoKeys, create: createUndo } = NT.undo;
 
   // ---------- Elements ----------
   const addInput = document.getElementById('addInput');
@@ -639,10 +641,7 @@
 
   let mode = 'classic';
   let views = [];
-  const HISTORY_MAX = 100;
   let paletteList = [];
-  const paletteHistory = { undo:[], redo:[] };
-  const workHistory = { undo:[], redo:[] };
   let drag = null;
   let dragJustEnded = false;
   const MIRROR_MS = 450;
@@ -884,53 +883,27 @@
   // Snapshots are the palette's ascending number list, held in memory for
   // this page load only. Undo and Redo restore one through
   // NT.store.writeSharedPalette, then reconcile the circles to it.
-  function syncHistoryButtons(){
-    paletteUndoBtn.disabled = paletteHistory.undo.length === 0;
-    paletteRedoBtn.disabled = paletteHistory.redo.length === 0;
-    workUndoBtn.disabled = workHistory.undo.length === 0;
-    workRedoBtn.disabled = workHistory.redo.length === 0;
-  }
-
-  function pushCapped(stack, snapshot){
-    stack.push(snapshot);
-    if(stack.length > HISTORY_MAX) stack.shift();
-  }
-
   function sameList(a, b){
     return a.length === b.length && a.every((v, i)=> v === b[i]);
   }
 
+  const paletteHistory = createUndo({
+    undoBtn: paletteUndoBtn, redoBtn: paletteRedoBtn,
+    current: ()=> paletteList.slice(),
+    same: sameList,
+    restore: snap=>{
+      const list = writeSharedPalette(snap);
+      if(list) syncPalette(list, false);
+      setMessage(null);
+    }
+  });
   // Called after a palette gesture has synced: before is the list as it was
-  // beforehand. A gesture that changed nothing is not an undo step.
-  function recordPalette(before){
-    if(sameList(before, paletteList)) return;
-    pushCapped(paletteHistory.undo, before);
-    paletteHistory.redo.length = 0;
-    syncHistoryButtons();
-  }
+  // beforehand.
+  const recordPalette = paletteHistory.record;
+  const clearPaletteHistory = paletteHistory.clear;
 
-  function clearPaletteHistory(){
-    paletteHistory.undo.length = 0;
-    paletteHistory.redo.length = 0;
-    syncHistoryButtons();
-  }
-
-  function stepPalette(from, to, button, partner){
-    if(from.length === 0) return;
-    pushCapped(to, paletteList.slice());
-    const list = writeSharedPalette(from.pop());
-    if(list) syncPalette(list, false);
-    setMessage(null);
-    syncHistoryButtons();
-    if(button.disabled) partner.focus();
-  }
-
-  paletteUndoBtn.addEventListener('click', ()=>{
-    stepPalette(paletteHistory.undo, paletteHistory.redo, paletteUndoBtn, paletteRedoBtn);
-  });
-  paletteRedoBtn.addEventListener('click', ()=>{
-    stepPalette(paletteHistory.redo, paletteHistory.undo, paletteRedoBtn, paletteUndoBtn);
-  });
+  paletteUndoBtn.addEventListener('click', ()=>{ paletteHistory.step(true); });
+  paletteRedoBtn.addEventListener('click', ()=>{ paletteHistory.step(false); });
 
   syncPalette(loadSharedPalette(), false);
   if(document.fonts) document.fonts.ready.then(sizePaletteCells);
@@ -1619,55 +1592,28 @@
     setMessage(null);
   }
 
-  function pushWork(stack, snapshot){
-    stack.push(snapshot);
-    if(stack.length > HISTORY_MAX) stack.shift();
-  }
-
-  // before is the snapshot taken ahead of a gesture; a gesture that changed
-  // nothing (a refused drop, the bin branch of a drag) is not an undo step.
-  function recordWork(before){
-    if(before === snapshotWork()) return;
-    pushWork(workHistory.undo, before);
-    workHistory.redo.length = 0;
-    syncHistoryButtons();
-  }
+  // A gesture that changed nothing (a refused drop, the bin branch of a
+  // drag) is not an undo step.
+  const workHistory = createUndo({
+    undoBtn: workUndoBtn, redoBtn: workRedoBtn,
+    current: snapshotWork,
+    restore: restoreWork
+  });
 
   function trackWork(gesture){
     const before = snapshotWork();
     const result = gesture();
-    recordWork(before);
+    workHistory.record(before);
     return result;
   }
 
-  function stepWork(from, to, button, partner){
-    if(drag || from.length === 0) return;
-    pushWork(to, snapshotWork());
-    restoreWork(from.pop());
-    syncHistoryButtons();
-    if(button.disabled) partner.focus();
-  }
-
-  function undoWork(){ stepWork(workHistory.undo, workHistory.redo, workUndoBtn, workRedoBtn); }
-  function redoWork(){ stepWork(workHistory.redo, workHistory.undo, workRedoBtn, workUndoBtn); }
+  function undoWork(){ if(!drag) workHistory.step(true); }
+  function redoWork(){ if(!drag) workHistory.step(false); }
   workUndoBtn.addEventListener('click', undoWork);
   workRedoBtn.addEventListener('click', redoWork);
 
-  // Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z or Ctrl+Y redoes the area; typing in
-  // a field keeps the browser's own text undo.
-  document.addEventListener('keydown', e=>{
-    if(!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing || drag) return;
-    const t = e.target;
-    if(t && (t.isContentEditable || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
-    const k = String(e.key).toLowerCase();
-    if(k === 'z' && !e.shiftKey){
-      e.preventDefault();
-      undoWork();
-    } else if((k === 'z' && e.shiftKey) || (k === 'y' && e.ctrlKey)){
-      e.preventDefault();
-      redoWork();
-    }
-  });
+  // Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z or Ctrl+Y redoes the area.
+  bindUndoKeys({ undo: undoWork, redo: redoWork, blocked: ()=> !!drag });
 
   // ---------- Compose trees ----------
   // Dropping a palette circle m onto the card of n, or the card of m onto

@@ -740,6 +740,7 @@
 <script src="../assets/nt-store.js"></script>
 <script src="../assets/nt-layout.js"></script>
 <script src="../assets/nt-i18n.js"></script>
+<script src="../assets/nt-undo.js"></script>
 <script src="../assets/i18n/site.js"></script>
 <script src="../assets/i18n/venn-diagram.js"></script>
 <script src="../assets/site-header.js"></script>
@@ -752,6 +753,7 @@
   const { SHARED_AB_KEY, SHARED_PALETTE_KEY, SHARED_PALETTE_MAX, SHARED_PALETTE_MAX_N, addToSharedPalette, clearSharedPalette, loadSharedPalette, readABParams, readMigrating, readSharedAB, readSharedPalette, removeFromSharedPalette, writeSharedAB, writeSharedPalette } = NT.store;
   const { BALANCED_MAX_N, assignOverlapX, assignTreeX, buildFactorTree, buildOverlapTree, computeNestedLayout, flattenOverlap, flattenTree } = NT.layout;
   const { getLang, onLangChange, translate, translateInto } = NT.i18n;
+  const { bindKeys: bindUndoKeys, create: createUndo } = NT.undo;
 
   /* ---------- number theory ---------- */
 
@@ -823,10 +825,9 @@
   // fed by the Sieve of Eratosthenes), kept ascending, duplicates allowed.
   var PRIMES = buildPalette(26);
   var palette = loadSharedPalette();
-  // Undo/Redo stacks, in memory for this page load only: the palette's hold
-  // number lists; each circle mode's own diagram history lives on its ctx.
-  var HISTORY_MAX = 100;
-  var paletteHistory = { undo: [], redo: [] };
+  // Undo/Redo stacks (NT.undo), in memory for this page load only: the
+  // palette's hold number lists; each circle mode's own diagram history
+  // lives on its ctx.
   var REGION_NOTATION = { left: 'A \\ B', overlap: 'A ∩ B', right: 'B \\ A' };
   // Display-word table (procedure P6): maps a region key to its i18n key,
   // never to the display word itself -- every reader calls
@@ -2243,7 +2244,7 @@
     notation: REGION_NOTATION,
     warn: warnRegionFull,
     persist: persist,
-    history: { undo: [], redo: [] }
+    history: null
   };
 
   var threeCtx = {
@@ -2255,21 +2256,13 @@
     notation: REGION_NOTATION3,
     warn: warnRegionFull3,
     persist: persist3,
-    history: { undo: [], redo: [] }
+    history: null
   };
 
   /* ---------- Undo / Redo of the diagram and the palette ---------- */
 
   function activeCtx(){
     return state.mode === 'three' ? threeCtx : twoCtx;
-  }
-
-  function syncHistoryButtons(){
-    var ctx = activeCtx();
-    paletteUndoBtn.disabled = paletteHistory.undo.length === 0;
-    paletteRedoBtn.disabled = paletteHistory.redo.length === 0;
-    workUndoBtn.disabled = ctx.history.undo.length === 0;
-    workRedoBtn.disabled = ctx.history.redo.length === 0;
   }
 
   function regionsDiffer(a, b, keys){
@@ -2279,65 +2272,49 @@
     return false;
   }
 
-  // before is a clone of the active layout taken ahead of a gesture; one that
-  // changed no prime is not an undo step.
-  function recordDiagram(ctx, before){
-    if (!regionsDiffer(before, ctx.getRegions(), ctx.keys)) return;
-    ctx.history.undo.push(before);
-    if (ctx.history.undo.length > HISTORY_MAX) ctx.history.undo.shift();
-    ctx.history.redo.length = 0;
-    syncHistoryButtons();
-  }
+  // Each circle mode's diagram history: a snapshot is a clone of its
+  // layout, and one that changed no prime is not an undo step. The two share
+  // the work area's buttons, which follow the active mode's history.
+  [twoCtx, threeCtx].forEach(function(ctx){
+    ctx.history = createUndo({
+      undoBtn: workUndoBtn, redoBtn: workRedoBtn,
+      live: function(){ return activeCtx() === ctx; },
+      current: function(){ return cloneRegions(ctx.getRegions(), ctx.keys); },
+      same: function(a, b){ return !regionsDiffer(a, b, ctx.keys); },
+      restore: function(snap){
+        ctx.setRegions(cloneRegions(snap, ctx.keys));
+        ctx.persist();
+        setMessage(null);
+        render();
+      }
+    });
+  });
 
-  function stepDiagram(undoing){
-    var ctx = activeCtx();
-    var from = undoing ? ctx.history.undo : ctx.history.redo;
-    var to = undoing ? ctx.history.redo : ctx.history.undo;
-    if (!from.length) return;
-    to.push(cloneRegions(ctx.getRegions(), ctx.keys));
-    if (to.length > HISTORY_MAX) to.shift();
-    ctx.setRegions(cloneRegions(from.pop(), ctx.keys));
-    ctx.persist();
-    setMessage(null);
-    render();
-    syncHistoryButtons();
-    if ((undoing ? workUndoBtn : workRedoBtn).disabled) (undoing ? workRedoBtn : workUndoBtn).focus();
-  }
+  // before is a clone of the layout taken ahead of a gesture.
+  function recordDiagram(ctx, before){ ctx.history.record(before); }
+
+  function stepDiagram(undoing){ activeCtx().history.step(undoing); }
 
   function sameNumbers(a, b){
     return a.join(',') === b.join(',');
   }
 
-  // before is the palette list taken ahead of a gesture, recorded once the
-  // page has adopted the result; a gesture that changed nothing is skipped.
-  function recordPalette(before){
-    if (sameNumbers(before, palette)) return;
-    paletteHistory.undo.push(before);
-    if (paletteHistory.undo.length > HISTORY_MAX) paletteHistory.undo.shift();
-    paletteHistory.redo.length = 0;
-    syncHistoryButtons();
-  }
-
-  function clearPaletteHistory(){
-    paletteHistory.undo.length = 0;
-    paletteHistory.redo.length = 0;
-    syncHistoryButtons();
-  }
-
-  // Undo and Redo restore a snapshot through NT.store.writeSharedPalette,
-  // then the page adopts the list the store returns.
-  function stepPalette(undoing){
-    var from = undoing ? paletteHistory.undo : paletteHistory.redo;
-    var to = undoing ? paletteHistory.redo : paletteHistory.undo;
-    if (!from.length) return;
-    to.push(palette.slice());
-    if (to.length > HISTORY_MAX) to.shift();
-    var list = writeSharedPalette(from.pop());
-    if (list) adoptPalette(list);
-    setMessage(null);
-    syncHistoryButtons();
-    if ((undoing ? paletteUndoBtn : paletteRedoBtn).disabled) (undoing ? paletteRedoBtn : paletteUndoBtn).focus();
-  }
+  // A palette snapshot is its number list, recorded once the page has
+  // adopted the result of a gesture. Undo and Redo restore one through
+  // NT.store.writeSharedPalette, then the page adopts the list the store
+  // returns.
+  var paletteHistory = createUndo({
+    undoBtn: paletteUndoBtn, redoBtn: paletteRedoBtn,
+    current: function(){ return palette.slice(); },
+    same: sameNumbers,
+    restore: function(snap){
+      var list = writeSharedPalette(snap);
+      if (list) adoptPalette(list);
+      setMessage(null);
+    }
+  });
+  var recordPalette = paletteHistory.record;
+  var clearPaletteHistory = paletteHistory.clear;
 
   // One-shot load-time pass so a stored layout written before this feature
   // (or hand-edited) is corrected before the first paint. isValidStoredRegion
@@ -3362,7 +3339,7 @@
     if (modeThreeBtn) modeThreeBtn.setAttribute('aria-pressed', isThree ? 'true' : 'false');
     try{ localStorage.setItem(MODE_STORAGE_KEY, mode); }catch(e){}
     render();
-    syncHistoryButtons();
+    activeCtx().history.sync();
   }
 
   lcmToggle.addEventListener('click', function(){ setLcmOpen(!lcmView.open); });
@@ -3370,25 +3347,12 @@
   lcmNextBtn.addEventListener('click', function(){ lcmView.gen++; goLcmStage(lcmView.stage + 1, false); });
   lcmReplayBtn.addEventListener('click', playLcm);
   clearBtn.addEventListener('click', clearAll);
-  paletteUndoBtn.addEventListener('click', function(){ stepPalette(true); });
-  paletteRedoBtn.addEventListener('click', function(){ stepPalette(false); });
+  paletteUndoBtn.addEventListener('click', function(){ paletteHistory.step(true); });
+  paletteRedoBtn.addEventListener('click', function(){ paletteHistory.step(false); });
   workUndoBtn.addEventListener('click', function(){ stepDiagram(true); });
   workRedoBtn.addEventListener('click', function(){ stepDiagram(false); });
-  // Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z or Ctrl+Y redoes the diagram; typing
-  // in a field keeps the browser's own text undo.
-  document.addEventListener('keydown', function(ev){
-    if (!(ev.ctrlKey || ev.metaKey) || ev.altKey || ev.isComposing) return;
-    var t = ev.target;
-    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-    var k = String(ev.key).toLowerCase();
-    if (k === 'z' && !ev.shiftKey){
-      ev.preventDefault();
-      stepDiagram(true);
-    } else if ((k === 'z' && ev.shiftKey) || (k === 'y' && ev.ctrlKey)){
-      ev.preventDefault();
-      stepDiagram(false);
-    }
-  });
+  // Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z or Ctrl+Y redoes the diagram.
+  bindUndoKeys({ undo: function(){ stepDiagram(true); }, redo: function(){ stepDiagram(false); } });
   randomizeBtn.addEventListener('click', randomizeDiagram);
   if (modeTwoBtn) modeTwoBtn.addEventListener('click', function(){ setMode('two'); });
   if (modeThreeBtn) modeThreeBtn.addEventListener('click', function(){ setMode('three'); });
@@ -3507,9 +3471,7 @@
     var pair = currentPair();
     if (pair.a === incoming.a && pair.b === incoming.b) return;
     fillFromNumbers(Math.min(incoming.a, EUCLID_MAX_INPUT), Math.min(incoming.b, EUCLID_MAX_INPUT), 'shared');
-    twoCtx.history.undo.length = 0;
-    twoCtx.history.redo.length = 0;
-    syncHistoryButtons();
+    twoCtx.history.clear();
     render();
   });
 
