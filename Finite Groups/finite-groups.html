@@ -6954,13 +6954,18 @@ function barTask(text, title, label, kind, open){
   btn.addEventListener('click', open);
   return btn;
 }
-function barFormulasChanged(){
-  syncFormulaCtl();
-  subFormulaRingEl.value = state.subFormulaRing;
+// Redraws the subgroup list after a setting it shows has changed, and
+// keeps the address and the interlocks in step.
+function redrawSubgroups(){
   if (!drawn) return;
   renderSubgroups(drawn.G);
   mirrorToUrl(drawn.G);
   syncInterlock();
+}
+function barFormulasChanged(){
+  syncFormulaCtl();
+  subFormulaRingEl.value = state.subFormulaRing;
+  redrawSubgroups();
 }
 // The settings window's grid: for each place a formula can show in, the
 // main area and the row, and for each formula, size and index, a choice:
@@ -7451,13 +7456,23 @@ function copyButton(plain){
     parts.forEach(function(p){ svg.appendChild(svgEl(p[0], p[1])); });
     btn.replaceChildren(svg);
   };
-  label('cyclicGroups.ctxCopyUnicode');
-  icon(COPY_ICON);
-  var done = 0;
+  var flash = copyFlash(btn, label, icon);
   btn.addEventListener('pointerdown', function(e){ e.stopPropagation(); });
   btn.addEventListener('click', function(e){
     e.stopPropagation();
     copyText(plain);
+    flash();
+  });
+  return btn;
+}
+// A copy button's two looks: Copy, and for 1.2 s after a copy, Copied. Sets
+// the first now and returns the function that flashes the second; label(key)
+// and icon(parts) draw the button's text and glyph.
+function copyFlash(btn, label, icon){
+  label('cyclicGroups.ctxCopyUnicode');
+  icon(COPY_ICON);
+  var done = 0;
+  return function(){
     btn.classList.add('is-done');
     label('cyclicGroups.exportWinCopied');
     icon(DONE_ICON);
@@ -7467,8 +7482,7 @@ function copyButton(plain){
       label('cyclicGroups.ctxCopyUnicode');
       icon(COPY_ICON);
     }, 1200);
-  });
-  return btn;
+  };
 }
 function swapFormulaOrder(){
   state.fSwap = !state.fSwap;
@@ -13580,22 +13594,12 @@ function combineCopies(){
     var icon = function(parts){
       glyph.replaceChildren.apply(glyph, parts.map(function(p){ return svgEl(p[0], p[1]); }));
     };
-    label('cyclicGroups.ctxCopyUnicode');
-    icon(COPY_ICON);
+    var flash = copyFlash(btn, label, icon);
     // Read when clicked: a slow step writes the next line's into it.
     btn.copyPlain = plain;
-    var done = 0;
     var copy = function(){
       copyText(btn.copyPlain);
-      btn.classList.add('is-done');
-      label('cyclicGroups.exportWinCopied');
-      icon(DONE_ICON);
-      clearTimeout(done);
-      done = setTimeout(function(){
-        btn.classList.remove('is-done');
-        label('cyclicGroups.ctxCopyUnicode');
-        icon(COPY_ICON);
-      }, 1200);
+      flash();
     };
     btn.addEventListener('pointerdown', function(e){ e.stopPropagation(); });
     btn.addEventListener('click', function(e){ e.stopPropagation(); copy(); });
@@ -23267,17 +23271,7 @@ function renderSubgroups(G){
   var mxl = fl.m, pxl = fl.p, mx = fr.m, px = fr.p;
   var sig = getLang() + ' ' + G.key + ' ' + [lg, rg, sg, width, expWidth, state.subPad, state.natExpOff, state.signed, state.signedExp, state.revealSigned, state.revealSignedExp, state.ecMult, subRevealOn(), state.revealOff, revealTo(G), state.subFormulaRow, state.lagrangeOff, subGcdOn(G), state.subGcdDividers, Object.keys(state.subGcdFolded).join('.'), state.colorBy, state.colors].join(',') + ' ' + memberPaintKey(G) + ' ' + rows.map(function(r){ return r.members.join(','); }).join(';');
   if (sig === subgroupsSig){
-    subgroupsEl.querySelectorAll('.subgroup-row').forEach(function(row){
-      var on = !state.noSub && Number(row.getAttribute('data-gen')) === state.gen;
-      row.classList.toggle('is-current', on);
-      row.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
-    syncGcdDividers(G);
-    syncRowPaths(G);
-    syncSubFormula(G);
-    syncGenExp(G);
-    if (hadFocus) focusCurrentRow();
-    keepCurrentRowInView(G);
+    refreshSubRows(G, hadFocus);
     return;
   }
   subgroupsSig = sig;
@@ -23286,16 +23280,8 @@ function renderSubgroups(G){
   subgroupsEl.replaceChildren();
   rows.forEach(function(r, i){
     var g = r.g, members = r.members;
-    var divider = subGcdDivider(G, g, i ? rows[i - 1].g : null);
-    if (divider) subgroupsEl.appendChild(divider);
-    var li = document.createElement('li');
-    li.hidden = subRowFolded(G, g);
-    var row = document.createElement('button');
-    row.type = 'button';
-    var on = !state.noSub && g === state.gen;
-    row.className = 'subgroup-row' + (on ? ' is-current' : '');
-    row.setAttribute('data-gen', String(g));
-    row.setAttribute('aria-pressed', on ? 'true' : 'false');
+    var li = subRowItem(G, g, i ? rows[i - 1].g : null);
+    var row = subRowButton(g, '');
     // One inline formula per member, so a long set wraps between members.
     row.setAttribute('aria-label', '⟨' + pxl(g) + '⟩ = {' + shownText(members, px) + '}');
     var tip = !subFormulaOn() && subRowGcdTitle(G, llog, g);
@@ -23304,17 +23290,53 @@ function renderSubgroups(G){
     eachShown(members, function(x, i, last){
       row.appendChild(mInline(mrow(memberMath(x, fr.r(x)), last ? mo('}', true) : comma()), last ? px(x) + '}' : px(x) + ', '));
     }, function(){ row.appendChild(gapMath(false)); });
-    row.addEventListener('click', function(){
-      if (followRefused()) return;
-      selectGen(panelGen = g);
-      focusCurrentRow();
-    });
-    row.addEventListener('mouseenter', function(e){ hoverRow(row, g, e); });
-    row.addEventListener('focus', function(){ setPreview(g); });
-    row.addEventListener('blur', function(){ setPreview(null); });
     li.appendChild(row);
     subgroupsEl.appendChild(li);
   });
+  finishSubRows(G, hadFocus);
+}
+// The pieces renderSubgroups and renderMergedSubgroups share. A redraw with
+// an unchanged signature only moves the current row; otherwise the rows are
+// rebuilt, each an <li> (after its gcd divider, when there is one) holding
+// a row button that selects its generator.
+function refreshSubRows(G, hadFocus){
+  subgroupsEl.querySelectorAll('.subgroup-row').forEach(function(row){
+    var on = !state.noSub && Number(row.getAttribute('data-gen')) === state.gen;
+    row.classList.toggle('is-current', on);
+    row.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  syncGcdDividers(G);
+  syncRowPaths(G);
+  syncSubFormula(G);
+  syncGenExp(G);
+  if (hadFocus) focusCurrentRow();
+  keepCurrentRowInView(G);
+}
+function subRowItem(G, g, prev, H, phi){
+  var divider = subGcdDivider(G, g, prev, H, phi);
+  if (divider) subgroupsEl.appendChild(divider);
+  var li = document.createElement('li');
+  li.hidden = subRowFolded(G, g);
+  return li;
+}
+function subRowButton(g, extraClass){
+  var row = document.createElement('button');
+  row.type = 'button';
+  var on = !state.noSub && g === state.gen;
+  row.className = 'subgroup-row' + extraClass + (on ? ' is-current' : '');
+  row.setAttribute('data-gen', String(g));
+  row.setAttribute('aria-pressed', on ? 'true' : 'false');
+  row.addEventListener('click', function(){
+    if (followRefused()) return;
+    selectGen(panelGen = g);
+    focusCurrentRow();
+  });
+  row.addEventListener('mouseenter', function(e){ hoverRow(row, g, e); });
+  row.addEventListener('focus', function(){ setPreview(g); });
+  row.addEventListener('blur', function(){ setPreview(null); });
+  return row;
+}
+function finishSubRows(G, hadFocus){
   syncGcdDividers(G);
   syncRowPaths(G);
   syncSubFormula(G);
@@ -23356,17 +23378,7 @@ function renderMergedSubgroups(G){
   var rightMath = function(x, content){ return linked ? memberMath(x, content) : content; };
   var sig = 'M ' + getLang() + ' ' + G.key + ' ' + H.key + ' ' + isoPane.h + ' ' + [lg, rg, hl, hr, state.subSortR, state.subSort, isoLinkGen(), isoOrder(), widthG, widthH, expWidth, state.subPad, state.natExpOff, paneNatOff, state.signed, state.signedExp, state.revealSigned, state.revealSignedExp, state.ecMult, isoPane.ecMult === true, subRevealOn(), state.revealOff, revealTo(G), state.subFormulaRow, state.lagrangeOff, subGcdOn(G), state.subGcdDividers, Object.keys(state.subGcdFolded).join('.'), state.colorBy, state.colors].join(',') + ' ' + memberPaintKey(G) + ' ' + linked + ' ' + rows.map(function(r){ return r.members.join(','); }).join(';');
   if (sig === subgroupsSig){
-    subgroupsEl.querySelectorAll('.subgroup-row').forEach(function(row){
-      var on = !state.noSub && Number(row.getAttribute('data-gen')) === state.gen;
-      row.classList.toggle('is-current', on);
-      row.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
-    syncGcdDividers(G);
-    syncRowPaths(G);
-    syncSubFormula(G);
-    syncGenExp(G);
-    if (hadFocus) focusCurrentRow();
-    keepCurrentRowInView(G);
+    refreshSubRows(G, hadFocus);
     return;
   }
   subgroupsSig = sig;
@@ -23383,16 +23395,8 @@ function renderMergedSubgroups(G){
   subgroupsEl.replaceChildren();
   rows.forEach(function(r, i){
     var g = r.g, members = r.members, last = members.length - 1;
-    var divider = subGcdDivider(G, g, i ? rows[i - 1].g : null, H, phi);
-    if (divider) subgroupsEl.appendChild(divider);
-    var li = document.createElement('li');
-    li.hidden = subRowFolded(G, g);
-    var row = document.createElement('button');
-    row.type = 'button';
-    var on = !state.noSub && g === state.gen;
-    row.className = 'subgroup-row is-merged' + (on ? ' is-current' : '');
-    row.setAttribute('data-gen', String(g));
-    row.setAttribute('aria-pressed', on ? 'true' : 'false');
+    var li = subRowItem(G, g, i ? rows[i - 1].g : null, H, phi);
+    var row = subRowButton(g, ' is-merged');
     row.setAttribute('aria-label', inS(g) ? leftText(r) + '; ' + rightText(r) : leftText(r));
     var left = document.createElement('span');
     left.className = 'sub-row-l';
@@ -23420,25 +23424,10 @@ function renderMergedSubgroups(G){
     if (tipR) right.title = tipR;
     row.appendChild(left);
     if (right !== null) row.appendChild(right);
-    row.addEventListener('click', function(){
-      if (followRefused()) return;
-      selectGen(panelGen = g);
-      focusCurrentRow();
-    });
-    row.addEventListener('mouseenter', function(e){ hoverRow(row, g, e); });
-    row.addEventListener('focus', function(){ setPreview(g); });
-    row.addEventListener('blur', function(){ setPreview(null); });
     li.appendChild(row);
     subgroupsEl.appendChild(li);
   });
-  syncGcdDividers(G);
-  syncRowPaths(G);
-  syncSubFormula(G);
-  syncGenExp(G);
-  if (hadFocus) focusCurrentRow();
-  restoreRowAnchor();
-  keepCurrentRowInView(G);
-  syncSubMore();
+  finishSubRows(G, hadFocus);
 }
 
 // The mirrored lock: this ring holds the whole group, the pane the big group
@@ -25128,20 +25117,9 @@ function openIsoPick(){
     d.className = c;
     ghost.appendChild(d);
   });
-  var menu = document.createElement('div');
-  menu.className = 'iso-pick-menu';
-  menu.setAttribute('role', 'group');
-  var own = document.createElement('section');
-  own.className = 'iso-pick-sec is-own';
-  var ownBtn = document.createElement('button');
-  ownBtn.type = 'button';
-  ownBtn.className = 'iso-pick-item is-own';
-  ownBtn.textContent = translate('cyclicGroups.isoPickConstruct');
-  ownBtn.addEventListener('click', function(){
+  var menu = isoPickMenu(function(){
     if (!isoPickEl.classList.contains('is-chosen')) openOwnPane();
   });
-  own.appendChild(ownBtn);
-  menu.appendChild(own);
   isoPickIsoSections().forEach(function(sec){ menu.appendChild(sec); });
   isoPickEl.appendChild(ghost);
   isoPickEl.appendChild(menu);
@@ -25156,6 +25134,23 @@ function openIsoPick(){
   if (first) first.focus();
 }
 isoAddEl.addEventListener('click', openIsoPick);
+// An iso picker's menu, opening with its own section's one item, "construct
+// your own"; a click on that item calls onOwn.
+function isoPickMenu(onOwn){
+  var menu = document.createElement('div');
+  menu.className = 'iso-pick-menu';
+  menu.setAttribute('role', 'group');
+  var own = document.createElement('section');
+  own.className = 'iso-pick-sec is-own';
+  var ownBtn = document.createElement('button');
+  ownBtn.type = 'button';
+  ownBtn.className = 'iso-pick-item is-own';
+  ownBtn.textContent = translate('cyclicGroups.isoPickConstruct');
+  ownBtn.addEventListener('click', onOwn);
+  own.appendChild(ownBtn);
+  menu.appendChild(own);
+  return menu;
+}
 // The + shows while the pointer is near the window's right edge, level
 // with the ring. Its twin, opening a new ring on the left, near the left edge.
 document.addEventListener('pointermove', function(e){
@@ -25203,24 +25198,13 @@ function openLeftPick(){
   isoAddLeftEl.classList.remove('is-shown');
   isoPickEl = document.createElement('div');
   isoPickEl.className = 'iso-pick is-left';
-  var menu = document.createElement('div');
-  menu.className = 'iso-pick-menu';
-  menu.setAttribute('role', 'group');
-  var own = document.createElement('section');
-  own.className = 'iso-pick-sec is-own';
-  var ownBtn = document.createElement('button');
-  ownBtn.type = 'button';
-  ownBtn.className = 'iso-pick-item is-own';
-  ownBtn.textContent = translate('cyclicGroups.isoPickConstruct');
-  ownBtn.addEventListener('click', function(){
+  var menu = isoPickMenu(function(){
     endIsoPick();
     document.documentElement.classList.add('is-host-blank');
     nInputEl.value = '';
     nInputEl.focus();
     syncIsoKeys();
   });
-  own.appendChild(ownBtn);
-  menu.appendChild(own);
   var sec = isoPickSection('cyclicGroups.isoPickWhole', [], true);
   var list = sec.querySelector('.iso-pick-list');
   if (whole.length) list.replaceChildren();
@@ -30148,10 +30132,7 @@ keepTopEl.addEventListener('input', function(){
 });
 autoShiftEl.addEventListener('change', function(){
   state.autoShift = autoShiftEl.checked;
-  if (!drawn) return;
-  renderSubgroups(drawn.G);
-  mirrorToUrl(drawn.G);
-  syncInterlock();
+  redrawSubgroups();
 });
 // The list's numbers line up with leading zeros, with blank space, or not;
 // the beads' labels take the leading zeros too.
@@ -30170,27 +30151,18 @@ function syncFormulaCtl(){
 function setRowFormula(v){
   state.subFormulaRow = v;
   syncFormulaCtl();
-  if (!drawn) return;
-  renderSubgroups(drawn.G);
-  mirrorToUrl(drawn.G);
-  syncInterlock();
+  redrawSubgroups();
 }
 subFormulaEl.addEventListener('change', function(){ setRowFormula(subFormulaEl.value); });
 subFormulaRingEl.addEventListener('change', function(){
   state.subFormulaRing = subFormulaRingEl.value;
   // The pane's main formula is kept by the ring holding it, for its bottom bar.
   if (IS_ISOPANE) tellHost({ isopane: 'formula-ring', value: state.subFormulaRing });
-  if (!drawn) return;
-  renderSubgroups(drawn.G);
-  mirrorToUrl(drawn.G);
-  syncInterlock();
+  redrawSubgroups();
 });
 subColorEl.addEventListener('change', function(){
   state.subColor = subColorEl.checked ? 'full' : 'off';
-  if (!drawn) return;
-  renderSubgroups(drawn.G);
-  mirrorToUrl(drawn.G);
-  syncInterlock();
+  redrawSubgroups();
 });
 swapColorsEl.addEventListener('change', function(){
   state.swapColors = swapColorsEl.checked;
