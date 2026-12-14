@@ -1613,14 +1613,17 @@
     target.appendChild(nameB);
   }
 
-  function createRegion(key, pathString){
+  // A region of either diagram: a button titled with its set notation that
+  // takes the armed prime on a click, Enter or Space, and a prime chip
+  // dropped on it, through place(key[, value]).
+  function createRegion(key, pathString, notation, place){
     var g = svgEl('g', { class: 'region', tabindex: '0', role: 'button' });
-    g.appendChild(svgEl('title')).textContent = REGION_NOTATION[key];
+    g.appendChild(svgEl('title')).textContent = notation[key];
     var hit = svgEl('path', { class: 'region-hit', d: pathString });
     g.appendChild(hit);
-    g.addEventListener('click', function(){ placePrime(key); });
+    g.addEventListener('click', function(){ place(key); });
     g.addEventListener('keydown', function(ev){
-      if (ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); placePrime(key); }
+      if (ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); place(key); }
     });
     g.addEventListener('dragover', function(ev){
       ev.preventDefault();
@@ -1635,17 +1638,17 @@
       g.classList.remove('is-drop-target');
       var value = parseInt(ev.dataTransfer.getData('text/plain'), 10);
       if (!isPlaceable(value)) return;
-      placePrime(key, value);
+      place(key, value);
     });
     return g;
   }
 
   function buildRegions(){
-    var left = createRegion('left', leftOnlyPath());
+    var left = createRegion('left', leftOnlyPath(), REGION_NOTATION, placePrime);
     left.setAttribute('id', 'region-left');
-    var right = createRegion('right', rightOnlyPath());
+    var right = createRegion('right', rightOnlyPath(), REGION_NOTATION, placePrime);
     right.setAttribute('id', 'region-right');
-    var overlap = createRegion('overlap', lensPath());
+    var overlap = createRegion('overlap', lensPath(), REGION_NOTATION, placePrime);
     overlap.setAttribute('id', 'region-overlap');
 
     svgRoot.insertBefore(left, svgDynamic);
@@ -1681,37 +1684,11 @@
     target.appendChild(nameC);
   }
 
-  function createRegion3(key, pathString){
-    var g = svgEl('g', { class: 'region', tabindex: '0', role: 'button' });
-    g.appendChild(svgEl('title')).textContent = REGION_NOTATION3[key];
-    var hit = svgEl('path', { class: 'region-hit', d: pathString });
-    g.appendChild(hit);
-    g.addEventListener('click', function(){ placePrime3(key); });
-    g.addEventListener('keydown', function(ev){
-      if (ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); placePrime3(key); }
-    });
-    g.addEventListener('dragover', function(ev){
-      ev.preventDefault();
-      ev.dataTransfer.dropEffect = 'copy';
-      g.classList.add('is-drop-target');
-    });
-    g.addEventListener('dragleave', function(){
-      g.classList.remove('is-drop-target');
-    });
-    g.addEventListener('drop', function(ev){
-      ev.preventDefault();
-      g.classList.remove('is-drop-target');
-      var value = parseInt(ev.dataTransfer.getData('text/plain'), 10);
-      if (!isPlaceable(value)) return;
-      placePrime3(key, value);
-    });
-    return g;
-  }
 
   function buildRegions3(){
     for (var i = 0; i < REGION_KEYS3.length; i++){
       var key = REGION_KEYS3[i];
-      var region = createRegion3(key, REGION_PATH3[key]());
+      var region = createRegion(key, REGION_PATH3[key](), REGION_NOTATION3, placePrime3);
       region.setAttribute('id', 'region3-' + key);
       svg3Root.insertBefore(region, svg3Dynamic);
       regionEls3[key] = region;
@@ -1802,34 +1779,36 @@
     });
   }
 
-  function placePrime(key, prime){
+  // Placing, removing and moving a token, in either diagram: ctx is its
+  // circle mode, captionKeys its regions' caption keys.
+  function placeIn(ctx, captionKeys, key, prime){
     var value = (prime === undefined) ? state.armed : prime;
     if (value === null || value === undefined){
       setMessage('venn.msg.pickFirst', null, false);
       return;
     }
     if (!isPlaceable(value)) return;
-    placeNumber(twoCtx, REGION_CAPTION_KEY, key, value);
+    placeNumber(ctx, captionKeys, key, value);
   }
 
-  function removeToken(key, id){
-    commitRegions(twoCtx, function(draft){
+  function removeFrom(ctx, captionKeys, key, id){
+    commitRegions(ctx, function(draft){
       var list = draft[key];
       for (var i = 0; i < list.length; i++){
         if (list[i].id === id){
           var removed = list.splice(i, 1)[0];
-          return { key: 'venn.msg.removed', paramsFn: function(){ return { prime: removed.p, region: translate(REGION_CAPTION_KEY[key]) }; } };
+          return { key: 'venn.msg.removed', paramsFn: function(){ return { prime: removed.p, region: translate(captionKeys[key]) }; } };
         }
       }
       return null;
     });
   }
 
-  function moveToken(fromKey, toKey, id){
+  function moveIn(ctx, captionKeys, fromKey, toKey, id){
     if (fromKey === toKey) return;
-    commitRegions(twoCtx, function(draft){
-      if (draft[toKey].length >= MAX_PER_REGION){
-        warnRegionFull(toKey);
+    commitRegions(ctx, function(draft){
+      if (draft[toKey].length >= ctx.cap){
+        ctx.warn(toKey);
         return null;
       }
       var fromList = draft[fromKey];
@@ -1842,9 +1821,13 @@
       }
       if (!entry) return null;
       draft[toKey].push(entry);
-      return { key: 'venn.msg.moved', paramsFn: function(){ return { prime: entry.p, region: translate(REGION_CAPTION_KEY[toKey]) }; } };
+      return { key: 'venn.msg.moved', paramsFn: function(){ return { prime: entry.p, region: translate(captionKeys[toKey]) }; } };
     });
   }
+
+  function placePrime(key, prime){ placeIn(twoCtx, REGION_CAPTION_KEY, key, prime); }
+  function removeToken(key, id){ removeFrom(twoCtx, REGION_CAPTION_KEY, key, id); }
+  function moveToken(fromKey, toKey, id){ moveIn(twoCtx, REGION_CAPTION_KEY, fromKey, toKey, id); }
 
   /* ---------- placed-token drag-to-move (mode-agnostic) ---------- */
 
@@ -1952,49 +1935,9 @@
     setMessage('venn.msg.regionFull', function(){ return { region: translate(REGION_CAPTION_KEY3[key]), max: MAX_PER_REGION3 }; }, true);
   }
 
-  function placePrime3(key, prime){
-    var value = (prime === undefined) ? state.armed : prime;
-    if (value === null || value === undefined){
-      setMessage('venn.msg.pickFirst', null, false);
-      return;
-    }
-    if (!isPlaceable(value)) return;
-    placeNumber(threeCtx, REGION_CAPTION_KEY3, key, value);
-  }
-
-  function removeToken3(key, id){
-    commitRegions(threeCtx, function(draft){
-      var list = draft[key];
-      for (var i = 0; i < list.length; i++){
-        if (list[i].id === id){
-          var removed = list.splice(i, 1)[0];
-          return { key: 'venn.msg.removed', paramsFn: function(){ return { prime: removed.p, region: translate(REGION_CAPTION_KEY3[key]) }; } };
-        }
-      }
-      return null;
-    });
-  }
-
-  function moveToken3(fromKey, toKey, id){
-    if (fromKey === toKey) return;
-    commitRegions(threeCtx, function(draft){
-      if (draft[toKey].length >= MAX_PER_REGION3){
-        warnRegionFull3(toKey);
-        return null;
-      }
-      var fromList = draft[fromKey];
-      var entry = null;
-      for (var i = 0; i < fromList.length; i++){
-        if (fromList[i].id === id){
-          entry = fromList.splice(i, 1)[0];
-          break;
-        }
-      }
-      if (!entry) return null;
-      draft[toKey].push(entry);
-      return { key: 'venn.msg.moved', paramsFn: function(){ return { prime: entry.p, region: translate(REGION_CAPTION_KEY3[toKey]) }; } };
-    });
-  }
+  function placePrime3(key, prime){ placeIn(threeCtx, REGION_CAPTION_KEY3, key, prime); }
+  function removeToken3(key, id){ removeFrom(threeCtx, REGION_CAPTION_KEY3, key, id); }
+  function moveToken3(fromKey, toKey, id){ moveIn(threeCtx, REGION_CAPTION_KEY3, fromKey, toKey, id); }
 
   function clearAll(){
     var ctx = activeCtx();
@@ -2115,31 +2058,46 @@
     writeSharedAB(pair.a, pair.b);
   }
 
-  function isValidStoredRegion(list){
+  function isValidStoredRegion(list, cap){
     if (!Array.isArray(list)) return false;
-    if (list.length > MAX_PER_REGION) return false;
+    if (list.length > cap) return false;
     for (var i = 0; i < list.length; i++){
       if (!isPrime(list[i])) return false;
     }
     return true;
   }
 
-  function restore(){
-    var raw = readMigrating(STORAGE_KEY, LEGACY_STORAGE_KEY);
-    if (!raw) return false;
+  // A stored layout (under storageKey, an older legacyKey's carried
+  // forward): for each of keys, a list of at most cap primes. Returns the
+  // regions, each prime given a fresh id in key order, or null when the
+  // record is missing or malformed.
+  function readStoredRegions(storageKey, legacyKey, keys, cap){
+    var raw = readMigrating(storageKey, legacyKey);
+    if (!raw) return null;
     var parsed;
     try{
       parsed = JSON.parse(raw);
     }catch(e){
-      return false;
+      return null;
     }
-    if (!parsed || typeof parsed !== 'object') return false;
-    if (!isValidStoredRegion(parsed.left) || !isValidStoredRegion(parsed.overlap) || !isValidStoredRegion(parsed.right)){
-      return false;
+    if (!parsed || typeof parsed !== 'object') return null;
+    for (var i = 0; i < keys.length; i++){
+      if (!isValidStoredRegion(parsed[keys[i]], cap)) return null;
     }
-    state.regions.left = parsed.left.map(function(p){ return { id: state.nextId++, p: p }; });
-    state.regions.overlap = parsed.overlap.map(function(p){ return { id: state.nextId++, p: p }; });
-    state.regions.right = parsed.right.map(function(p){ return { id: state.nextId++, p: p }; });
+    var next = {};
+    for (var j = 0; j < keys.length; j++){
+      var key = keys[j];
+      next[key] = parsed[key].map(function(p){ return { id: state.nextId++, p: p }; });
+    }
+    return next;
+  }
+
+  function restore(){
+    var next = readStoredRegions(STORAGE_KEY, LEGACY_STORAGE_KEY, ['left', 'overlap', 'right'], MAX_PER_REGION);
+    if (!next) return false;
+    state.regions.left = next.left;
+    state.regions.overlap = next.overlap;
+    state.regions.right = next.right;
     return true;
   }
 
@@ -2153,33 +2111,10 @@
     }catch(e){}
   }
 
-  function isValidStoredRegion3(list){
-    if (!Array.isArray(list)) return false;
-    if (list.length > MAX_PER_REGION3) return false;
-    for (var i = 0; i < list.length; i++){
-      if (!isPrime(list[i])) return false;
-    }
-    return true;
-  }
 
   function restore3(){
-    var raw = readMigrating(STORAGE_KEY3, LEGACY_STORAGE_KEY3);
-    if (!raw) return false;
-    var parsed;
-    try{
-      parsed = JSON.parse(raw);
-    }catch(e){
-      return false;
-    }
-    if (!parsed || typeof parsed !== 'object') return false;
-    for (var i = 0; i < REGION_KEYS3.length; i++){
-      if (!isValidStoredRegion3(parsed[REGION_KEYS3[i]])) return false;
-    }
-    var next = {};
-    for (var j = 0; j < REGION_KEYS3.length; j++){
-      var key = REGION_KEYS3[j];
-      next[key] = parsed[key].map(function(p){ return { id: state.nextId++, p: p }; });
-    }
+    var next = readStoredRegions(STORAGE_KEY3, LEGACY_STORAGE_KEY3, REGION_KEYS3, MAX_PER_REGION3);
+    if (!next) return false;
     state.regions3 = next;
     return true;
   }
@@ -2318,8 +2253,7 @@
 
   // One-shot load-time pass so a stored layout written before this feature
   // (or hand-edited) is corrected before the first paint. isValidStoredRegion
-  // / isValidStoredRegion3 already reject any SINGLE region longer than its
-  // own cap (grounded fact 9), but a widest region (the lens / abc) can still
+  // already rejects any SINGLE region longer than its mode's cap (grounded fact 9), but a widest region (the lens / abc) can still
   // exceed its cap AFTER simplification, if narrower conflicting regions
   // collapse into it. On overflow this falls back to the same truncation
   // remedy fillFromNumbers() already uses for an over-full fill -- slice the
@@ -2774,30 +2708,40 @@
         var y = firstRowTop + row * (32 + 8);
         var entry = list[idx];
 
-        var g = svgEl('g', {
-          class: 'placed-chip',
-          tabindex: '0',
-          role: 'button',
-          'aria-label': translate('venn.label.removeToken', { prime: entry.p, region: translate(REGION_CAPTION_KEY[key]) })
-        });
-        var tokenW = badgeWidth(String(entry.p), false);
-        g.appendChild(svgEl('rect', { x: x + 27 - tokenW / 2, y: y, width: tokenW, height: 32, rx: 8 }));
-        var text = svgEl('text', { x: x + 27, y: y + 16 });
-        text.textContent = String(entry.p);
-        g.appendChild(text);
-        (function(regionKey, tokenId){
-          g.addEventListener('click', function(){
-            if (dragSuppressClick){ dragSuppressClick = false; return; }
-            removeToken(regionKey, tokenId);
-          });
-          g.addEventListener('keydown', function(ev){
-            if (ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); removeToken(regionKey, tokenId); }
-          });
-          wireTokenDrag(g, { els: regionEls, dynamic: svgDynamic, move: moveToken }, regionKey, tokenId);
-        })(key, entry.id);
-        svgDynamic.appendChild(g);
+        svgDynamic.appendChild(placedChip({
+          cls: 'placed-chip', key: key, entry: entry, captionKey: REGION_CAPTION_KEY[key],
+          cx: x + 27, y: y, h: 32, rx: 8, compact: false, remove: removeToken,
+          drag: { els: regionEls, dynamic: svgDynamic, move: moveToken }
+        }));
       }
     }
+  }
+
+  // A placed prime's chip in either diagram: a button, labelled for its
+  // removal, whose badge of height o.h is centred on o.cx; a click, Enter or
+  // Space calls o.remove(key, id), and it can be dragged to another region
+  // (o.drag, as wireTokenDrag takes it).
+  function placedChip(o){
+    var g = svgEl('g', {
+      class: o.cls,
+      tabindex: '0',
+      role: 'button',
+      'aria-label': translate('venn.label.removeToken', { prime: o.entry.p, region: translate(o.captionKey) })
+    });
+    var w = badgeWidth(String(o.entry.p), o.compact);
+    g.appendChild(svgEl('rect', { x: o.cx - w / 2, y: o.y, width: w, height: o.h, rx: o.rx }));
+    var text = svgEl('text', { x: o.cx, y: o.y + o.h / 2 });
+    text.textContent = String(o.entry.p);
+    g.appendChild(text);
+    g.addEventListener('click', function(){
+      if (dragSuppressClick){ dragSuppressClick = false; return; }
+      o.remove(o.key, o.entry.id);
+    });
+    g.addEventListener('keydown', function(ev){
+      if (ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); o.remove(o.key, o.entry.id); }
+    });
+    wireTokenDrag(g, o.drag, o.key, o.entry.id);
+    return g;
   }
 
   function ascendingSort(list){
@@ -2936,28 +2880,11 @@
         var x = anchor[0] - 22;
         var entry = list[idx];
 
-        var g = svgEl('g', {
-          class: 'placed-chip chip-compact',
-          tabindex: '0',
-          role: 'button',
-          'aria-label': translate('venn.label.removeToken', { prime: entry.p, region: translate(REGION_CAPTION_KEY3[key]) })
-        });
-        var tokenW3 = badgeWidth(String(entry.p), true);
-        g.appendChild(svgEl('rect', { x: x + 22 - tokenW3 / 2, y: y, width: tokenW3, height: 24, rx: 6 }));
-        var text = svgEl('text', { x: x + 22, y: y + 12 });
-        text.textContent = String(entry.p);
-        g.appendChild(text);
-        (function(regionKey, tokenId){
-          g.addEventListener('click', function(){
-            if (dragSuppressClick){ dragSuppressClick = false; return; }
-            removeToken3(regionKey, tokenId);
-          });
-          g.addEventListener('keydown', function(ev){
-            if (ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); removeToken3(regionKey, tokenId); }
-          });
-          wireTokenDrag(g, { els: regionEls3, dynamic: svg3Dynamic, move: moveToken3 }, regionKey, tokenId);
-        })(key, entry.id);
-        svg3Dynamic.appendChild(g);
+        svg3Dynamic.appendChild(placedChip({
+          cls: 'placed-chip chip-compact', key: key, entry: entry, captionKey: REGION_CAPTION_KEY3[key],
+          cx: x + 22, y: y, h: 24, rx: 6, compact: true, remove: removeToken3,
+          drag: { els: regionEls3, dynamic: svg3Dynamic, move: moveToken3 }
+        }));
       }
     }
   }
