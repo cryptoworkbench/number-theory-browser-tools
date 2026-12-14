@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <script>(function(){function v(t){return t==='day'||t==='night'?t:null;}var t=null,m;try{m=/[?&]theme=([^&#]*)/.exec(location.search);if(m)t=v(decodeURIComponent(m[1]));}catch(e){}if(!t){try{m=/(?:^|; *)site-theme-choice=([^;]*)/.exec(document.cookie||'');if(m)t=v(decodeURIComponent(m[1]));}catch(e){}}if(!t){try{t=v(localStorage.getItem('site-theme-choice'));}catch(e){}}if(!t){try{t=window.matchMedia('(prefers-color-scheme: light)').matches?'day':'night';}catch(e){}}document.documentElement.setAttribute('data-theme',t||'night');})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title data-i18n="lwe.heading">Learning With Errors</title>
+<title data-i18n="lwe.heading">Regev LWE</title>
 <link rel="icon" type="image/svg+xml" href="../assets/favicons/learning-with-errors.svg">
 <link rel="stylesheet" href="../assets/palette.css">
 <link rel="stylesheet" href="../assets/site.css">
@@ -94,6 +94,8 @@
   .key-box .kl{ font-size:.8rem; color:var(--text-dim); margin-right:6px; }
   .vec{ font-family:var(--font-mono); font-size:.98rem; }
   .table-wrap{ overflow-x:auto; }
+  .intro-eq-h{ margin:14px 0 6px; font-size:1rem; }
+  .intro-eqs{ display:grid; gap:2px; }
   table.eqs{ border-collapse:collapse; font-family:var(--font-mono); font-size:.88rem; min-width:100%; }
   table.eqs th{ font-family:var(--font-sans); font-weight:600; font-size:.74rem; color:var(--text-dim); text-align:left; padding:6px 10px; border-bottom:1px solid var(--panel-border-strong); white-space:nowrap; }
   table.eqs td{ padding:6px 10px; border-bottom:1px solid var(--panel-border); white-space:nowrap; }
@@ -261,7 +263,7 @@
       <a href="../RSA/rsa.html" class="site-nav-link" data-i18n="site.nav.rsa">RSA</a>
       <a href="../Fermats Method/fermats-method.html" class="site-nav-link" data-i18n="site.nav.fermat">Fermat's Method</a>
       <a href="../Shors Algorithm/shors-algorithm.html" class="site-nav-link" data-i18n="site.nav.shor">Shor's Algorithm</a>
-      <a href="learning-with-errors.html" class="site-nav-link is-active" data-i18n="site.nav.lwe">Learning With Errors</a>
+      <a href="learning-with-errors.html" class="site-nav-link is-active" data-i18n="site.nav.lwe">Regev LWE</a>
     </nav>
     <label class="lang-switch" title="Language" data-i18n-title="site.lang.label">
       <svg class="lang-switch-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.3"/><ellipse cx="8" cy="8" rx="2.7" ry="6.3"/><path d="M1.9 6h12.2M1.9 10h12.2"/></svg>
@@ -311,7 +313,7 @@
 <div class="app">
 
   <header class="page-header">
-    <h1 data-i18n="lwe.heading">Learning With Errors</h1>
+    <h1 data-i18n="lwe.heading">Regev LWE</h1>
     <p data-i18n="lwe.lede">Encrypt one ASCII character with lattice-based, post-quantum public-key cryptography: a public key of eight noisy linear equations, one ciphertext per bit, and a clock that shows why the noise never gets in the way.</p>
   </header>
 
@@ -319,6 +321,9 @@
     <div class="step-head"><span class="step-num">•</span><h2 data-i18n="lwe.introHeading">Equations that cannot be solved</h2></div>
     <p data-i18n="lwe.introP1">Give anyone eight linear equations in a few unknowns and they solve them in seconds by elimination.</p>
     <p data-i18n="lwe.introP2">Alice keeps the secret s and the errors to herself and publishes only the noisy equations.</p>
+    <h3 class="intro-eq-h" data-i18n="lwe.introEqHeading">The eight equations of this page</h3>
+    <div class="intro-eqs" id="introEqs"></div>
+    <p class="note" id="introEqNote"></p>
     <p class="note" data-i18n="lwe.introNote">Here n is only 2, 3 or 4 so you can follow every number.</p>
   </section>
 
@@ -547,12 +552,14 @@ function formula(parts, cls){
   }
   return f;
 }
+const UNKNOWNS = { 2: ['x', 'y'], 3: ['x', 'y', 'z'], 4: ['w', 'x', 'y', 'z'] };
 function eqLhs(row, n){
   const parts = [];
+  const names = UNKNOWNS[n];
   row.forEach((a, j) => {
     if (j) parts.push(' + ');
     parts.push(['k-pub', String(a)]);
-    parts.push(['k-secret', 's' + sub(j + 1)]);
+    parts.push(['k-secret', names[j]]);
   });
   return parts;
 }
@@ -596,7 +603,7 @@ function renderOverview(){
     box.appendChild(d);
   };
   block('lwe.ov.keygen', [
-    [[['k-secret', 's'], ' = ' , ['k-secret', vec(state.s)]], 'lwe.ov.secretDesc'],
+    [[['k-secret', 's'], ' = (' + UNKNOWNS[state.n].join(', ') + ') = ', ['k-secret', vec(state.s)]], 'lwe.ov.secretDesc'],
     [[['k-pub', 'A'], ' : ' + M + ' × ' + state.n + ', entries 0 … ' + (q - 1)], 'lwe.ov.matrixDesc'],
     [[['k-err', 'e'], ' = ', ['k-err', vec(state.e)]], 'lwe.ov.errorDesc'],
     [[['k-pub', 'b'], ' = ', ['k-pub', 'A'], '·', ['k-secret', 's'], ' + ', ['k-err', 'e'], ' mod ' + q + ' = ', ['k-pub', vec(b)]], 'lwe.ov.bDesc']
@@ -618,9 +625,22 @@ function renderOverview(){
 
 /* ---------- step 1: keys ---------- */
 const keyTable = $('keyTable'), showSecrets = $('showSecrets');
+function renderIntroEqs(){
+  const { q, b } = data;
+  const box = $('introEqs');
+  box.textContent = '';
+  for (let i = 0; i < M; i++){
+    const line = el('div', 'ov-line');
+    line.appendChild(formula(eqLhs(state.A[i], state.n).concat([' ≈ ', ['k-pub', String(b[i])], ['k-dim', '  (mod ' + q + ')']]), 'mono'));
+    box.appendChild(line);
+  }
+  translateInto($('introEqNote'), 'lwe.introEqNote', { 0: UNKNOWNS[state.n].join(', '), 1: vec(state.s) });
+}
+
 function renderKeys(){
   const { q, exact, b } = data;
-  $('secretVec').textContent = 's = ' + vec(state.s);
+  renderIntroEqs();
+  $('secretVec').textContent = 's = (' + UNKNOWNS[state.n].join(', ') + ') = ' + vec(state.s);
   $('errorVec').textContent = 'e = ' + vec(state.e);
   keyTable.textContent = '';
   keyTable.classList.toggle('hide-priv', !showSecrets.checked);

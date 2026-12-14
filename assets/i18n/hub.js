@@ -114,7 +114,7 @@
       'card.fermat.desc': "Fermat's factoring method: search for a² − N = b², then watch the algebra turn into a picture as a square gets rearranged into a rectangle.",
       'card.shor.title': "Shor's Algorithm",
       'card.shor.desc': 'Watch the algorithm that makes RSA mortal factor a number stage by stage — with the one genuinely quantum step, order finding, honestly labelled as a classical stand-in, which is why N stays small here.',
-      'card.lwe.title': 'Learning With Errors',
+      'card.lwe.title': 'Regev LWE',
       'card.lwe.desc': 'Post-quantum encryption from equations that cannot be solved: type a character, watch Bob hide each of its bits in a sum of noisy equations, and watch Alice turn the mod-q clock back to read them out again.',
       'card.qr.title': 'QR Code',
       'card.qr.desc': "A QR code of this site's address — scan it with your phone's camera and every tool opens there."

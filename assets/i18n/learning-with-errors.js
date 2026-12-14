@@ -22,12 +22,14 @@
 
   NT.i18n.register('lwe', {
     en: {
-      heading: 'Learning With Errors',
-      lede: 'Encrypt one ASCII character with lattice-based, post-quantum public-key cryptography: a public key of eight noisy linear equations, one ciphertext per bit, and a clock that shows why the noise never gets in the way.',
+      heading: 'Regev LWE',
+      lede: 'Regev LWE is short for Regev’s Learning With Errors encryption: the public-key scheme Oded Regev built in 2005 on the Learning With Errors (LWE) problem, which asks you to solve linear equations whose answers have been nudged by small random errors. Here you encrypt one ASCII character with lattice-based, post-quantum public-key cryptography: a public key of eight noisy linear equations, one ciphertext per bit, and a clock that shows why the noise never gets in the way.',
 
       introHeading: 'Equations that cannot be solved',
       introP1: 'Give anyone eight linear equations in a few unknowns and they solve them in seconds by elimination. Now nudge every right-hand side by a small random error and work modulo q. The system is overdetermined and no longer consistent: no choice of unknowns satisfies all eight equations exactly, and elimination amplifies the errors until the answer is garbage. Recovering the secret from noisy equations like these is the Learning With Errors problem, and in high dimensions no known algorithm, classical or quantum, solves it efficiently.',
       introP2: 'Alice keeps the secret s and the errors to herself and publishes only the noisy equations. Bob encrypts each bit by adding up a random handful of the published equations, and adds half the modulus when the bit is 1. Only Alice, who knows s, can strip the equations away again: what is left is a little noise, plus either nothing or half the modulus.',
+      introEqHeading: 'The eight equations of this page',
+      introEqNote: 'The unknowns are {0}. Alice’s secret is {1}; every equation is true only up to a small error, hence the ≈ sign. Alice’s published equations are exactly these eight.',
       introNote: 'Here n is only 2, 3 or 4 so you can follow every number; real schemes such as ML-KEM (Kyber) use hundreds of unknowns.',
 
       paramsHeading: 'Parameters',
