@@ -23,7 +23,7 @@
   NT.i18n.register('lwe', {
     en: {
       heading: 'Regev LWE',
-      lede: 'Regev LWE is short for Regev’s Learning With Errors encryption: the public-key scheme Oded Regev built in 2005 on the Learning With Errors (LWE) problem, which asks you to solve linear equations whose answers have been nudged by small random errors. Here Alice generates a public/private keypair of noisy linear equations, Bob uses her public key to send her one ASCII character, one ciphertext per bit, and a clock shows why the noise never gets in the way.',
+      lede: 'Regev LWE is short for Regev’s Learning With Errors encryption: the public-key scheme Oded Regev built in 2005 on the Learning With Errors (LWE) problem, which asks you to solve linear equations whose answers have been nudged by small random errors. Here Alice generates a public/private keypair, Bob uses her public key to send her one ASCII character, one ciphertext per bit, and a clock/compass shows why the noise never gets in the way.',
 
       introHeading: 'Equations that cannot be solved',
       introP1: 'Give anyone a handful of linear equations with a few unknowns and they solve them in seconds by elimination. Now nudge every right-hand side by a small random error and work modulo q. The system is overdetermined and no longer consistent: no choice of unknowns satisfies all the equations exactly, and elimination amplifies the errors until the answer is garbage. Recovering the secret from noisy equations like these is the Learning With Errors problem, and in high dimensions no known algorithm, classical or quantum, solves it efficiently.',
