@@ -1,4 +1,4 @@
-/* assets/i18n/regev-lwe.js — the 'lwe' namespace: every
+/* assets/i18n/regevs-lwe.js — the 'lwe' namespace: every
    user-visible string of the Learning With Errors tool (title/heading,
    lede, intro, parameter labels and buttons, the "equations under the
    hood" overview, the key-generation, encryption and decryption steps,
@@ -22,8 +22,8 @@
 
   NT.i18n.register('lwe', {
     en: {
-      heading: 'Regev LWE',
-      lede: 'Regev LWE is short for Regev’s Learning With Errors encryption: the public-key scheme Oded Regev built in 2005 on the Learning With Errors (LWE) problem, which asks you to solve linear equations whose answers have been nudged by small random errors. Here Alice generates a public/private keypair, Bob uses her public key to send her one ASCII character, one ciphertext per bit, and a clock/compass shows why the noise never gets in the way.',
+      heading: "Regev's LWE",
+      lede: 'Regev’s LWE is short for Regev’s Learning With Errors encryption: the public-key scheme Oded Regev built in 2005 on the Learning With Errors (LWE) problem, which asks you to solve linear equations whose answers have been nudged by small random errors. Here Alice generates a public/private keypair, Bob uses her public key to send her one ASCII character, one ciphertext per bit, and a clock/compass shows why the noise never gets in the way.',
 
       introHeading: 'Equations that cannot be solved',
       introP1: 'Give anyone a handful of linear equations with a few unknowns and they can solve for the unknowns using Gaussian Elimination. Now nudge every right-hand side by a small random error and work modulo q. The system is overdetermined and no longer consistent: no choice of unknowns satisfies all the equations simultaneously, and elimination amplifies the errors until the answer is garbage. Recovering the secret from noisy equations like these is the Learning With Errors problem, and in high dimensions no known algorithm, classical or quantum, solves it efficiently.',
