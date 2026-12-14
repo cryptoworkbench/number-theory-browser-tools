@@ -64,6 +64,7 @@
 
 
 
+  .n-spin > input[type="number"]{ -moz-appearance: textfield; appearance: textfield; padding-right: 24px; }
   input[type="number"]{
     width: 110px;
     background: color-mix(in srgb, var(--text) 6%, transparent);
@@ -364,9 +365,11 @@
   <footer data-i18n="sieve.footer">All computation runs client-side in your browser. No numbers were harmed permanently — only struck.</footer>
 </div>
 
+<script src="../assets/nt-svg.js"></script>
 <script src="../assets/nt-dom.js"></script>
 <script src="../assets/nt-store.js"></script>
 <script src="../assets/nt-i18n.js"></script>
+<script src="../assets/nt-spin.js"></script>
 <script src="../assets/nt-playback.js"></script>
 <script src="../assets/i18n/site.js"></script>
 <script src="../assets/i18n/sieve-of-eratosthenes.js"></script>
@@ -378,6 +381,7 @@
   const { $ } = NT.dom;
   const { SHARED_PALETTE_MAX, addToSharedPalette } = NT.store;
   const { message, onLangChange, translate, translateInto } = NT.i18n;
+  const { stepInput, wrap: wrapSpin } = NT.spin;
   const { create: createPlayback } = NT.playback;
 
 
@@ -712,10 +716,14 @@
   sizeInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') generate();
   });
+  // The up/down buttons inside the size field (NT.spin), as in Finite Groups.
+  wrapSpin(sizeInput, (by) => stepInput(sizeInput, by));
 
   onLangChange(rerenderOnLangChange);
 
-  // initial build
+  // initial build: ?n= (the prime picker's "more" circle) sets the size.
+  const sizeParam = new URLSearchParams(location.search).get('n');
+  if (sizeParam !== null && /^\d+$/.test(sizeParam)) sizeInput.value = sizeParam;
   player.renderSpeedLabel();
   generate();
 

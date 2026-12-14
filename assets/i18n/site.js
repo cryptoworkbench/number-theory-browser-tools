@@ -858,6 +858,7 @@
       paletteEmptySieve: "Use the tool '{0}' to add primes to this palette.",
       primePickerOpen: 'Pick a prime from the palette',
       primePickerHeading: 'Pick a prime',
+      primePickerMore: 'more',
       undoPalette: 'Undo palette change',
       redoPalette: 'Redo palette change',
       undoWork: 'Undo',

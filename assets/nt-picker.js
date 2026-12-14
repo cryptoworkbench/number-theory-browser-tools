@@ -12,7 +12,8 @@
    room) with the palette's primes as 44px circles, about two rows tall and
    scrolling for the rest. Choosing a circle writes the number into the
    field, fires input and change, closes the panel and gives the focus back
-   to the trigger.
+   to the trigger. The last circle, "more", links to the Sieve of
+   Eratosthenes with its size set 100 past the highest prime shown.
 
    The panel is a dialog appended to document.body, positioned absolutely in
    document coordinates, because a tool's .panel container clips overflow.
@@ -80,6 +81,7 @@
       loadPalette: NT.store.loadSharedPalette,
       readPalette: NT.store.readSharedPalette,
       applyStaticDom: NT.i18n.applyStaticDom,
+      getLang: NT.i18n.getLang,
       onLangChange: NT.i18n.onLangChange,
       translate: NT.i18n.translate
     };
@@ -180,6 +182,16 @@
         chip.addEventListener('click', function () { pick(inst, v); });
         inst.grid.appendChild(chip);
       })(primes[i]);
+    }
+    // The last item, "more": a link to the Sieve of Eratosthenes, sized to
+    // reach 100 past the highest prime here, to find more primes.
+    if (primes.length) {
+      var more = document.createElement('a');
+      more.className = 'prime-pop-chip is-more';
+      more.href = SIEVE_HREF + '?n=' + (primes[primes.length - 1] + 100) + '&lang=' + encodeURIComponent(deps.getLang());
+      more.setAttribute('data-i18n', 'common.primePickerMore');
+      more.textContent = deps.translate('common.primePickerMore');
+      inst.grid.appendChild(more);
     }
     inst.grid.hidden = primes.length === 0;
     inst.empty.hidden = primes.length !== 0;
