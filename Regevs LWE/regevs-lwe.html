@@ -98,6 +98,17 @@
   .err-edit button{ padding:4px 10px; font-size:.78rem; }
   .s-cell{ font-family:var(--font-mono); padding:3px 8px; min-width:2.6em; color:var(--role-special); background:var(--role-special-soft); border-color:transparent; }
   .s-entries{ display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; vertical-align:middle; }
+  /* up/down buttons inside a number field, as on Finite Groups' modulus field */
+  .n-spin{ position:relative; display:inline-flex; }
+  .err-edit .n-spin > input[type="number"]{ width:6em; -moz-appearance:textfield; appearance:textfield; padding-right:24px; }
+  .n-spin > input::-webkit-inner-spin-button, .n-spin > input::-webkit-outer-spin-button{ -webkit-appearance:none; appearance:none; margin:0; }
+  .n-spin-btns{ position:absolute; top:3px; bottom:3px; right:3px; display:none; flex-direction:column; width:16px; border-radius:calc(var(--radius-ctl) - 2px); overflow:hidden; background:var(--bg-1); box-shadow:inset 0 0 0 1px var(--panel-border); }
+  .n-spin:is(:hover, :focus-within) > .n-spin-btns{ display:flex; }
+  .n-spin .n-spin-btn{ flex:1 1 0; display:grid; place-items:center; min-height:0; padding:0; border:0; border-radius:0; background:none; color:var(--text-dim); cursor:pointer; }
+  .n-spin .n-spin-btn + .n-spin-btn{ border-top:1px solid var(--panel-border); }
+  .n-spin .n-spin-btn:hover{ color:var(--accent); background:color-mix(in srgb, var(--accent) 14%, transparent); }
+  .n-spin .n-spin-btn:active{ background:color-mix(in srgb, var(--accent) 26%, transparent); }
+  .n-spin-btn svg{ width:9px; height:6px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
   .err-msg{ color:var(--role-warn); font-size:.75rem; font-family:var(--font-sans); margin-left:6px; }
   table.eqs tr.is-pending .pubcell{ opacity:.45; animation:pending 1s ease-in-out infinite; }
   @keyframes pending{ 50%{ opacity:.8; } }
@@ -833,7 +844,7 @@ function renderSecret(){
       inp.type = 'number'; inp.className = 's-input'; inp.step = '1';
       inp.min = '0'; inp.max = String(state.q - 1); inp.value = state.sEditVal;
       inp.setAttribute('aria-label', unknowns()[j]);
-      wrap.appendChild(inp);
+      wrap.appendChild(spinField(inp));
       wrap.appendChild(button('ghost s-rand', translate('lwe.errRandomize')));
       box.appendChild(wrap);
       if (state.sEditBad) box.appendChild(el('span', 'err-msg', translate('lwe.secretBound', { 0: state.q - 1 })));
@@ -847,6 +858,41 @@ function renderSecret(){
   box.appendChild(document.createTextNode(')'));
   secretVec.appendChild(box);
   if (hadFocus) focusSecretEditor(false);
+}
+
+// A number field with its own up and down buttons, like Finite Groups' modulus field.
+function spinField(inp){
+  const box = el('span', 'n-spin'), btns = el('span', 'n-spin-btns');
+  btns.setAttribute('aria-hidden', 'true');
+  for (const [by, d] of [[1, 'M1.5 5 5 1.5 8.5 5'], [-1, 'M1.5 1 5 4.5 8.5 1']]){
+    const b = button('n-spin-btn');
+    b.dataset.step = String(by); b.tabIndex = -1;
+    const svg = svgEl('svg', { viewBox:'0 0 10 6', focusable:'false' });
+    svg.appendChild(svgEl('path', { d }));
+    b.appendChild(svg);
+    b.addEventListener('pointerdown', spinPress);
+    for (const t of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(t, stopSpin);
+    btns.appendChild(b);
+  }
+  box.appendChild(inp); box.appendChild(btns);
+  return box;
+}
+// The buttons step the field as the browser's would: once on a press, then on and on while held.
+let spinHeld = 0;
+function stopSpin(){ clearTimeout(spinHeld); spinHeld = 0; }
+function spinPress(ev){
+  if (ev.button !== 0) return;
+  ev.preventDefault();
+  const btn = ev.currentTarget, inp = btn.closest('.n-spin').querySelector('input'), by = +btn.dataset.step;
+  const step = () => {
+    const was = inp.value;
+    if (by > 0) inp.stepUp(); else inp.stepDown();
+    if (inp.value !== was) inp.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  stopSpin();
+  step();
+  const again = () => { step(); spinHeld = setTimeout(again, 60); };
+  spinHeld = setTimeout(again, 400);
 }
 
 function focusSecretEditor(select){
