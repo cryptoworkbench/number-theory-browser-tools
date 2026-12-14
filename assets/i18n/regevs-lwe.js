@@ -88,6 +88,7 @@
       keygenHeading: 'Part 1 · Alice generates her keypair',
       keygenSub: 'choose the size of the system, then look at the equations it produces',
       privateLabel: "Alice's private key",
+      randomizeSecret: 'Randomize all',
       publicLabel: 'Alice’s public key: the noisy equations',
       showErrors: 'Show the errors in the table',
       'th.eq': 'Public equation',
