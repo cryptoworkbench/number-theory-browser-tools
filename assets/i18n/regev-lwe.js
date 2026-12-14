@@ -1,4 +1,4 @@
-/* assets/i18n/learning-with-errors.js — the 'lwe' namespace: every
+/* assets/i18n/regev-lwe.js — the 'lwe' namespace: every
    user-visible string of the Learning With Errors tool (title/heading,
    lede, intro, parameter labels and buttons, the "equations under the
    hood" overview, the key-generation, encryption and decryption steps,
