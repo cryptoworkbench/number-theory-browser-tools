@@ -8093,10 +8093,7 @@ var ringCtxItems = RING_CTX_ITEMS.map(function(l){
     sep.setAttribute('role', 'separator');
     ringCtxEl.appendChild(sep);
   }
-  var item = document.createElement('button');
-  item.type = 'button';
-  item.className = 'fs-menu-item';
-  item.setAttribute('role', 'menuitem');
+  var item = menuItem('menuitem');
   if (l.copy){
     item.setAttribute('aria-haspopup', 'true');
     item.setAttribute('aria-expanded', 'false');
@@ -8144,10 +8141,7 @@ var ringCtxItems = RING_CTX_ITEMS.map(function(l){
 // A plain item of a submenu: its mark, its label and, opening a submenu of
 // its own, the arrow.
 function ctxItem(role, label, more){
-  var item = document.createElement('button');
-  item.type = 'button';
-  item.className = 'fs-menu-item';
-  item.setAttribute('role', role);
+  var item = menuItem(role);
   var mark = document.createElement('span');
   mark.className = 'fs-icon';
   mark.setAttribute('aria-hidden', 'true');
@@ -9598,6 +9592,51 @@ var FSL_NAMES = {
 };
 // The sliders' knob, held and dragged: the slider it is on and where it started.
 var fslDrag = null;
+// The pointer handling every notched slider (.fsl) shares. A click on a slot
+// calls o.go(v). Held and moved past 3 px (o.fork: in any direction, else
+// along the track), the knob follows the pointer through o.follow(e); let
+// go, o.drop(e) picks the slot, and a cancelled drag calls o.rest(). The
+// click a drag ends in is swallowed. o.inert(), while true, refuses a drag.
+// The drag in progress is kept through o.hold(d) and o.held() (default: in
+// the slider's own keeping).
+function fslPointer(sl, o){
+  var own = null, swallow = false;
+  var held = o.held || function(){ return own; };
+  var hold = o.hold || function(d){ own = d; };
+  sl.addEventListener('click', function(e){
+    if (swallow){ swallow = false; return; }
+    var chip = e.target.closest && e.target.closest('.fsl-notch');
+    if (chip) o.go(+chip.getAttribute('data-v'));
+  });
+  sl.addEventListener('pointerdown', function(e){
+    if ((o.inert && o.inert()) || e.button !== 0) return;
+    hold({ sl: sl, id: e.pointerId, x0: ptX(e), y0: ptY(e), moved: false });
+  });
+  sl.addEventListener('pointermove', function(e){
+    var d = held();
+    if (!d || d.sl !== sl || e.pointerId !== d.id) return;
+    if (!d.moved){
+      if (Math.hypot(ptX(e) - d.x0, o.fork ? ptY(e) - d.y0 : 0) <= 3) return;
+      d.moved = true;
+      try { sl.setPointerCapture(e.pointerId); } catch (err) {}
+      sl.classList.add('is-drag');
+    }
+    o.follow(e);
+  });
+  var end = function(e){
+    var d = held();
+    if (!d || d.sl !== sl || e.pointerId !== d.id) return;
+    hold(null);
+    if (!d.moved) return;
+    sl.classList.remove('is-drag');
+    swallow = true;
+    setTimeout(function(){ swallow = false; }, 0);
+    if (e.type === 'pointercancel'){ o.rest(); return; }
+    o.drop(e);
+  };
+  sl.addEventListener('pointerup', end);
+  sl.addEventListener('pointercancel', end);
+}
 // The slider moved last, for a moment: an open map lights the column
 // (complexity) or the row (form) it chose, briefly.
 var fslBand = null, FSL_BAND_MS = 900;
@@ -9906,12 +9945,6 @@ function formulaSliders(G, info, opts){
       }
       else rest();
     };
-    var swallow = false;
-    sl.addEventListener('click', function(e){
-      if (swallow){ swallow = false; return; }
-      var chip = e.target.closest && e.target.closest('.fsl-notch');
-      if (chip) go(+chip.getAttribute('data-v'));
-    });
     // Held and moved past a few pixels, the knob follows the pointer along
     // the track (on the fork, the drawn line nearest it); let go, it snaps to
     // the nearest slot.
@@ -9925,48 +9958,34 @@ function formulaSliders(G, info, opts){
       });
       return best;
     };
-    sl.addEventListener('pointerdown', function(e){
-      if (inert || e.button !== 0) return;
-      fslDrag = { sl: sl, id: e.pointerId, x0: ptX(e), y0: ptY(e), moved: false };
+    fslPointer(sl, {
+      fork: fork,
+      inert: function(){ return inert; },
+      held: function(){ return fslDrag; },
+      hold: function(d){ fslDrag = d; },
+      go: go,
+      rest: rest,
+      follow: function(e){
+        var b = boxOf(sl), w = boxOf(knob).width;
+        if (fork){
+          var g = geom(), q = fslForkSnap(g.pts, [ptX(e) - b.left, ptY(e) - b.top], slsOff ? FSL_FORK_TOP : FSL_FORK_DRAWN).q;
+          knob.getAnimations().forEach(function(an){ an.cancel(); });
+          knob.style.left = q[0] - w / 2 + 'px';
+          knob.style.top = q[1] - w / 2 + 'px';
+          return;
+        }
+        knob.style.left = Math.max(b.width / 6, Math.min(b.width * 5 / 6, ptX(e) - b.left)) - w / 2 + 'px';
+      },
+      drop: function(e){
+        if (fork){
+          // The slot nearest where the knob was let go, on the line.
+          var k = boxOf(knob);
+          go(nearest(k.left + k.width / 2, k.top + k.height / 2));
+          return;
+        }
+        go(nearest(ptX(e)));
+      }
     });
-    sl.addEventListener('pointermove', function(e){
-      var d = fslDrag;
-      if (!d || d.sl !== sl || e.pointerId !== d.id) return;
-      if (!d.moved){
-        if (Math.hypot(ptX(e) - d.x0, fork ? ptY(e) - d.y0 : 0) <= 3) return;
-        d.moved = true;
-        try { sl.setPointerCapture(e.pointerId); } catch (err) {}
-        sl.classList.add('is-drag');
-      }
-      var b = boxOf(sl), w = boxOf(knob).width;
-      if (fork){
-        var g = geom(), q = fslForkSnap(g.pts, [ptX(e) - b.left, ptY(e) - b.top], slsOff ? FSL_FORK_TOP : FSL_FORK_DRAWN).q;
-        knob.getAnimations().forEach(function(an){ an.cancel(); });
-        knob.style.left = q[0] - w / 2 + 'px';
-        knob.style.top = q[1] - w / 2 + 'px';
-        return;
-      }
-      knob.style.left = Math.max(b.width / 6, Math.min(b.width * 5 / 6, ptX(e) - b.left)) - w / 2 + 'px';
-    });
-    var end = function(e){
-      var d = fslDrag;
-      if (!d || d.sl !== sl || e.pointerId !== d.id) return;
-      fslDrag = null;
-      if (!d.moved) return;
-      sl.classList.remove('is-drag');
-      swallow = true;
-      setTimeout(function(){ swallow = false; }, 0);
-      if (e.type === 'pointercancel'){ rest(); return; }
-      if (fork){
-        // The slot nearest where the knob was let go, on the line.
-        var k = boxOf(knob);
-        go(nearest(k.left + k.width / 2, k.top + k.height / 2));
-        return;
-      }
-      go(nearest(ptX(e)));
-    };
-    sl.addEventListener('pointerup', end);
-    sl.addEventListener('pointercancel', end);
     // The arrow keys step the notches over a closed one; Home and End go to
     // the ends. A blocked or refused notch is never stepped over: refused.
     // On the fork Left and Right follow the line the knob is on (the top
@@ -14334,39 +14353,15 @@ function buildFsetLevel(w){
     });
     return best;
   };
-  var drag = null, swallow = false;
-  sl.addEventListener('click', function(e){
-    if (swallow){ swallow = false; return; }
-    var chip = e.target.closest && e.target.closest('.fsl-notch');
-    if (chip) go(+chip.getAttribute('data-v'));
+  fslPointer(sl, {
+    go: go,
+    rest: function(){ knob.style.left = ''; },
+    follow: function(e){
+      var b = boxOf(sl), k = boxOf(knob).width;
+      knob.style.left = Math.max(b.width / 6, Math.min(b.width * 5 / 6, ptX(e) - b.left)) - k / 2 + 'px';
+    },
+    drop: function(e){ go(nearest(ptX(e))); }
   });
-  sl.addEventListener('pointerdown', function(e){
-    if (e.button === 0) drag = { id: e.pointerId, x0: ptX(e), moved: false };
-  });
-  sl.addEventListener('pointermove', function(e){
-    if (!drag || e.pointerId !== drag.id) return;
-    if (!drag.moved){
-      if (Math.abs(ptX(e) - drag.x0) <= 3) return;
-      drag.moved = true;
-      try { sl.setPointerCapture(e.pointerId); } catch (err) {}
-      sl.classList.add('is-drag');
-    }
-    var b = boxOf(sl), k = boxOf(knob).width;
-    knob.style.left = Math.max(b.width / 6, Math.min(b.width * 5 / 6, ptX(e) - b.left)) - k / 2 + 'px';
-  });
-  var end = function(e){
-    if (!drag || e.pointerId !== drag.id) return;
-    var moved = drag.moved;
-    drag = null;
-    if (!moved) return;
-    sl.classList.remove('is-drag');
-    swallow = true;
-    setTimeout(function(){ swallow = false; }, 0);
-    if (e.type === 'pointercancel'){ knob.style.left = ''; return; }
-    go(nearest(ptX(e)));
-  };
-  sl.addEventListener('pointerup', end);
-  sl.addEventListener('pointercancel', end);
   sl.addEventListener('keydown', function(e){
     var step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
     if (!step && e.key !== 'Home' && e.key !== 'End') return;
@@ -27922,10 +27917,7 @@ function setSubCtx(open, x, y, h, side, paneGen){
   }
   // The formula settings of the group the row is of: the pane's on its
   // half of a merged row (in the pane, the ring holding it opens it).
-  var fset = document.createElement('button');
-  fset.type = 'button';
-  fset.className = 'fs-menu-item';
-  fset.setAttribute('role', 'menuitem');
+  var fset = menuItem('menuitem');
   fset.textContent = translate('cyclicGroups.fsetMenu');
   fset.addEventListener('click', function(){ setSubCtx(false); openFset(side === 1 || IS_ISOPANE ? 1 : 0); });
   subCtxEl.appendChild(fset);
@@ -27935,10 +27927,7 @@ function setSubCtx(open, x, y, h, side, paneGen){
   // selected first), or no longer while they are; greyed for the whole group.
   if (typeof h === 'number' && drawn && drawn.G.els.indexOf(h) !== -1){
     var G = drawn.G, running = !!cosetRun && cosetRun.h === h && h === state.gen && !state.noSub;
-    var it = document.createElement('button');
-    it.type = 'button';
-    it.className = 'fs-menu-item';
-    it.setAttribute('role', 'menuitem');
+    var it = menuItem('menuitem');
     it.textContent = running ? translate('cyclicGroups.cosetHide') : translate('cyclicGroups.subCosetsExplore', { h: '⟨' + elText(G, h) + '⟩' });
     it.disabled = !running && G.orders[h] === G.order;
     it.addEventListener('click', function(){
@@ -27969,10 +27958,7 @@ function setSubCtx(open, x, y, h, side, paneGen){
   // Export group, for each group in the list: a submenu of Copy, its list
   // as text, and Download, the same as a text file.
   subExports.forEach(function(ex){
-    var item = document.createElement('button');
-    item.type = 'button';
-    item.className = 'fs-menu-item';
-    item.setAttribute('role', 'menuitem');
+    var item = menuItem('menuitem');
     item.setAttribute('aria-haspopup', 'dialog');
     translateInto(item, 'cyclicGroups.subExportGroupDots', { group: groupNameNode(ex.G) });
     item.addEventListener('pointerenter', function(){ setSubCtxSub(null); });
@@ -27982,10 +27968,7 @@ function setSubCtx(open, x, y, h, side, paneGen){
   // Locked, the merged list also exports the isomorphism, both groups row
   // by row as the panel lists them.
   if (subExports.length === 2 && (subExports[1].phi || subExports[1].psi) && drawn){
-    var iso = document.createElement('button');
-    iso.type = 'button';
-    iso.className = 'fs-menu-item';
-    iso.setAttribute('role', 'menuitem');
+    var iso = menuItem('menuitem');
     iso.setAttribute('aria-haspopup', 'dialog');
     translateInto(iso, 'cyclicGroups.isoExportDots', { group: isoExportNameNode(subExports[0].G), image: isoExportImageNode(subExports[1].G) });
     iso.addEventListener('pointerenter', function(){ setSubCtxSub(null); });
@@ -28032,10 +28015,7 @@ function setSubCtx(open, x, y, h, side, paneGen){
   });
   // Grouped by gcd, the dividers between the groups can be hidden or shown.
   if (drawn && subGcdOn(drawn.G)){
-    var item = document.createElement('button');
-    item.type = 'button';
-    item.className = 'fs-menu-item';
-    item.setAttribute('role', 'menuitem');
+    var item = menuItem('menuitem');
     item.textContent = translate(state.subGcdDividers ? 'cyclicGroups.subGcdHideDividers' : 'cyclicGroups.subGcdShowDividers');
     item.addEventListener('click', function(){
       setSubCtx(false);
@@ -28157,10 +28137,7 @@ function setPlotCtx(open, x, y){
   items.push(menuTick('menuitemradio', translate('cyclicGroups.plotHalosPath'), state.plotHalos !== 'ab', halos('path')));
   items.push(menuTick('menuitemradio', translate('cyclicGroups.plotHalosAb'), state.plotHalos === 'ab', halos('ab')));
   if (state.plotView === 'real'){
-    var item = document.createElement('button');
-    item.type = 'button';
-    item.className = 'fs-menu-item';
-    item.setAttribute('role', 'menuitem');
+    var item = menuItem('menuitem');
     item.textContent = translate(state.realPlot ? 'cyclicGroups.realPlotOff' : 'cyclicGroups.realPlotOn');
     item.addEventListener('click', function(){
       setPlotCtx(false);
@@ -28184,11 +28161,16 @@ plotCtxEl.addEventListener('keydown', function(e){
   if (e.key === 'Escape' || e.key === 'Tab'){ e.preventDefault(); setPlotCtx(false); }
 });
 // A menu item ticked while on: a switch, or one of a set of choices.
-function menuTick(role, text, on, run){
+// A menu's button (.fs-menu-item) in the given ARIA role.
+function menuItem(role){
   var item = document.createElement('button');
   item.type = 'button';
   item.className = 'fs-menu-item';
   item.setAttribute('role', role);
+  return item;
+}
+function menuTick(role, text, on, run){
+  var item = menuItem(role);
   item.setAttribute('aria-checked', on ? 'true' : 'false');
   var tick = svgEl('svg', { viewBox: '0 0 16 16', 'class': 'sub-ctx-tick', 'aria-hidden': 'true', focusable: 'false' });
   tick.appendChild(svgEl('path', { d: 'M3 8.5 6.5 12 13 4.5' }));
