@@ -141,6 +141,24 @@
     writeShared(SHARED_GROUP_KEY, { mode: mode, N: n }, validateGroup);
   }
 
+  // followSharedGroup(max, current, apply): when another tool writes the
+  // shared group, calls apply(mode, n) with its modulus clamped to max,
+  // unless that is what current() ({mode, N}) already shows. The pair is
+  // re-read through readSharedGroup, and apply must never write it back: a
+  // clamped value would clobber the sender's setting and two open tools
+  // could ping-pong.
+  function followSharedGroup(max, current, apply) {
+    window.addEventListener('storage', function (e) {
+      if (e.key !== SHARED_GROUP_KEY) return;
+      var incoming = readSharedGroup(e.newValue);
+      if (!incoming) return;
+      var n = Math.max(1, Math.min(max, incoming.N));
+      var cur = current();
+      if (incoming.mode === cur.mode && n === cur.N) return;
+      apply(incoming.mode, n);
+    });
+  }
+
   // readModeNParams(): the ?mode=&n= deep-link reader (Cayley Table /
   // Equivalence Wheel's identical body).
   function readModeNParams() {
@@ -447,6 +465,7 @@
     writeShared: writeShared,
     SHARED_GROUP_KEY: SHARED_GROUP_KEY,
     readSharedGroup: readSharedGroup,
+    followSharedGroup: followSharedGroup,
     writeSharedGroup: writeSharedGroup,
     readModeNParams: readModeNParams,
     SHARED_AB_KEY: SHARED_AB_KEY,

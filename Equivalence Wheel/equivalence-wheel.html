@@ -493,10 +493,10 @@
 <script src="../assets/site-header.js"></script>
 <script>
 (function(){
-  const { clamp, euclidSteps, randomInt, unitsMod } = NT.core;
+  const { GROUPS, clamp, euclidSteps, randomInt } = NT.core;
   const { annularSectorPath, easeInOutCubic, polar, svgEl } = NT.svg;
   const { el } = NT.dom;
-  const { SHARED_GROUP_KEY, readModeNParams, readSharedGroup, writeSharedGroup } = NT.store;
+  const { followSharedGroup, readModeNParams, readSharedGroup, writeSharedGroup } = NT.store;
   const { getLang, onLangChange, translate, translateInto } = NT.i18n;
 
   var CX = 450, CY = 450;
@@ -525,11 +525,7 @@
   // group is closed under multiplication (D-04) — op's result is therefore
   // always a member of elements(N), so no membership/closure check is written.
   var MODES = {
-    additive: {
-      elements: function(N){ var o = []; for (var r = 0; r < N; r++) o.push(r); return o; },
-      op: function(a, b, N){ return (a + b) % N; },
-      raw: function(a, b){ return a + b; },
-      identity: function(N){ return 0; },
+    additive: Object.assign({}, GROUPS.additive, {
       noteKey: 'wheel.noteAdditive',
       headingKey: 'wheel.headingAdditive',
       refCountKey: 'wheel.refCountAdditive',
@@ -538,17 +534,12 @@
       formula: function(N, els){ return translate(this.formulaKey, { nMinus1: N - 1, n: N }); },
       wordsKeys: { a: 'wheel.roleFirstAddend', b: 'wheel.roleSecondAddend', sum: 'wheel.roleSum' },
       tags: { a: 'A', b: 'B', sum: 'A+B' },
-      sign: '+',
       verbingKey: 'wheel.verbingAdditive',
       joinerKey: 'wheel.joinerAdditive',
       classIntroPromptBKey: 'wheel.classIntroPromptBAdditive',
       slug: ''
-    },
-    multiplicative: {
-      elements: unitsMod,
-      op: function(a, b, N){ return (a * b) % N; },
-      raw: function(a, b){ return a * b; },
-      identity: function(N){ return 1 % N; },
+    }),
+    multiplicative: Object.assign({}, GROUPS.multiplicative, {
       noteKey: 'wheel.noteMultiplicative',
       headingKey: 'wheel.headingMultiplicative',
       refCountKey: 'wheel.refCountMultiplicative',
@@ -557,12 +548,11 @@
       formula: function(N, els){ return translate(this.formulaKey, { n: N, els: els.join('], ['), id: this.identity(N), m: els.length }); },
       wordsKeys: { a: 'wheel.roleFirstFactor', b: 'wheel.roleSecondFactor', sum: 'wheel.roleProduct' },
       tags: { a: 'A', b: 'B', sum: 'A·B' },
-      sign: '×',
       verbingKey: 'wheel.verbingMultiplicative',
       joinerKey: 'wheel.joinerMultiplicative',
       classIntroPromptBKey: 'wheel.classIntroPromptBMultiplicative',
       slug: '-mult'
-    }
+    })
   };
 
   var state = { N: 10, depth: 6, mode: 'additive', a: 0, b: null, sum: null, awaiting: 'a' };
@@ -2098,20 +2088,11 @@
 
   /* ---------- live cross-document sync ---------- */
 
-  // A change written by the sibling tool (or any same-origin page) arrives
-  // here as a storage event. Re-read through readSharedGroup() rather than
-  // trusting e.newValue directly -- one parsing-and-validation path. This
-  // handler never writes the shared store: a receive-triggered re-render
-  // must not write back, or a clamped value would clobber the sender's
-  // setting and two open tools could ping-pong.
-  window.addEventListener('storage', function(e){
-    if (e.key !== SHARED_GROUP_KEY) return;
-    var incoming = readSharedGroup(e.newValue);
-    if (!incoming) return;
-    var n = clamp(incoming.N, 1, WHEEL_MAX_N);
-    if (incoming.mode === state.mode && n === state.N) return;
+  // A group written by the sibling tool (or any same-origin page). This
+  // never writes the shared store back (see NT.store.followSharedGroup).
+  followSharedGroup(WHEEL_MAX_N, function(){ return state; }, function(mode, n){
     if (euclid.running) exitEuclid();
-    state.mode = incoming.mode;
+    state.mode = mode;
     state.N = n;
     state.a = currentMode().identity(state.N);
     state.b = null;

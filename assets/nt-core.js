@@ -261,8 +261,30 @@
     return min + Math.floor(Math.random() * (max - min + 1));
   }
 
+  // GROUPS: the two groups mod N the group tools show, (Z/NZ, +) and
+  // ((Z/NZ)*, x). Each gives its elements, its operation, the unreduced
+  // result (for display), its identity and its sign. A tool adds its own
+  // texts on top (Object.assign({}, GROUPS.additive, {...})).
+  var GROUPS = Object.freeze({
+    additive: Object.freeze({
+      elements: function (N) { var o = []; for (var r = 0; r < N; r++) o.push(r); return o; },
+      op: function (a, b, N) { return (a + b) % N; },
+      raw: function (a, b) { return a + b; },
+      identity: function (N) { return 0; },
+      sign: '+'
+    }),
+    multiplicative: Object.freeze({
+      elements: unitsMod,
+      op: function (a, b, N) { return (a * b) % N; },
+      raw: function (a, b) { return a * b; },
+      identity: function (N) { return 1 % N; },
+      sign: '\u00d7'
+    })
+  });
+
   var NT = window.NT = window.NT || {};
   NT.core = Object.freeze({
+    GROUPS: GROUPS,
     clamp: clamp,
     ecAdd: ecAdd,
     ecIsNonSingular: ecIsNonSingular,
