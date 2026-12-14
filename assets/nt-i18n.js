@@ -66,7 +66,16 @@
 (function () {
   "use strict";
 
-  var SUPPORTED_LANGS = Object.freeze(['nl', 'en', 'de', 'fr', 'es', 'it', 'pl', 'pt-BR', 'pt-PT', 'sv', 'nb', 'ro', 'hu', 'lv', 'ru', 'el', 'he', 'hi', 'ar', 'sq', 'sw', 'zh', 'ja', 'ko', 'id', 'zgh-Latn', 'zgh-Tfng', 'ku', 'ckb', 'sa', 'la']);
+  // Every supported language with its own name for itself, in the language switcher's order.
+  var LANGUAGE_NAMES = Object.freeze({
+    'nl': 'Nederlands', 'en': 'English', 'de': 'Deutsch', 'fr': 'Français', 'es': 'Español', 'it': 'Italiano',
+    'pl': 'Polski', 'pt-BR': 'Português (Brasil)', 'pt-PT': 'Português (Portugal)', 'sv': 'Svenska',
+    'nb': 'Norsk (bokmål)', 'ro': 'Română', 'hu': 'Magyar', 'lv': 'Latviešu', 'ru': 'Русский', 'el': 'Ελληνικά',
+    'he': 'עברית', 'hi': 'हिन्दी', 'ar': 'العربية', 'sq': 'Shqip', 'sw': 'Kiswahili', 'zh': '中文', 'ja': '日本語',
+    'ko': '한국어', 'id': 'Bahasa Indonesia', 'zgh-Latn': 'Tamaziɣt', 'zgh-Tfng': 'ⵜⴰⵎⴰⵣⵉⵖⵜ', 'ku': 'Kurmancî',
+    'ckb': 'کوردی', 'sa': 'संस्कृतम्', 'la': 'Latina'
+  });
+  var SUPPORTED_LANGS = Object.freeze(Object.keys(LANGUAGE_NAMES));
   // The right-to-left languages, Hebrew, Arabic and Sorani Kurdish (internal, not exported):
   // applyHtmlLang sets dir="rtl" on <html> while one of them is active.
   var RTL_LANGS = Object.freeze(['he', 'ar', 'ckb']);
@@ -501,6 +510,7 @@
 
   var NT = (typeof window !== 'undefined') ? (window.NT = window.NT || {}) : {};
   NT.i18n = Object.freeze({
+    LANGUAGE_NAMES: LANGUAGE_NAMES,
     LANG_STORAGE_KEY: LANG_STORAGE_KEY,
     SUPPORTED_LANGS: SUPPORTED_LANGS,
     applyStaticDom: applyStaticDom,
