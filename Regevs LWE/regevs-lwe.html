@@ -78,6 +78,8 @@
   .pick:first-of-type{ border-top:none; padding-top:0; }
   .pick-label{ font-size:.9rem; font-weight:600; }
   .pick > .seg{ align-self:flex-start; }   /* only as wide as its buttons */
+  .alpha[hidden]{ display:none; }
+  .seg button sub, .k-sub{ font-size:.72em; line-height:0; }
   .alpha{ --cell:1.75rem; --n:3; --pos:23; position:relative; height:2.4rem; width:calc(26 * var(--cell)); max-width:100%; cursor:grab;
     touch-action:none; user-select:none; -webkit-user-select:none; }
   .alpha.is-dragging{ cursor:grabbing; }
@@ -304,6 +306,9 @@
       <div class="seg" id="nSeg" role="group">
         <button type="button" data-n="2">2</button><button type="button" data-n="3">3</button><button type="button" data-n="4">4</button><button type="button" data-n="5">5</button><button type="button" data-n="6">6</button><button type="button" data-n="7">7</button><button type="button" data-n="8">8</button><button type="button" data-n="9">9</button><button type="button" data-n="10">10</button><button type="button" data-n="11">11</button><button type="button" data-n="12">12</button><button type="button" data-n="13">13</button><button type="button" data-n="14">14</button><button type="button" data-n="15">15</button><button type="button" data-n="16">16</button><button type="button" data-n="17">17</button><button type="button" data-n="18">18</button>
       </div>
+      <div class="seg" id="namingSeg" role="group" aria-label="Names of the unknowns" data-i18n-aria-label="lwe.namingLabel">
+        <button type="button" data-naming="letters" data-i18n="lwe.namingLetters">Letters</button><button type="button" data-naming="index">s<sub>1</sub> … s<sub>n</sub></button>
+      </div>
       <div class="alpha" id="alphaView" role="group" data-i18n-aria-label="lwe.alphaLabel"><div class="alpha-strip" id="alphaStrip"></div><div class="alpha-window"></div></div>
     </div>
     <div class="pick">
@@ -456,7 +461,7 @@ const centered = (x, q) => { const r = mod(x, q); return r > q / 2 ? r - q : r; 
 /* ---------- state ---------- */
 // e = the errors Alice has chosen (private); ePub = the errors the published b already contains.
 // An edited error reaches ePub (and so the public key) PUB_DELAY ms later.
-const state = { n:3, v0:23, M:8, q:97, E:2, ch:'A', s:[], A:[], e:[], ePub:[], R:[], mode:[], sel:0,
+const state = { n:3, v0:23, naming:'letters', M:8, q:97, E:2, ch:'A', s:[], A:[], e:[], ePub:[], R:[], mode:[], sel:0,
                 editing:-1, editVal:'', editBad:false, sEditing:-1, sEditVal:'', sEditBad:false, noteBit:-1 };
 let data = null;                               // everything derived from state
 let pubTimer = 0;
@@ -468,6 +473,7 @@ function loadSaved(){
     if (Number.isInteger(raw.n) && raw.n >= 2 && raw.n <= 18) state.n = raw.n;
     if (Number.isInteger(raw.v0)) state.v0 = raw.v0;
     state.v0 = clamp(state.v0, 0, ALPHABET.length - state.n);
+    if (raw.naming === 'letters' || raw.naming === 'index') state.naming = raw.naming;
     if (Number.isInteger(raw.M)) state.M = clamp(raw.M, M_MIN, M_MAX);
     if (validQ(raw.q)) state.q = raw.q;
     if (Number.isInteger(raw.E)) state.E = clamp(raw.E, 0, 12);
@@ -475,7 +481,7 @@ function loadSaved(){
   } catch (e) { /* ignore */ }
 }
 function persist(){
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ n:state.n, v0:state.v0, M:state.M, q:state.q, E:state.E, ch:state.ch })); } catch (e) { /* ignore */ }
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ n:state.n, v0:state.v0, naming:state.naming, M:state.M, q:state.q, E:state.E, ch:state.ch })); } catch (e) { /* ignore */ }
 }
 function validQ(q){ return Number.isInteger(q) && q >= Q_MIN && q <= Q_MAX && isPrime(q); }
 function isPrintable(c){ return c.length === 1 && c.charCodeAt(0) >= 32 && c.charCodeAt(0) <= 126; }
@@ -558,25 +564,35 @@ function compute(){
 }
 
 /* ---------- DOM helpers ---------- */
-// A formula line from parts: strings, or [className, text] pairs.
-function formula(parts, cls){
-  const f = el('div', cls || 'formula');
+// Formula parts: strings, [className, text] pairs, or [className, text, subscript].
+function appendParts(box, parts){
   for (const p of parts){
-    if (typeof p === 'string') f.appendChild(document.createTextNode(p));
-    else f.appendChild(el('span', p[0], p[1]));
+    if (typeof p === 'string'){ box.appendChild(document.createTextNode(p)); continue; }
+    const sp = el('span', p[0], p[1]);
+    if (p[2] !== undefined) sp.appendChild(el('sub', 'k-sub', p[2]));
+    box.appendChild(sp);
   }
-  return f;
+  return box;
 }
-// The unknowns are n neighbouring letters, starting at ALPHABET[state.v0].
+function formula(parts, cls){ return appendParts(el('div', cls || 'formula'), parts); }
+// The unknowns are n neighbouring letters, starting at ALPHABET[state.v0],
+// or s₁ … sₙ when state.naming is 'index'.
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('');
-const unknowns = () => ALPHABET.slice(state.v0, state.v0 + state.n);
+const unknownPart = (j) => state.naming === 'index' ? ['k-secret', 's', String(j + 1)] : ['k-secret', ALPHABET[state.v0 + j]];
+const unknownText = (j) => state.naming === 'index' ? 's' + (j + 1) : ALPHABET[state.v0 + j];
+// "(x, y, z)" or "(s₁, s₂, s₃)" as parts, the parentheses included
+function unknownTuple(){
+  const parts = ['('];
+  for (let j = 0; j < state.n; j++){ if (j) parts.push(', '); parts.push(unknownPart(j)); }
+  parts.push(')');
+  return parts;
+}
 function eqLhs(row){
   const parts = [];
-  const names = unknowns();
   row.forEach((a, j) => {
     if (j) parts.push(' + ');
     parts.push(['k-pub', String(a)]);
-    parts.push(['k-secret', names[j]]);
+    parts.push(unknownPart(j));
   });
   return parts;
 }
@@ -590,7 +606,7 @@ const mRange = $('mRange'), mOut = $('mOut'), eqsHint = $('eqsHint'), pubStatus 
 mRange.min = String(M_MIN); mRange.max = String(M_MAX);
 
 /* alphabet strip: drag the see-through window along it to rename the unknowns */
-const alphaView = $('alphaView'), alphaStrip = $('alphaStrip');
+const alphaView = $('alphaView'), alphaStrip = $('alphaStrip'), namingSeg = $('namingSeg');
 ALPHABET.forEach(c => alphaStrip.appendChild(el('span', null, c)));
 function syncAlpha(pos){
   alphaView.style.setProperty('--n', String(state.n));
@@ -625,6 +641,8 @@ alphaView.addEventListener('pointercancel', endAlphaDrag);
 
 function syncControls(){
   for (const b of nSeg.children) b.classList.toggle('is-on', +b.dataset.n === state.n);
+  for (const b of namingSeg.children) b.classList.toggle('is-on', b.dataset.naming === state.naming);
+  alphaView.hidden = state.naming !== 'letters';
   if (!alphaDrag) syncAlpha();
   mRange.value = String(state.M);
   mOut.textContent = String(state.M);
@@ -660,7 +678,7 @@ function renderOverview(){
     box.appendChild(d);
   };
   block('lwe.ov.keygen', [
-    [[['k-secret', 's'], ' = (' + unknowns().join(', ') + ') = ', ['k-secret', vec(state.s)]], 'lwe.ov.secretDesc'],
+    [[['k-secret', 's'], ' = ', ...unknownTuple(), ' = ', ['k-secret', vec(state.s)]], 'lwe.ov.secretDesc'],
     [[['k-pub', 'A'], ' : ' + M + ' × ' + state.n + ', entries 0 … ' + (q - 1)], 'lwe.ov.matrixDesc'],
     [[['k-err', 'e'], ' = ', ['k-err', vec(state.ePub)]], 'lwe.ov.errorDesc'],
     [[['k-pub', 'b'], ' = ', ['k-pub', 'A'], '·', ['k-secret', 's'], ' + ', ['k-err', 'e'], ' mod ' + q + ' = ', ['k-pub', vec(b)]], 'lwe.ov.bDesc']
@@ -740,7 +758,7 @@ function renderSecret(){
   const hadFocus = !!(act && act.tagName === 'INPUT' && secretVec.contains(act));
   translateInto(secretHint, 'lwe.secretHint', { 0: state.q - 1 });
   secretVec.textContent = '';
-  secretVec.appendChild(document.createTextNode('s = (' + unknowns().join(', ') + ') = '));
+  appendParts(secretVec, ['s = ', ...unknownTuple(), ' = ']);
   const box = el('span', 's-entries');
   box.appendChild(document.createTextNode('('));
   state.s.forEach((x, j) => {
@@ -750,7 +768,7 @@ function renderSecret(){
       inp.type = 'number'; inp.className = 's-input'; inp.step = '1';
       inp.min = '0'; inp.max = String(state.q - 1); inp.value = state.sEditVal;
       inp.style.setProperty('--digits', String(String(state.q - 1).length));
-      inp.setAttribute('aria-label', unknowns()[j]);
+      inp.setAttribute('aria-label', unknownText(j));
       wrap.appendChild(wrapSpin(inp, (by) => stepInput(inp, by, { bubbles: true })).box);
       wrap.appendChild(button('ghost s-rand', translate('lwe.errRandomize')));
       box.appendChild(wrap);
@@ -1251,6 +1269,12 @@ nSeg.addEventListener('click', (ev) => {
   state.v0 = clamp(state.v0, 0, ALPHABET.length - state.n);
   state.editing = -1;
   rollSecret(); rollMatrix(); flushPub();
+  refresh();
+});
+namingSeg.addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-naming]');
+  if (!b || b.dataset.naming === state.naming) return;
+  state.naming = b.dataset.naming;
   refresh();
 });
 mRange.addEventListener('input', () => {

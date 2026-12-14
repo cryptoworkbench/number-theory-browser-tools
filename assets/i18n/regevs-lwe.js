@@ -33,6 +33,8 @@
       pickQ: 'First, choose the modulus q',
       pickN: 'Then, choose how many unknowns each equation has',
       alphaLabel: 'Names of the unknowns: drag the window along the alphabet',
+      namingLabel: 'Names of the unknowns',
+      namingLetters: 'Letters',
       pickM: 'Then, choose how many equations Alice publishes',
       pickE: 'Then, choose the error bound',
       eqsHeading: 'Alice’s equations and the errors she introduced',
