@@ -407,29 +407,9 @@
   .facts.group-controls #ec-note{ position:absolute; top:calc(100% + 4px); right:0; z-index:5; max-width:min(36em, 100%); padding:4px 8px; border:1px solid var(--panel-border); border-radius:var(--radius-ctl); background:var(--surface); box-shadow:0 2px 8px color-mix(in srgb, var(--text) 18%, transparent); }
   .ec-field{ display:inline-flex; align-items:center; gap:6px; }
   /* The example curves: a button showing the curve picked (if it is one of
-     them) and a list under it, which scrolls as the subgroup list does,
-     with no scrollbar, fading out at an edge with more curves beyond it. */
-  .ec-pick{ position:relative; display:inline-flex; max-width:100%; }
-  .ec-pick-btn{ display:inline-flex; align-items:center; gap:10px; max-width:100%; font:inherit; font-family:var(--font-mono); font-size:.92rem; padding:4px 8px; color:var(--text); background:color-mix(in srgb, var(--text) 6%, transparent); border:1px solid var(--panel-border); border-radius:var(--radius-ctl); cursor:pointer; white-space:nowrap; }
-  .ec-pick-btn:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; border-color:var(--accent); }
-  .ec-pick-now{ overflow:hidden; text-overflow:ellipsis; }
-  .ec-pick-btn svg{ flex:none; width:10px; height:6px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
-  .ec-pick-pop{ position:absolute; top:calc(100% + 4px); right:0; z-index:20; min-width:100%; box-sizing:border-box; padding:4px; background:var(--surface); border:1px solid var(--panel-border-strong); border-radius:8px; box-shadow:0 8px 24px var(--scrim); }
-  .ec-pick-pop[hidden]{ display:none; }
-  /* The Generator dropdowns, drawn as the example curves' is: the
-     select hidden behind its button, the list opening under its left. */
-  .skin-pick > select.skin-native.skin-native{ position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0; opacity:0; pointer-events:none; }
-  .skin-pick > .ec-pick-btn{ flex:1 1 auto; justify-content:space-between; font-family:var(--font-sans); font-variant-numeric:tabular-nums; }
-  .skin-pick > .ec-pick-btn:disabled{ opacity:.6; cursor:not-allowed; }
-  .skin-pick > .ec-pick-pop{ right:auto; left:0; }
-  .skin-pick .ec-pick-list > li{ font-family:var(--font-sans); font-variant-numeric:tabular-nums; }
-  .skin-pick .ec-pick-list > li[aria-disabled="true"]{ color:var(--text-dim); cursor:default; }
-  .ec-pick-list{ list-style:none; margin:0; padding:0; max-height:min(320px, calc(60vh / var(--page-zoom))); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; outline:none; }
-  .ec-pick-list::-webkit-scrollbar{ display:none; }
-  .ec-pick-list > li{ padding:4px 10px; font-family:var(--font-mono); font-size:.88rem; white-space:nowrap; color:var(--text); border-radius:4px; cursor:pointer; }
-  .ec-pick-list > li.is-active{ background:color-mix(in srgb, var(--accent) 14%, transparent); }
-  .ec-pick-list > li[aria-selected="true"]{ color:var(--accent); font-weight:600; }
-  /* A curve whose group is not cyclic, in red. */
+     them) and a list under it, drawn with the skinned-select classes of
+     assets/site.css, fading out at an edge with more curves beyond it.
+     A curve whose group is not cyclic, in red. */
   .ec-pick-list > li.is-not-cyclic, #ec-preset-now.is-not-cyclic{ color:var(--role-warn); }
   :root.is-ec .facts.group-controls .op-row{ display:none !important; }
   :is(.diagram-frame:fullscreen, :root.is-desktop .diagram-frame) .facts.group-controls .op-row, :root.is-ringwin .facts.group-controls .op-row{ display:none; }
@@ -4072,6 +4052,7 @@
 <script src="../assets/nt-svg.js"></script>
 <script src="../assets/nt-store.js"></script>
 <script src="../assets/nt-i18n.js"></script>
+<script src="../assets/nt-select.js"></script>
 <script src="../assets/i18n/site.js"></script>
 <script src="../assets/i18n/finite-groups.js"></script>
 <script>
@@ -4083,6 +4064,7 @@ const { clamp, ecAdd, ecIsNonSingular, ecPoints, gcd, isPrime, modInverse, prime
 const { annularSectorPath, easeInOutCubic, polar, svgEl } = NT.svg;
 const { readModeNParams, readSharedGroup, writeSharedGroup } = NT.store;
 const { getLang, onLangChange, setLang, translate, translateInto } = NT.i18n;
+const { skinSelect } = NT.select;
 
 /* ---------- :has() as classes ---------- */
 // The style rules are written with :has(), but the browser never sees one:
@@ -4677,130 +4659,6 @@ var ringHeadEl = $('ring-head');
 var arrangeGenSelectEl = $('arrange-gen-select');
 var arrangeGenWrapEl = $('arrange-gen-wrap');
 var arrangeGenScrollEl = $('arrange-gen-scroll');
-// A dropdown drawn as the example curves' is (see ecPresetEl): a button
-// naming the choice and a list of the options under it. The select stays,
-// hidden, holding the choice: what is read from it, set on it or listened
-// for on it works as before, and the button and list follow it.
-function skinSelect(sel, opts){
-  opts = opts || {};
-  var box = document.createElement('span'), btn = document.createElement('button'), now = document.createElement('span');
-  var pop = document.createElement('span'), list = document.createElement('ul'), active = -1;
-  box.className = 'ec-pick skin-pick' + (opts.cls ? ' ' + opts.cls : '');
-  btn.type = 'button';
-  btn.className = 'ec-pick-btn';
-  btn.setAttribute('aria-haspopup', 'listbox');
-  btn.setAttribute('aria-expanded', 'false');
-  now.className = 'ec-pick-now';
-  var chev = svgEl('svg', { viewBox: '0 0 10 6', 'aria-hidden': 'true', focusable: 'false' });
-  chev.appendChild(svgEl('path', { d: 'M1.5 1 5 4.5 8.5 1' }));
-  btn.append(now, chev);
-  pop.className = 'ec-pick-pop';
-  pop.hidden = true;
-  list.className = 'ec-pick-list';
-  list.setAttribute('role', 'listbox');
-  list.tabIndex = -1;
-  list.id = sel.id + '-list';
-  btn.setAttribute('aria-controls', list.id);
-  pop.appendChild(list);
-  sel.parentNode.insertBefore(box, sel);
-  box.append(sel, btn, pop);
-  sel.classList.add('skin-native');
-  sel.tabIndex = -1;
-  sel.setAttribute('aria-hidden', 'true');
-  var label = document.querySelector('label[for="' + sel.id + '"]');
-  if (label){
-    if (!label.id) label.id = sel.id + '-label';
-    btn.setAttribute('aria-labelledby', label.id);
-    list.setAttribute('aria-labelledby', label.id);
-  }
-  var options = function(){ return Array.prototype.slice.call(sel.options); };
-  function sync(){
-    var o = sel.options[sel.selectedIndex];
-    if (opts.show) now.replaceChildren(o ? opts.show(o) : '');
-    else now.textContent = o ? o.textContent : '';
-    btn.disabled = sel.disabled;
-    var tip = sel.getAttribute('data-title');
-    if (tip) btn.setAttribute('data-title', tip); else dropTitle(btn);
-    list.replaceChildren.apply(list, options().map(function(o, i){
-      var li = document.createElement('li');
-      li.id = sel.id + '-opt-' + i;
-      li.setAttribute('role', 'option');
-      li.setAttribute('aria-selected', String(i === sel.selectedIndex));
-      if (opts.item) li.replaceChildren(opts.item(o));
-      else li.textContent = o.textContent;
-      if (o.title) li.setAttribute('data-title', o.title);
-      if (o.disabled) li.setAttribute('aria-disabled', 'true');
-      return li;
-    }));
-    if (sel.disabled) open(false);
-    else if (!pop.hidden) setActive(active, false);
-  }
-  function setActive(i, scroll){
-    var items = list.children;
-    if (!items.length) return;
-    active = Math.max(0, Math.min(items.length - 1, i));
-    Array.prototype.forEach.call(items, function(li, k){ li.classList.toggle('is-active', k === active); });
-    list.setAttribute('aria-activedescendant', items[active].id);
-    if (scroll){
-      var li = items[active], top = li.offsetTop - list.offsetTop;
-      if (top < list.scrollTop) list.scrollTop = top;
-      else if (top + li.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + li.offsetHeight - list.clientHeight;
-    }
-  }
-  function open(on){
-    if (on === !pop.hidden || (on && sel.disabled)) return;
-    pop.hidden = !on;
-    btn.setAttribute('aria-expanded', String(on));
-    if (!on) return;
-    setActive(Math.max(0, sel.selectedIndex), false);
-    var li = list.children[active];
-    list.scrollTop = li ? li.offsetTop - list.offsetTop - (list.clientHeight - li.offsetHeight) / 2 : 0;
-    list.focus({ preventScroll: true });
-  }
-  function pick(i){
-    var o = sel.options[i];
-    open(false);
-    btn.focus({ preventScroll: true });
-    if (!o || o.disabled || i === sel.selectedIndex) return;
-    sel.selectedIndex = i;
-    sel.dispatchEvent(new Event('input', { bubbles: true }));
-    sel.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-  // Set from the script, the choice shows at once.
-  ['value', 'selectedIndex'].forEach(function(prop){
-    var d = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, prop);
-    Object.defineProperty(sel, prop, { configurable: true, get: function(){ return d.get.call(this); }, set: function(v){ d.set.call(this, v); sync(); } });
-  });
-  new MutationObserver(sync).observe(sel, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled', 'data-title', 'selected', 'label'] });
-  sel.addEventListener('change', sync);
-  sel.addEventListener('focus', function(){ btn.focus({ preventScroll: true }); });
-  btn.addEventListener('click', function(){ open(pop.hidden); });
-  btn.addEventListener('keydown', function(e){
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    e.preventDefault();
-    open(true);
-  });
-  list.addEventListener('keydown', function(e){
-    var n = list.children.length, page = 8;
-    var to = { ArrowDown: active + 1, ArrowUp: active - 1, Home: 0, End: n - 1, PageDown: active + page, PageUp: active - page }[e.key];
-    if (to !== undefined){ e.preventDefault(); e.stopPropagation(); setActive(to, true); return; }
-    if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); e.stopPropagation(); pick(active); return; }
-    if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); open(false); btn.focus({ preventScroll: true }); return; }
-    if (e.key === 'Tab') open(false);
-  });
-  list.addEventListener('pointermove', function(e){
-    var li = e.target.closest && e.target.closest('li[role="option"]');
-    if (li){ var i = Array.prototype.indexOf.call(list.children, li); if (i !== active) setActive(i, false); }
-  });
-  list.addEventListener('click', function(e){
-    var li = e.target.closest && e.target.closest('li[role="option"]');
-    if (li) pick(Array.prototype.indexOf.call(list.children, li));
-  });
-  document.addEventListener('pointerdown', function(e){ if (!pop.hidden && !box.contains(e.target)) open(false); }, true);
-  list.addEventListener('focusout', function(e){ if (!pop.hidden && !box.contains(e.relatedTarget)) open(false); });
-  sync();
-  return btn;
-}
 skinSelect(arrangeGenSelectEl);
 var arrangeSeqEl = $('arrange-seq');
 var exprSlotEl = $('expr-slot');
