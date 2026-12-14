@@ -266,6 +266,7 @@
 <script src="../assets/nt-svg.js"></script>
 <script src="../assets/nt-store.js"></script>
 <script src="../assets/nt-i18n.js"></script>
+<script src="../assets/nt-playback.js"></script>
 <script src="../assets/i18n/site.js"></script>
 <script src="../assets/i18n/least-common-multiple.js"></script>
 <script src="../assets/site-header.js"></script>
@@ -279,6 +280,7 @@ const { fmt } = NT.bigint;
 const { svgEl } = NT.svg;
 const { SHARED_AB_KEY, readABParams, readSharedAB, writeSharedAB } = NT.store;
 const { getLang, onLangChange, translate } = NT.i18n;
+const { create: createPlayback } = NT.playback;
 
 /* ---------- DOM references ---------- */
 
@@ -339,9 +341,6 @@ var currentRun = null;
 // Playback state. `generation` is bumped on every reset so a stale
 // requestAnimationFrame callback from an abandoned run can check it and
 // bail instead of drawing into a diagram that has since been cleared.
-var playing = false;
-var rafId = null;
-var lastAdvance = 0;
 var placed = 0;
 var generation = 0;
 
@@ -750,7 +749,7 @@ function renderAll(newestTower){
   renderLog(newestTower);
   renderAnswer();
   updateBanner();
-  stepBtn.disabled = playing || !currentRun || placed >= currentRun.total;
+  stepBtn.disabled = player.isPlaying() || !currentRun || placed >= currentRun.total;
 }
 
 /* ---------- playback ---------- */
@@ -764,57 +763,27 @@ function advance(n){
   renderAll(n === 1 ? newest : -1);
 }
 
-function frameStep(ts){
-  if (!playing) return;
-  var myGen = generation;
-  if (!lastAdvance) lastAdvance = ts;
-  var dwell = SPEED_MS[parseInt(speedInput.value, 10)] || SPEED_MS[5];
-  if (ts - lastAdvance >= dwell){
-    var chunk = Math.max(1, Math.ceil(currentRun.total / TARGET_TICKS));
-    advance(chunk);
-    lastAdvance = ts;
-  }
-  if (myGen !== generation) return;
-  if (!currentRun || placed >= currentRun.total){
-    pause();
-    return;
-  }
-  rafId = requestAnimationFrame(frameStep);
-}
-
-function play(){
-  if (playing || !currentRun) return;
-  // A finished run rewinds instead of no-op'ing, so Play always plays.
-  if (placed >= currentRun.total) resetPlayback();
-  playing = true;
-  playBtn.textContent = translate('common.pause');
-  stepBtn.disabled = true;
-  lastAdvance = 0;
-  rafId = requestAnimationFrame(frameStep);
-}
-
-function pause(){
-  playing = false;
-  if (rafId) cancelAnimationFrame(rafId);
-  rafId = null;
-  playBtn.textContent = translate('common.play');
-  stepBtn.disabled = !currentRun || placed >= currentRun.total;
-}
-
-function stepOnce(){
-  if (playing || !currentRun) return;
-  advance(1);
-}
+var player = createPlayback({
+  playBtn: playBtn, stepBtn: stepBtn, speedInput: speedInput, speedLabel: speedLabel,
+  hasRun: function(){ return !!currentRun; },
+  atEnd: function(){ return placed >= currentRun.total; },
+  advanceBy: advance,
+  rewind: resetPlayback,
+  dwell: function(v){ return SPEED_MS[v] || SPEED_MS[5]; },
+  chunk: function(){ return Math.max(1, Math.ceil(currentRun.total / TARGET_TICKS)); },
+  // Step leaves the buttons as advance() set them; Play pauses at the end.
+  onEnd: function(){ if (player.isPlaying()) player.pause(); }
+});
 
 function instantFinish(){
-  pause();
+  player.pause();
   if (!currentRun) return;
   placed = currentRun.total;
   renderAll(-1);
 }
 
 function resetPlayback(){
-  pause();
+  player.pause();
   generation++;
   placed = 0;
   renderAll(-1);
@@ -833,13 +802,10 @@ function buildRun(){
 /* ---------- event wiring ---------- */
 
 runBtn.addEventListener('click', buildRun);
-playBtn.addEventListener('click', function(){ playing ? pause() : play(); });
-stepBtn.addEventListener('click', stepOnce);
+playBtn.addEventListener('click', player.toggle);
+stepBtn.addEventListener('click', player.step);
 instantBtn.addEventListener('click', instantFinish);
 resetBtn.addEventListener('click', resetPlayback);
-speedInput.addEventListener('input', function(){
-  speedLabel.textContent = translate('common.speed.' + speedInput.value);
-});
 gridToggle.addEventListener('change', function(){ drawTowers(-1); });
 
 [aInput, bInput].forEach(function(inp){
@@ -884,8 +850,8 @@ window.addEventListener('storage', function(e){
 // Re-renders every JS-owned translated text without restarting the race,
 // touching play/pause or replaying the newest square's drop animation.
 function rerenderOnLangChange(){
-  speedLabel.textContent = translate('common.speed.' + speedInput.value);
-  playBtn.textContent = translate(playing ? 'common.pause' : 'common.play');
+  player.renderSpeedLabel();
+  player.renderPlayLabel();
   renderError();
   renderBanner();
   renderCaption();
@@ -901,7 +867,7 @@ function rerenderOnLangChange(){
 onLangChange(rerenderOnLangChange);
 
 window.addEventListener('load', function(){
-  speedLabel.textContent = translate('common.speed.' + speedInput.value);
+  player.renderSpeedLabel();
   var abParams = readABParams(true);
   if (abParams){
     aInput.value = abParams.a;

@@ -289,6 +289,7 @@
 <script src="../assets/nt-bigint.js"></script>
 <script src="../assets/nt-svg.js"></script>
 <script src="../assets/nt-i18n.js"></script>
+<script src="../assets/nt-playback.js"></script>
 <script src="../assets/i18n/site.js"></script>
 <script src="../assets/i18n/fermats-method.js"></script>
 <script src="../assets/site-header.js"></script>
@@ -301,6 +302,7 @@
   const { fmt } = NT.bigint;
   const { easeInOutCubic, svgEl } = NT.svg;
   const { onLangChange, translate, translateInto } = NT.i18n;
+  const { create: createPlayback } = NT.playback;
 
   const $ = (id) => document.getElementById(id);
 
@@ -346,8 +348,6 @@
   let n = 0, k = 0, M = 0;      // N = 2^k * M, M odd
   let trials = [];
   let trialIndex = 0;
-  let playing = false;
-  let rafId = null;
   let found = null;             // {a,b}
   let limited = false;
   let history = [];             // breadcrumb trail
@@ -444,47 +444,16 @@
     updateStats(row, idx);
   }
 
-  function frameStep(){
-    if (!playing) return;
-    const perFrame = speedToPerFrame(parseInt(speedInput.value, 10));
-    let processed = 0;
-    while (processed < perFrame && trialIndex < trials.length){
-      applyTrial(trialIndex);
-      trialIndex++;
-      processed++;
-    }
-    if (trialIndex >= trials.length){
-      finishPlayback();
-      return;
-    }
-    rafId = requestAnimationFrame(frameStep);
-  }
-
-  function play(){
-    if (playing || trialIndex >= trials.length) return;
-    playing = true;
-    playBtn.textContent = translate('common.pause');
-    stepBtn.disabled = true;
-    rafId = requestAnimationFrame(frameStep);
-  }
-
-  function pause(){
-    playing = false;
-    if (rafId) cancelAnimationFrame(rafId);
-    rafId = null;
-    playBtn.textContent = translate('common.play');
-    stepBtn.disabled = trialIndex >= trials.length;
-  }
-
-  function stepOnce(){
-    if (playing || trialIndex >= trials.length) return;
-    applyTrial(trialIndex);
-    trialIndex++;
-    if (trialIndex >= trials.length) finishPlayback();
-  }
+  const player = createPlayback({
+    playBtn, stepBtn, speedInput, speedLabel,
+    atEnd: () => trialIndex >= trials.length,
+    advance: () => { applyTrial(trialIndex); trialIndex++; },
+    batch: speedToPerFrame,
+    onEnd: finishPlayback
+  });
 
   function instantFinish(){
-    pause();
+    player.pause();
     while (trialIndex < trials.length){
       applyTrial(trialIndex);
       trialIndex++;
@@ -493,7 +462,7 @@
   }
 
   function finishPlayback(){
-    pause();
+    player.pause();
     playBtn.disabled = true;
     stepBtn.disabled = true;
     instantBtn.disabled = true;
@@ -809,7 +778,7 @@
   }
 
   function resetUI(){
-    pause();
+    player.pause();
     clearDiagram();
     trialsBody.innerHTML = '';
     resultEl.innerHTML = '';
@@ -818,7 +787,7 @@
     statA.textContent = '—'; statASq.textContent = '—'; statR.textContent = '—';
     statHit.textContent = '—'; statTrial.textContent = '0';
     playBtn.disabled = false; stepBtn.disabled = false; instantBtn.disabled = false;
-    playBtn.textContent = translate('common.play');
+    player.renderPlayLabel();
   }
 
   function renderTrail(){
@@ -872,18 +841,14 @@
       : { kind: 'searching-plain', params: { m: M } };
     renderBanner();
 
-    play();
+    player.play();
   }
 
   // ---------------- wire up ----------------
   factorBtn.addEventListener('click', () => startFactorization(false));
-  playBtn.addEventListener('click', () => { playing ? pause() : play(); });
-  stepBtn.addEventListener('click', stepOnce);
+  playBtn.addEventListener('click', player.toggle);
+  stepBtn.addEventListener('click', player.step);
   instantBtn.addEventListener('click', instantFinish);
-
-  speedInput.addEventListener('input', () => {
-    speedLabel.textContent = translate('common.speed.' + speedInput.value);
-  });
 
   nInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') startFactorization(false);
@@ -904,8 +869,8 @@
 
   function rerenderOnLangChange(){
     buildChips();
-    speedLabel.textContent = translate('common.speed.' + speedInput.value);
-    playBtn.textContent = translate(playing ? 'common.pause' : 'common.play');
+    player.renderSpeedLabel();
+    player.renderPlayLabel();
     if (lastStatRow) updateStats(lastStatRow, lastStatIdx);
     rerenderLog();
     renderBanner();
@@ -919,7 +884,7 @@
   onLangChange(rerenderOnLangChange);
 
   buildChips();
-  speedLabel.textContent = translate('common.speed.' + speedInput.value);
+  player.renderSpeedLabel();
   startFactorization(false);
 
 })();

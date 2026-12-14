@@ -10,11 +10,13 @@
    o.playBtn, o.stepBtn      the buttons (Play's text is common.play / common.pause)
    o.speedInput, o.speedLabel the 1–10 slider and its label (common.speed.<n>); the label is optional
    o.atEnd()                 true once the run has no step left
-   o.advance()               runs one step (the page moves its own position)
+   o.advance()               runs one step (the page moves its own position); or give o.advanceBy
    o.hasRun()                false while there is no run (default: always true)
    o.rewind()                Play on a finished run calls it first; without it, Play does nothing then
    o.dwell(speed)            ms between steps at that speed; 0 runs o.batch(speed) steps every frame
    o.batch(speed)            steps per frame when dwell is 0 (default 1)
+   o.chunk()                 steps per dwell (default 1)
+   o.advanceBy(n)            runs n steps at once, in place of n calls of o.advance()
    o.frame()                 runs once after each frame's steps (e.g. a progress readout)
    o.onPlay(), o.onPause()   run as playing starts and stops
    o.onEnd()                 replaces the default end of a run (pause, or after Step: disable Step)
@@ -41,14 +43,19 @@
       else { o.stepBtn.disabled = true; renderPlayLabel(); }
     }
 
+    function run(n) {
+      if (o.advanceBy) o.advanceBy(n);
+      else for (var i = 0; i < n && !done(); i++) o.advance();
+    }
+
     function frame(ts) {
       if (!playing) return;
       var v = speed(), dwell = o.dwell ? o.dwell(v) : 0;
       if (dwell) {
         if (!lastAdvance) lastAdvance = ts;
-        if (ts - lastAdvance >= dwell) { o.advance(); lastAdvance = ts; }
+        if (ts - lastAdvance >= dwell) { run(o.chunk ? o.chunk() : 1); lastAdvance = ts; }
       } else {
-        for (var n = o.batch ? o.batch(v) : 1, i = 0; i < n && !done(); i++) o.advance();
+        run(o.batch ? o.batch(v) : 1);
       }
       if (!playing) return;
       if (o.frame) o.frame();
@@ -82,7 +89,7 @@
 
     function step() {
       if (playing || done()) return;
-      o.advance();
+      run(1);
       if (o.atEnd()) end();
     }
 

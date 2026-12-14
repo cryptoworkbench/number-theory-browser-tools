@@ -320,6 +320,7 @@
 
 <script src="../assets/nt-core.js"></script>
 <script src="../assets/nt-i18n.js"></script>
+<script src="../assets/nt-playback.js"></script>
 <script src="../assets/i18n/site.js"></script>
 <script src="../assets/i18n/chinese-remainder-theorem.js"></script>
 <script src="../assets/site-header.js"></script>
@@ -330,6 +331,7 @@
 /* ---------- shared helpers (assets/nt-*.js) ---------- */
 const { clamp, gcd, modInverse } = NT.core;
 const { onLangChange, translate } = NT.i18n;
+const { create: createPlayback } = NT.playback;
 
 /* ---------- math helpers ---------- */
 
@@ -437,9 +439,6 @@ var xrefLink = $('xrefLink');
 // time, and there is no per-tool key to add.
 var state = { count: 2, cells: [], agreeCells: [], run: null, cellMin: 34, span: 0 };
 
-var playing = false;
-var rafId = null;
-var lastAdvance = 0;
 var scanIndex = 0;
 var generation = 0;
 var cursorX = -1;
@@ -707,7 +706,7 @@ function clearCursor(){
 // written instead of silently showing the scan's number. One solver, one
 // answer.
 function landSolution(x){
-  pause();
+  player.pause();
   clearCursor();
   for (var r = 0; r < state.cells.length; r++){
     var cell = state.cells[r][x];
@@ -724,7 +723,7 @@ function landSolution(x){
   }
   renderBanner();
   stepBtn.disabled = true;
-  playBtn.textContent = translate('common.play');
+  player.renderPlayLabel();
   keepCursorVisible(x);
 }
 
@@ -759,25 +758,19 @@ function advanceScan(budget){
   }
 }
 
-// Handles both halves of the speed model: speeds 1-3 advance one value once
-// the dwell elapses, speeds 4+ advance a fixed count every animation frame.
-function scanFrame(ts){
-  if (!playing) return;
-  var speed = parseInt(speedInput.value, 10) || 3;
-  if (speed <= 3){
-    if (!lastAdvance) lastAdvance = ts;
-    var dwell = SCAN_DWELL_MS[speed] || SCAN_DWELL_MS[3];
-    if (ts - lastAdvance >= dwell){
-      advanceScan(1);
-      lastAdvance = ts;
-    }
-  } else {
-    var perFrame = SCAN_PER_FRAME[speed] || SCAN_PER_FRAME[4];
-    advanceScan(perFrame);
-  }
-  if (!playing || landedX !== -1) return;
-  rafId = requestAnimationFrame(scanFrame);
-}
+// The speed model: speeds 1-3 advance one value once the dwell elapses,
+// speeds 4+ advance a fixed count every animation frame.
+var player = createPlayback({
+  playBtn: playBtn, stepBtn: stepBtn, speedInput: speedInput, speedLabel: speedLabel,
+  hasRun: function(){ return !!state.run; },
+  atEnd: function(){ return landedX !== -1; },
+  advanceBy: advanceScan,
+  rewind: resetScan,
+  dwell: function(v){ v = v || 3; return v <= 3 ? (SCAN_DWELL_MS[v] || SCAN_DWELL_MS[3]) : 0; },
+  batch: function(v){ return SCAN_PER_FRAME[v] || SCAN_PER_FRAME[4]; },
+  // landSolution() pauses and updates the buttons itself.
+  onEnd: function(){}
+});
 
 function setScanButtonsEnabled(enabled){
   playBtn.disabled = !enabled;
@@ -788,39 +781,11 @@ function setScanButtonsEnabled(enabled){
 
 // A finished run rewinds instead of no-op'ing, so Play always plays without
 // needing a manual Reset first.
-function play(){
-  if (playing || !state.run) return;
-  if (landedX !== -1) resetScan();
-  playing = true;
-  playBtn.textContent = translate('common.pause');
-  stepBtn.disabled = true;
-  lastAdvance = 0;
-  rafId = requestAnimationFrame(scanFrame);
-}
-
-function pause(){
-  if (!playing){
-    playBtn.textContent = translate('common.play');
-    stepBtn.disabled = !state.run || landedX !== -1;
-    return;
-  }
-  playing = false;
-  if (rafId) cancelAnimationFrame(rafId);
-  rafId = null;
-  playBtn.textContent = translate('common.play');
-  stepBtn.disabled = !state.run || landedX !== -1;
-}
-
-function stepOnce(){
-  if (playing || !state.run || landedX !== -1) return;
-  advanceScan(1);
-}
-
 // Must not iterate: pause, then mark the agreement cell and the solution
 // column at state.run.x directly and write the answer -- O(rows), not
 // O(span).
 function instantFinish(){
-  pause();
+  player.pause();
   if (!state.run) return;
   clearCursor();
   var x = state.run.x;
@@ -837,7 +802,7 @@ function instantFinish(){
   bannerState = { key: 'crt.solved', params: { x: x } };
   renderBanner();
   stepBtn.disabled = true;
-  playBtn.textContent = translate('common.play');
+  player.renderPlayLabel();
   keepCursorVisible(x);
 }
 
@@ -845,7 +810,7 @@ function instantFinish(){
 // exactly the classes it previously set by walking the remembered marked
 // columns -- not a sweep of the whole strip.
 function resetScan(){
-  pause();
+  player.pause();
   generation++;
   clearCursor();
   if (landedX !== -1){
@@ -862,14 +827,14 @@ function resetScan(){
   bannerState = state.run ? { key: 'crt.readyToScan', params: {} } : null;
   renderBanner();
   stepBtn.disabled = !state.run;
-  playBtn.textContent = translate('common.play');
+  player.renderPlayLabel();
 }
 
 // Pauses and invalidates any in-flight scan without touching the DOM --
 // used at the top of buildRun() before the strip itself gets torn down and
 // rebuilt, so stale bookkeeping never survives into the next render.
 function abortScan(){
-  pause();
+  player.pause();
   generation++;
   cursorX = -1;
   landedX = -1;
@@ -1054,14 +1019,11 @@ extToggle.addEventListener('change', function(){
   appEl.classList.toggle('show-construct', extToggle.checked);
 });
 
-playBtn.addEventListener('click', function(){ playing ? pause() : play(); });
-stepBtn.addEventListener('click', stepOnce);
+playBtn.addEventListener('click', player.toggle);
+stepBtn.addEventListener('click', player.step);
 instantBtn.addEventListener('click', instantFinish);
 resetBtn.addEventListener('click', resetScan);
 
-speedInput.addEventListener('input', function(){
-  speedLabel.textContent = translate('common.speed.' + speedInput.value);
-});
 
 var chipButtons = presetChips.querySelectorAll('.chip');
 chipButtons.forEach(function(chip){
@@ -1091,8 +1053,8 @@ function rerenderOnLangChange(){
   renderSpanNote();
   renderBanner();
   if (agreeLabelEl) agreeLabelEl.textContent = translate('crt.allAgreeLabel');
-  speedLabel.textContent = translate('common.speed.' + speedInput.value);
-  playBtn.textContent = translate(playing ? 'common.pause' : 'common.play');
+  player.renderSpeedLabel();
+  player.renderPlayLabel();
   if (constructState === 'ok'){
     renderConstruction(state.run);
   } else if (constructState){
@@ -1103,7 +1065,7 @@ function rerenderOnLangChange(){
 onLangChange(rerenderOnLangChange);
 
 window.addEventListener('load', function(){
-  speedLabel.textContent = translate('common.speed.' + speedInput.value);
+  player.renderSpeedLabel();
   syncCountButtons();
   buildRun();
   instantFinish();

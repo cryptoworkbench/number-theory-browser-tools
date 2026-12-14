@@ -366,6 +366,7 @@
 
 <script src="../assets/nt-store.js"></script>
 <script src="../assets/nt-i18n.js"></script>
+<script src="../assets/nt-playback.js"></script>
 <script src="../assets/i18n/site.js"></script>
 <script src="../assets/i18n/sieve-of-eratosthenes.js"></script>
 <script src="../assets/site-header.js"></script>
@@ -375,6 +376,7 @@
 
   const { SHARED_PALETTE_MAX, addToSharedPalette } = NT.store;
   const { onLangChange, translate, translateInto } = NT.i18n;
+  const { create: createPlayback } = NT.playback;
 
   const $ = (id) => document.getElementById(id);
 
@@ -403,8 +405,6 @@
   let stepIndex = 0;
   let cells = null;          // 1-indexed array of DOM nodes
   let currentCellEl = null;
-  let playing = false;
-  let rafId = null;
   let primesFound = 0;
   let startTime = 0;
   let elapsedBeforePause = 0;
@@ -427,14 +427,6 @@
     translateInto(paletteMsg, paletteState.key, paletteState.params);
   }
 
-  function renderPlayPauseLabel(){
-    playBtn.textContent = translate(playing ? 'common.pause' : 'common.play');
-  }
-
-  function renderSpeedLabel(){
-    speedLabel.textContent = translate('common.speed.' + speedInput.value);
-  }
-
   function renderDoneMarker(){
     if (isDone) statCurrent.textContent = translate('sieve.stat.done');
   }
@@ -442,8 +434,8 @@
   function rerenderOnLangChange(){
     renderBanner();
     renderPaletteMsg();
-    renderPlayPauseLabel();
-    renderSpeedLabel();
+    player.renderPlayLabel();
+    player.renderSpeedLabel();
     renderDoneMarker();
   }
 
@@ -615,51 +607,19 @@
     return table[v] || 1;
   }
 
-  function frameStep(){
-    if (!playing) return;
-    const perFrame = speedToEventsPerFrame(parseInt(speedInput.value, 10));
-    let processed = 0;
-    while (processed < perFrame && stepIndex < events.length){
-      applyEvent(events[stepIndex], true);
-      stepIndex++;
-      processed++;
-      if (events[stepIndex - 1].type === 'done') break;
-    }
-    updateProgress();
-    if (stepIndex >= events.length){
-      pause();
-      return;
-    }
-    rafId = requestAnimationFrame(frameStep);
-  }
-
-  function play(){
-    if (playing || !events.length || stepIndex >= events.length) return;
-    ensureAudio();
-    playing = true;
-    renderPlayPauseLabel();
-    stepBtn.disabled = true;
-    startTimer();
-    rafId = requestAnimationFrame(frameStep);
-  }
-
-  function pause(){
-    if (!playing){
-      // still update button state if we're at the end
-      renderPlayPauseLabel();
-      stepBtn.disabled = stepIndex >= events.length;
-      return;
-    }
-    playing = false;
-    if (rafId) cancelAnimationFrame(rafId);
-    rafId = null;
-    stopTimer();
-    renderPlayPauseLabel();
-    stepBtn.disabled = stepIndex >= events.length;
-  }
+  const player = createPlayback({
+    playBtn, stepBtn, speedInput, speedLabel,
+    hasRun: () => events.length > 0,
+    atEnd: () => stepIndex >= events.length,
+    advance: () => { applyEvent(events[stepIndex], true); stepIndex++; },
+    batch: speedToEventsPerFrame,
+    frame: updateProgress,
+    onPlay: () => { ensureAudio(); startTimer(); },
+    onPause: stopTimer
+  });
 
   function stepOnce(){
-    if (playing || stepIndex >= events.length) return;
+    if (player.isPlaying() || stepIndex >= events.length) return;
     ensureAudio();
     if (!timerId && stepIndex === 0) startTimer();
     else if (!timerId) { startTime = performance.now(); timerId = setInterval(tickTimer, 100); }
@@ -670,12 +630,12 @@
     if (stepIndex >= events.length){
       elapsedBeforePause += 0;
       stepBtn.disabled = true;
-      renderPlayPauseLabel();
+      player.renderPlayLabel();
     }
   }
 
   function instantFinish(){
-    pause();
+    player.pause();
     ensureAudio();
     while (stepIndex < events.length){
       applyEvent(events[stepIndex], false);
@@ -684,12 +644,12 @@
     updateProgress();
     statTime.textContent = fmtTime(elapsedBeforePause + (timerId ? performance.now() - startTime : 0));
     stepBtn.disabled = true;
-    renderPlayPauseLabel();
+    player.renderPlayLabel();
   }
 
   // ---------- setup / reset ----------
   function resetPlaybackState(){
-    pause();
+    player.pause();
     stepIndex = 0;
     primesFound = 0;
     currentCellEl = null;
@@ -704,7 +664,7 @@
     statTime.textContent = '0.0s';
     progressFill.style.width = '0%';
     stepBtn.disabled = false;
-    renderPlayPauseLabel();
+    player.renderPlayLabel();
   }
 
   function generate(){
@@ -736,7 +696,7 @@
   // ---------- wire up ----------
   generateBtn.addEventListener('click', generate);
   resetBtn.addEventListener('click', resetSame);
-  playBtn.addEventListener('click', () => { playing ? pause() : play(); });
+  playBtn.addEventListener('click', player.toggle);
   stepBtn.addEventListener('click', stepOnce);
   instantBtn.addEventListener('click', instantFinish);
 
@@ -761,7 +721,6 @@
     if (soundOn) ensureAudio();
   });
 
-  speedInput.addEventListener('input', renderSpeedLabel);
 
   sizeInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') generate();
@@ -770,7 +729,7 @@
   onLangChange(rerenderOnLangChange);
 
   // initial build
-  renderSpeedLabel();
+  player.renderSpeedLabel();
   generate();
 
 })();
