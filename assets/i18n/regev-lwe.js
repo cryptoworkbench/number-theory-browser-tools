@@ -85,7 +85,7 @@
       keygenSub: 'choose the size of the system, then look at the equations it produces',
       privateLabel: "Alice's private key",
       publicLabel: 'Alice’s public key: the noisy equations',
-      showSecrets: "Show Alice's secrets in the table",
+      showErrors: 'Show the errors in the table',
       'th.eq': 'Public equation',
       'th.exact': 'exact A·s mod q',
       'th.err': 'error eᵢ',

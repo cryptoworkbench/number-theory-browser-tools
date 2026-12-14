@@ -147,7 +147,7 @@
   table.eqs td{ padding:6px 10px; border-bottom:1px solid var(--panel-border); white-space:nowrap; }
   table.eqs td.num, table.eqs th.num{ text-align:right; }
   table.eqs .priv{ background:var(--role-special-soft); }
-  table.eqs.hide-priv .priv{ display:none; }
+  table.eqs.hide-err .errcol{ display:none; }
   table.eqs tr.is-picked td{ background:var(--role-alt-soft); }
   table.eqs tr.is-current td{ background:color-mix(in srgb, var(--role-active) 16%, transparent); }
   .check{ display:inline-flex; gap:8px; align-items:center; font-size:.85rem; color:var(--text-dim); cursor:pointer; margin:10px 0 8px; }
@@ -405,7 +405,7 @@
       <div><span class="kl" data-i18n="lwe.privateLabel">Alice's private key</span> <span class="vec k-secret" id="secretVec"></span></div>
     </div>
     <p class="note eqs-hint" id="eqsHint"></p>
-    <label class="check"><input type="checkbox" id="showSecrets" checked> <span data-i18n="lwe.showSecrets">Show Alice's secrets in the table</span></label>
+    <label class="check"><input type="checkbox" id="showErrors" checked> <span data-i18n="lwe.showErrors">Show the errors in the table</span></label>
     <div class="table-wrap"><table class="eqs" id="keyTable"></table></div>
     <div class="pub-status" id="pubStatus" role="status"></div>
     <div class="btn-row">
@@ -758,7 +758,7 @@ function renderOverview(){
 }
 
 /* ---------- part 1: keys, equations and editable errors ---------- */
-const keyTable = $('keyTable'), showSecrets = $('showSecrets');
+const keyTable = $('keyTable'), showErrors = $('showErrors');
 
 function renderKeys(){
   const { q, exact, b } = data;
@@ -766,12 +766,12 @@ function renderKeys(){
   const hadFocus = !!(act && act.tagName === 'INPUT' && keyTable.contains(act));
   $('secretVec').textContent = 's = (' + unknowns().join(', ') + ') = ' + vec(state.s);
   keyTable.textContent = '';
-  keyTable.classList.toggle('hide-priv', !showSecrets.checked);
+  keyTable.classList.toggle('hide-err', !showErrors.checked);
   const hr = el('tr');
   hr.appendChild(el('th', 'num', '#'));
   hr.appendChild(el('th', null, translate('lwe.th.eq')));
   hr.appendChild(el('th', 'num priv', translate('lwe.th.exact')));
-  hr.appendChild(el('th', 'num', translate('lwe.th.err')));
+  hr.appendChild(el('th', 'num errcol', translate('lwe.th.err')));
   hr.appendChild(el('th', 'num', translate('lwe.th.b')));
   keyTable.appendChild(hr);
   for (let i = 0; i < state.M; i++){
@@ -782,7 +782,7 @@ function renderKeys(){
     eq.appendChild(formula(eqLhs(state.A[i]).concat([' ≈ ', ['k-pub', String(b[i])], ['k-dim', '  (mod ' + q + ')']]), 'mono'));
     tr.appendChild(eq);
     tr.appendChild(el('td', 'num priv k-secret', String(exact[i])));
-    const ec = el('td', 'num');
+    const ec = el('td', 'num errcol');
     if (state.editing === i){
       const wrap = el('span', 'err-edit');
       const inp = document.createElement('input');
@@ -1260,7 +1260,7 @@ qSelect.addEventListener('change', () => {
 $('newSecretBtn').addEventListener('click', () => { rollSecret(); flushPub(); refresh(); });
 $('newMatrixBtn').addEventListener('click', () => { rollMatrix(); flushPub(); refresh(); });
 $('newErrorsBtn').addEventListener('click', () => { rollErrors(); refresh(); });
-showSecrets.addEventListener('change', () => keyTable.classList.toggle('hide-priv', !showSecrets.checked));
+showErrors.addEventListener('change', () => keyTable.classList.toggle('hide-err', !showErrors.checked));
 
 /* part 2 controls */
 charInput.addEventListener('input', () => {
