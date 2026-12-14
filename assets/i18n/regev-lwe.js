@@ -31,7 +31,7 @@
       introNote: 'Here n is only 2, 3 or 4 so you can follow every number; real schemes such as ML-KEM (Kyber) use hundreds of unknowns.',
 
       pickN: 'First, choose how many unknowns each equation has',
-      alphaLabel: 'Names of the unknowns: drag the alphabet under the window',
+      alphaLabel: 'Names of the unknowns: drag the window along the alphabet',
       pickM: 'Then, choose how many equations Alice publishes',
       pickE: 'Then, choose the error bound',
       eqsHeading: 'Alice’s equations and the errors she introduced',

@@ -76,18 +76,17 @@
   .pick{ display:flex; flex-direction:column; gap:8px; padding:12px 0; border-top:1px dashed var(--panel-border); }
   .pick:first-of-type{ border-top:none; padding-top:0; }
   .pick-label{ font-size:.9rem; font-weight:600; }
-  .alpha{ --cell:1.75rem; --n:3; --pos:23; position:relative; height:2.4rem; overflow:hidden; cursor:grab;
+  .alpha{ --cell:1.75rem; --n:3; --pos:23; position:relative; height:2.4rem; width:calc(26 * var(--cell)); max-width:100%; cursor:grab;
     touch-action:none; user-select:none; -webkit-user-select:none; }
   .alpha.is-dragging{ cursor:grabbing; }
-  .alpha-strip{ position:absolute; top:0; bottom:0; left:50%; display:flex;
-    transform:translateX(calc((var(--pos) + var(--n) / 2) * var(--cell) * -1)); transition:transform .18s ease-out; }
-  .alpha.is-dragging .alpha-strip{ transition:none; }
+  .alpha-strip{ position:absolute; top:0; bottom:0; left:0; display:flex; }
   .alpha-strip span{ width:var(--cell); display:flex; align-items:center; justify-content:center;
     font-family:var(--font-mono); font-size:1.05rem; color:var(--text-dim); transition:color .12s; }
   .alpha-strip span.is-in{ color:var(--role-special); font-weight:600; }
-  .alpha-window{ position:absolute; top:0; bottom:0; left:50%; width:calc(var(--n) * var(--cell)); transform:translateX(-50%);
+  .alpha-window{ position:absolute; top:0; bottom:0; left:calc(var(--pos) * var(--cell)); width:calc(var(--n) * var(--cell));
     border:2px solid var(--role-special); border-radius:var(--radius-ctl); pointer-events:none;
-    background:color-mix(in srgb, var(--role-special) 12%, transparent); transition:width .18s ease-out; }
+    background:color-mix(in srgb, var(--role-special) 12%, transparent); transition:left .18s ease-out, width .18s ease-out; }
+  .alpha.is-dragging .alpha-window{ transition:width .18s ease-out; }
   .eqs-h{ margin-top:18px; }
   .eqs-hint{ margin:0 0 6px; }
   .err-cell{ font-family:var(--font-mono); padding:3px 10px; min-width:3.2em; color:var(--role-warn); background:var(--role-warn-soft); border-color:transparent; }
@@ -666,7 +665,7 @@ const mRange = $('mRange'), mOut = $('mOut'), eqsHint = $('eqsHint'), pubStatus 
 Q_OPTIONS.forEach(q => { const o = el('option', null, String(q)); o.value = String(q); qSelect.appendChild(o); });
 mRange.min = String(M_MIN); mRange.max = String(M_MAX);
 
-/* alphabet strip: drag it under the see-through window to rename the unknowns */
+/* alphabet strip: drag the see-through window along it to rename the unknowns */
 const alphaView = $('alphaView'), alphaStrip = $('alphaStrip');
 ALPHABET.forEach(c => alphaStrip.appendChild(el('span', null, c)));
 function syncAlpha(pos){
@@ -683,7 +682,7 @@ alphaView.addEventListener('pointerdown', (ev) => {
 });
 alphaView.addEventListener('pointermove', (ev) => {
   if (!alphaDrag || ev.pointerId !== alphaDrag.id) return;
-  const pos = clamp(alphaDrag.v0 - (ev.clientX - alphaDrag.x) / alphaDrag.cell, 0, ALPHABET.length - state.n);
+  const pos = clamp(alphaDrag.v0 + (ev.clientX - alphaDrag.x) / alphaDrag.cell, 0, ALPHABET.length - state.n);
   const v0 = Math.round(pos);
   const changed = v0 !== state.v0;
   state.v0 = v0;
