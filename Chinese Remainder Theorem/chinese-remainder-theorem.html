@@ -332,7 +332,7 @@
 /* ---------- shared helpers (assets/nt-*.js) ---------- */
 const { clamp, gcd, modInverse } = NT.core;
 const { $ } = NT.dom;
-const { onLangChange, translate } = NT.i18n;
+const { message, onLangChange, translate } = NT.i18n;
 const { create: createPlayback } = NT.playback;
 
 /* ---------- math helpers ---------- */
@@ -449,15 +449,12 @@ var landedX = -1;
 // dynamic element showed, as a {key, params} pair (or null for empty),
 // so onLangChange can redraw exactly that text in the new language
 // without touching the scan cursor, strip DOM or play/pause state.
-var bannerState = null;
+var bannerMsg = message(banner);
 var coprimeState = null; // { ok:true, span } | { ok:false, x, y, g } | null
 var spanState = null;    // { ok:false, span, max } | null (ok case clears the note)
 var constructState = null; // 'ok' | 'not-coprime' | 'span-blocked' | null
 var agreeLabelEl = null; // the "all agree" strip-label element, rebuilt every buildStrips()
 
-function renderBanner(){
-  banner.textContent = bannerState ? translate(bannerState.key, bannerState.params) : '';
-}
 
 function renderCoprimeNote(){
   if (!coprimeState){ coprimeNote.textContent = ''; return; }
@@ -718,11 +715,10 @@ function landSolution(x){
   landedX = x;
   answerLine.textContent = formatAnswer(x, state.run.span);
   if (x !== state.run.x){
-    bannerState = { key: 'crt.diagnosticMismatchScan', params: { landed: x, computed: state.run.x } };
+    bannerMsg.set('crt.diagnosticMismatchScan', { landed: x, computed: state.run.x });
   } else {
-    bannerState = { key: 'crt.solved', params: { x: x } };
+    bannerMsg.set('crt.solved', { x: x });
   }
-  renderBanner();
   stepBtn.disabled = true;
   player.renderPlayLabel();
   keepCursorVisible(x);
@@ -741,8 +737,7 @@ function advanceScan(budget){
     if (myGen !== generation) return;
     var x = scanIndex;
     markCursor(x);
-    bannerState = { key: 'crt.testingX', params: { x: x } };
-    renderBanner();
+    bannerMsg.set('crt.testingX', { x: x });
     if (testAt(x)){
       var agreeCell = state.agreeCells[x];
       if (agreeCell) agreeCell.classList.add('is-agree');
@@ -754,8 +749,7 @@ function advanceScan(budget){
   }
   if (myGen !== generation) return;
   if (scanIndex >= span && landedX === -1){
-    bannerState = { key: 'crt.diagnosticScanEnd', params: { span: span } };
-    renderBanner();
+    bannerMsg.set('crt.diagnosticScanEnd', { span: span });
   }
 }
 
@@ -800,8 +794,7 @@ function instantFinish(){
   landedX = x;
   scanIndex = state.run.span;
   answerLine.textContent = formatAnswer(x, state.run.span);
-  bannerState = { key: 'crt.solved', params: { x: x } };
-  renderBanner();
+  bannerMsg.set('crt.solved', { x: x });
   stepBtn.disabled = true;
   player.renderPlayLabel();
   keepCursorVisible(x);
@@ -825,8 +818,7 @@ function resetScan(){
   }
   scanIndex = 0;
   answerLine.textContent = '';
-  bannerState = state.run ? { key: 'crt.readyToScan', params: {} } : null;
-  renderBanner();
+  bannerMsg.set(state.run ? 'crt.readyToScan' : null);
   stepBtn.disabled = !state.run;
   player.renderPlayLabel();
 }
@@ -943,8 +935,7 @@ function buildRun(){
     renderSpanNote();
     buildStrips(read.list, span, { solvable: false });
     answerLine.textContent = '';
-    bannerState = null;
-    renderBanner();
+    bannerMsg.set(null);
     state.run = null;
     setScanButtonsEnabled(false);
     disableConstruction('crt.constructReasonNotCoprime');
@@ -957,8 +948,7 @@ function buildRun(){
     state.cells = [];
     state.agreeCells = [];
     answerLine.textContent = '';
-    bannerState = null;
-    renderBanner();
+    bannerMsg.set(null);
     state.run = null;
     setScanButtonsEnabled(false);
     disableConstruction('crt.constructReasonSpanBlocked');
@@ -1052,7 +1042,7 @@ chipButtons.forEach(function(chip){
 function rerenderOnLangChange(){
   renderCoprimeNote();
   renderSpanNote();
-  renderBanner();
+  bannerMsg.render();
   if (agreeLabelEl) agreeLabelEl.textContent = translate('crt.allAgreeLabel');
   player.renderSpeedLabel();
   player.renderPlayLabel();

@@ -307,7 +307,7 @@
 const { ecAdd, ecIsNonSingular, ecPoints, isPrime, mod, modInverse, randomInt } = NT.core;
 const { svgEl } = NT.svg;
 const { $ } = NT.dom;
-const { getLang, onLangChange, translate, translateInto } = NT.i18n;
+const { getLang, message, onLangChange, translate, translateInto } = NT.i18n;
 const { create: createPlayback } = NT.playback;
 
 /* ---------- math layer ---------- */
@@ -387,28 +387,13 @@ var dotRegistry = [];       // [{ el, P }] -- every point-dot <circle>, reset ea
 var baseOptionRegistry = [];// [{ el, P, ord }] -- every basePointSelect <option>, reset each refreshBasePointOptions()
 var midCaptionEl = null;    // the field's midline caption <text>, set by renderField()
 var infLabelEl = null;      // the field's infinity-point label <text>, set by renderField()
-var errorState = null;      // { key, params } | null -- current validation error
-var bannerState = null;     // { key, params } | null -- last message shown in the banner
+var errorMsg = message(errorBox);  // the current validation error
+var bannerMsg = message(banner);   // the last message shown in the banner
 var eveBruteForceState = null; // { key, params } | null -- last Eve brute-force result rendered
 
-function renderError(){
-  errorBox.textContent = errorState ? translate(errorState.key, errorState.params) : '';
-}
 
-function setError(key, params){
-  errorState = { key: key, params: params || null };
-  renderError();
-}
 
-function clearError(){
-  errorState = null;
-  renderError();
-}
 
-function renderBanner(){
-  if (!bannerState) return;
-  banner.textContent = translate(bannerState.key, bannerState.params);
-}
 
 /* ---------- geometry ---------- */
 
@@ -468,31 +453,31 @@ function refreshBasePointOptions(preferredGx, preferredGy){
 /* ---------- validation ---------- */
 
 function readInputs(){
-  clearError();
+  errorMsg.set(null);
   var pRaw = pInput.value.trim();
-  if (!/^\d+$/.test(pRaw)){ setError('ecdh.errPNotNumber'); return null; }
+  if (!/^\d+$/.test(pRaw)){ errorMsg.set('ecdh.errPNotNumber'); return null; }
   var p = parseInt(pRaw, 10);
-  if (p < 5 || p > MAX_P){ setError('ecdh.errPRange', { max: MAX_P }); return null; }
-  if (!isPrime(p)){ setError('ecdh.errPNotPrime', { p: p }); return null; }
+  if (p < 5 || p > MAX_P){ errorMsg.set('ecdh.errPRange', { max: MAX_P }); return null; }
+  if (!isPrime(p)){ errorMsg.set('ecdh.errPNotPrime', { p: p }); return null; }
 
   var aRaw = aInput.value.trim();
-  if (!/^-?\d+$/.test(aRaw)){ setError('ecdh.errANotNumber'); return null; }
+  if (!/^-?\d+$/.test(aRaw)){ errorMsg.set('ecdh.errANotNumber'); return null; }
   var a = mod(parseInt(aRaw, 10), p);
 
   var bRaw = bInput.value.trim();
-  if (!/^-?\d+$/.test(bRaw)){ setError('ecdh.errBNotNumber'); return null; }
+  if (!/^-?\d+$/.test(bRaw)){ errorMsg.set('ecdh.errBNotNumber'); return null; }
   var b = mod(parseInt(bRaw, 10), p);
 
-  if (!ecIsNonSingular(a, b, p)){ setError('ecdh.errSingular'); return null; }
+  if (!ecIsNonSingular(a, b, p)){ errorMsg.set('ecdh.errSingular'); return null; }
 
   var selVal = basePointSelect.value;
-  if (!selVal){ setError('ecdh.errNoBasePoint'); return null; }
+  if (!selVal){ errorMsg.set('ecdh.errNoBasePoint'); return null; }
   var parts = selVal.split(',');
   var Gx = parseInt(parts[0], 10), Gy = parseInt(parts[1], 10);
   var G = { x: Gx, y: Gy };
-  if (!isOnCurve(G, a, b, p)){ setError('ecdh.errBasePointNotOnCurve'); return null; }
+  if (!isOnCurve(G, a, b, p)){ errorMsg.set('ecdh.errBasePointNotOnCurve'); return null; }
   var ordG = pointOrder(G, a, p);
-  if (!ordG){ setError('ecdh.errOrderUnknown'); return null; }
+  if (!ordG){ errorMsg.set('ecdh.errOrderUnknown'); return null; }
 
   // Scalars are bounded by the full group order (affine points + infinity),
   // not by ord(G): on the p=97 small-subgroup preset (grounded fact 7) the
@@ -503,14 +488,14 @@ function readInputs(){
   var groupOrder = ecPoints(a, b, p).length + 1;
 
   var kaRaw = kaInput.value.trim();
-  if (!/^\d+$/.test(kaRaw)){ setError('ecdh.errKaNotNumber'); return null; }
+  if (!/^\d+$/.test(kaRaw)){ errorMsg.set('ecdh.errKaNotNumber'); return null; }
   var ka = parseInt(kaRaw, 10);
-  if (ka < 1 || ka > groupOrder - 1){ setError('ecdh.errKaRange', { max: groupOrder - 1 }); return null; }
+  if (ka < 1 || ka > groupOrder - 1){ errorMsg.set('ecdh.errKaRange', { max: groupOrder - 1 }); return null; }
 
   var kbRaw = kbInput.value.trim();
-  if (!/^\d+$/.test(kbRaw)){ setError('ecdh.errKbNotNumber'); return null; }
+  if (!/^\d+$/.test(kbRaw)){ errorMsg.set('ecdh.errKbNotNumber'); return null; }
   var kb = parseInt(kbRaw, 10);
-  if (kb < 1 || kb > groupOrder - 1){ setError('ecdh.errKbRange', { max: groupOrder - 1 }); return null; }
+  if (kb < 1 || kb > groupOrder - 1){ errorMsg.set('ecdh.errKbRange', { max: groupOrder - 1 }); return null; }
 
   return { p: p, a: a, b: b, G: G, ordG: ordG, ka: ka, kb: kb };
 }
@@ -1135,7 +1120,7 @@ function revealedThroughStep(uptoIndex){
 
 // Performs every DOM-visual side effect of a step (field role marking, log
 // entry, Eve's notebook reveal) without touching the banner -- the split
-// lets renderStep set bannerState in exactly one place. Only ever called
+// lets renderStep set the banner in exactly one place. Only ever called
 // during live advancement (advanceOne/revealAll), never during a language
 // switch's replay -- see onLangChange below for why.
 function applyStepVisual(step, ex){
@@ -1169,8 +1154,7 @@ function applyStepVisual(step, ex){
 
 function renderStep(step, ex){
   applyStepVisual(step, ex);
-  bannerState = { key: STEP_CAPTION_KEY[step.id], params: null };
-  renderBanner();
+  bannerMsg.set(STEP_CAPTION_KEY[step.id]);
 }
 
 function advanceOne(){
@@ -1222,8 +1206,7 @@ function resetPlayback(){
   if ($('eveBruteForceResult')) $('eveBruteForceResult').innerHTML = '';
   stepBtn.disabled = false;
   player.renderPlayLabel();
-  bannerState = { key: 'ecdh.bannerReady', params: null };
-  renderBanner();
+  bannerMsg.set('ecdh.bannerReady');
 }
 
 /* ---------- build / rebuild ---------- */
@@ -1300,14 +1283,14 @@ chipButtons.forEach(function(chip){
 randomScalarsBtn.addEventListener('click', function(){
   var pRaw = parseInt(pInput.value, 10), aRaw = parseInt(aInput.value, 10), bRaw = parseInt(bInput.value, 10);
   if (!Number.isInteger(pRaw) || !isPrime(pRaw) || !ecIsNonSingular(mod(aRaw, pRaw), mod(bRaw, pRaw), pRaw)){
-    setError('ecdh.errSetValidCurve'); return;
+    errorMsg.set('ecdh.errSetValidCurve'); return;
   }
   var selVal = basePointSelect.value;
-  if (!selVal) { setError('ecdh.errSetValidCurve'); return; }
+  if (!selVal) { errorMsg.set('ecdh.errSetValidCurve'); return; }
   var parts = selVal.split(',');
   var G = { x: parseInt(parts[0], 10), y: parseInt(parts[1], 10) };
   var ordG = pointOrder(G, mod(aRaw, pRaw), pRaw);
-  if (!ordG){ setError('ecdh.errCouldNotDetermineOrder'); return; }
+  if (!ordG){ errorMsg.set('ecdh.errCouldNotDetermineOrder'); return; }
   var groupOrder = ecPoints(mod(aRaw, pRaw), mod(bRaw, pRaw), pRaw).length + 1;
   kaInput.value = String(randomInt(1, groupOrder - 1));
   kbInput.value = String(randomInt(1, groupOrder - 1));
@@ -1338,7 +1321,7 @@ onLangChange(function(){
 
   player.renderPlayLabel();
   player.renderSpeedLabel();
-  renderError();
+  errorMsg.render();
 
   if (!currentExchange) return;
   var ex = currentExchange;
@@ -1358,7 +1341,7 @@ onLangChange(function(){
   renderMultiples(ex);
   renderEveBruteForceResult();
   renderExplorer();
-  renderBanner();
+  bannerMsg.render();
 });
 
 window.addEventListener('load', function(){

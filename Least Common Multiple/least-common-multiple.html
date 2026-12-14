@@ -281,7 +281,7 @@ const { fmt } = NT.bigint;
 const { svgEl } = NT.svg;
 const { $ } = NT.dom;
 const { bindABFields } = NT.store;
-const { getLang, onLangChange, translate } = NT.i18n;
+const { getLang, message, onLangChange, translate } = NT.i18n;
 const { create: createPlayback } = NT.playback;
 
 /* ---------- DOM references ---------- */
@@ -359,20 +359,12 @@ var MIN_GRID = 4;
 // i18n re-render state: each tracks the last thing a translated dynamic
 // element showed as a {key, params} pair (or null for empty), so
 // onLangChange can redraw exactly that text without touching playback.
-var bannerState = null;
-var errorState = null;
-var lcdErrorState = null;
-var captionState = null;
+var bannerMsg = message(banner);
+var errorMsg = message(errorBox);
+var lcdErrorMsg = message(lcdError);
+var captionMsg = message(towerCaption);
 var noteStates = [];
 
-function renderTracked(el, state){
-  el.textContent = state ? translate(state.key, state.params) : '';
-}
-
-function renderBanner(){ renderTracked(banner, bannerState); }
-function renderError(){ renderTracked(errorBox, errorState); }
-function renderLcdError(){ renderTracked(lcdError, lcdErrorState); }
-function renderCaption(){ renderTracked(towerCaption, captionState); }
 function renderNotes(){
   towerNote.textContent = noteStates.map(function(s){ return translate(s.key, s.params); }).join(' ');
 }
@@ -380,27 +372,24 @@ function renderNotes(){
 /* ---------- input reading ---------- */
 
 function readInputs(){
-  errorState = null;
+  errorMsg.set(null);
   var rawA = aInput.value.trim();
   var rawB = bInput.value.trim();
   if (!/^-?\d+$/.test(rawA) || !/^-?\d+$/.test(rawB)){
-    errorState = { key: 'lcm.errBothWhole', params: {} };
-    renderError();
+    errorMsg.set('lcm.errBothWhole');
     return null;
   }
   var a = parseInt(rawA, 10);
   var b = parseInt(rawB, 10);
   if (a < 1 || b < 1){
-    errorState = { key: 'lcm.errPositive', params: {} };
-    renderError();
+    errorMsg.set('lcm.errPositive');
     return null;
   }
   if (a > MAX_INPUT || b > MAX_INPUT){
     a = Math.min(a, MAX_INPUT);
     b = Math.min(b, MAX_INPUT);
-    errorState = { key: 'lcm.errClamped', params: { max: fmt(MAX_INPUT) } };
+    errorMsg.set('lcm.errClamped', { max: fmt(MAX_INPUT) });
   }
-  renderError();
   return { a: a, b: b };
 }
 
@@ -499,7 +488,7 @@ function drawTowers(newestTower){
   towerSvg.innerHTML = '';
   noteStates = [];
   var run = currentRun;
-  if (!run){ captionState = null; renderCaption(); renderNotes(); return; }
+  if (!run){ captionMsg.set(null); renderNotes(); return; }
 
   var geo = towerGeometry(run);
   var c = countsAt(run, placed);
@@ -570,10 +559,9 @@ function drawTowers(newestTower){
     towerSvg.appendChild(ll);
   }
 
-  captionState = { key: 'lcm.captionTowers', params: {
+  captionMsg.set('lcm.captionTowers', {
     a: run.a, b: run.b, ca: fmt(c.ca), cb: fmt(c.cb), ha: fmt(ha), hb: fmt(hb), count: placed
-  } };
-  renderCaption();
+  });
   renderNotes();
 }
 
@@ -670,16 +658,14 @@ function readNumerator(input){
 function renderLcd(){
   var run = currentRun;
   lcdMath.textContent = '';
-  lcdErrorState = null;
-  if (!run){ lcdIntro.textContent = ''; renderLcdError(); return; }
+  lcdErrorMsg.set(null);
+  if (!run){ lcdIntro.textContent = ''; return; }
   lcdIntro.textContent = translate('lcm.lcdIntro', { a: run.a, b: run.b, L: fmt(run.L) });
   var p = readNumerator(pInput), q = readNumerator(qInput);
   if (p === null || q === null){
-    lcdErrorState = { key: 'lcm.errNumerators', params: {} };
-    renderLcdError();
+    lcdErrorMsg.set('lcm.errNumerators');
     return;
   }
-  renderLcdError();
   var L = run.L;
   var X = p * run.na, Y = q * run.nb;
   lcdMath.appendChild(lcdRow([
@@ -716,17 +702,16 @@ function renderLcd(){
 
 function updateBanner(){
   var run = currentRun;
-  if (!run){ bannerState = null; renderBanner(); return; }
+  if (!run){ bannerMsg.set(null); return; }
   if (placed >= run.total){
-    bannerState = { key: 'lcm.bannerDone', params: { a: run.a, b: run.b, L: fmt(run.L) } };
+    bannerMsg.set('lcm.bannerDone', { a: run.a, b: run.b, L: fmt(run.L) });
   } else if (placed === 0){
-    bannerState = { key: 'lcm.bannerReady', params: {} };
+    bannerMsg.set('lcm.bannerReady');
   } else {
     var c = countsAt(run, placed);
     var params = { a: run.a, b: run.b, ha: fmt(c.ca * run.a), hb: fmt(c.cb * run.b) };
-    bannerState = { key: run.order[placed] === 0 ? 'lcm.bannerNextA' : 'lcm.bannerNextB', params: params };
+    bannerMsg.set(run.order[placed] === 0 ? 'lcm.bannerNextA' : 'lcm.bannerNextB', params);
   }
-  renderBanner();
 }
 
 function renderAll(newestTower){
@@ -803,9 +788,9 @@ gridToggle.addEventListener('change', function(){ drawTowers(-1); });
 function rerenderOnLangChange(){
   player.renderSpeedLabel();
   player.renderPlayLabel();
-  renderError();
-  renderBanner();
-  renderCaption();
+  errorMsg.render();
+  bannerMsg.render();
+  captionMsg.render();
   renderNotes();
   syncXrefLinkFromFields();
   if (currentRun){

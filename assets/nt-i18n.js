@@ -286,6 +286,32 @@
     return el;
   }
 
+  // message(el, rich): a message shown in el that remembers its key and
+  // params, so render() can redraw it in the language now chosen.
+  //   set(key, params)  shows translate(key, params) as el's text (with rich,
+  //                     through translateInto, for params that are DOM
+  //                     nodes); set(null) empties el
+  //   render()          shows the last message again; until the first set it
+  //                     leaves el as it is
+  //   current()         the last message as {key, params}, or null
+  function message(el, rich) {
+    var cur;
+    function render() {
+      if (cur === undefined) return;
+      if (cur === null) el.textContent = '';
+      else if (rich) translateInto(el, cur.key, cur.params);
+      else el.textContent = translate(cur.key, cur.params);
+    }
+    return Object.freeze({
+      current: function () { return cur || null; },
+      render: render,
+      set: function (key, params) {
+        cur = key ? { key: key, params: params || null } : null;
+        render();
+      }
+    });
+  }
+
   function bindText(el, key, params) {
     if (key === null || key === undefined) {
       el.textContent = '';
@@ -445,6 +471,7 @@
     bindText: bindText,
     detectDefaultLang: detectDefaultLang,
     getLang: getLang,
+    message: message,
     onLangChange: onLangChange,
     register: register,
     setLang: setLang,

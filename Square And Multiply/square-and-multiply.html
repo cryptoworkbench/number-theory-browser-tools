@@ -224,7 +224,7 @@
 const { fmt, modPowPlain, parseBigIntStrict, shortVal } = NT.bigint;
 const { svgEl } = NT.svg;
 const { $ } = NT.dom;
-const { onLangChange, translate, translateInto } = NT.i18n;
+const { message, onLangChange, translate, translateInto } = NT.i18n;
 const { create: createPlayback } = NT.playback;
 
 /* ---------- number theory ---------- */
@@ -319,12 +319,8 @@ const resultLine = $('resultLine');
 const costPanel = $('costPanel');
 
 let currentRun = null;
-let bannerState = null; // { key, params } | null — last message shown in the banner
+const bannerMsg = message(banner, true); // the last message shown in the banner
 
-function renderBanner(){
-  if (!bannerState) return;
-  translateInto(banner, bannerState.key, bannerState.params);
-}
 
 // Playback state. `generation` is bumped on every rebuild and every reset so a stale
 // setTimeout/rAF callback from an abandoned run can check it and bail rather than write
@@ -334,35 +330,24 @@ let generation = 0;
 
 const SPEED_MS = {1:2600,2:2000,3:1500,4:1100,5:800,6:550,7:380,8:250,9:160,10:90};
 
-let errorState = null; // translate() key | null — the currently displayed validation error
+const errorMsg = message(errorBox); // the currently displayed validation error
 
-function renderError(){
-  errorBox.textContent = errorState ? translate(errorState) : '';
-}
 
-function setError(key){
-  errorState = key;
-  renderError();
-}
 
-function clearError(){
-  errorState = null;
-  renderError();
-}
 
 function readInputs(){
-  clearError();
+  errorMsg.set(null);
   let base, exp, mod;
   try{ base = parseBigIntStrict(baseInput.value, true); }
-  catch(e){ setError('sqm.errBaseInvalid'); return null; }
-  if (base.toString().length > 40){ setError('sqm.errBaseTooLong'); return null; }
+  catch(e){ errorMsg.set('sqm.errBaseInvalid'); return null; }
+  if (base.toString().length > 40){ errorMsg.set('sqm.errBaseTooLong'); return null; }
   try{ exp = parseBigIntStrict(expInput.value, true); }
-  catch(e){ setError('sqm.errExpInvalid'); return null; }
-  if (exp >= (1n << 64n)){ setError('sqm.errExpTooLarge'); return null; }
+  catch(e){ errorMsg.set('sqm.errExpInvalid'); return null; }
+  if (exp >= (1n << 64n)){ errorMsg.set('sqm.errExpTooLarge'); return null; }
   try{ mod = parseBigIntStrict(modInput.value, true); }
-  catch(e){ setError('sqm.errModInvalid'); return null; }
-  if (mod < 2n){ setError('sqm.errModTooSmall'); return null; }
-  if (mod.toString().length > 40){ setError('sqm.errModTooLong'); return null; }
+  catch(e){ errorMsg.set('sqm.errModInvalid'); return null; }
+  if (mod < 2n){ errorMsg.set('sqm.errModTooSmall'); return null; }
+  if (mod.toString().length > 40){ errorMsg.set('sqm.errModTooLong'); return null; }
   return { base: base, exp: exp, mod: mod };
 }
 
@@ -585,8 +570,7 @@ function renderStepLog(step, run){
 function renderStep(step, run){
   renderStepLog(step, run);
   const total = run.steps.length;
-  bannerState = { key: step.multiplied ? 'sqm.bannerStepMultiplied' : 'sqm.bannerStepSkipped', params: { i: step.index+1, total: total } };
-  renderBanner();
+  bannerMsg.set(step.multiplied ? 'sqm.bannerStepMultiplied' : 'sqm.bannerStepSkipped', { i: step.index+1, total: total });
 }
 
 function renderResult(run){
@@ -723,8 +707,7 @@ function resetPlayback(){
   if (currentRun) renderSetup(currentRun);
   stepBtn.disabled = false;
   player.renderPlayLabel();
-  bannerState = { key: 'sqm.bannerReady', params: null };
-  renderBanner();
+  bannerMsg.set('sqm.bannerReady');
 }
 
 /* ---------- persistence ---------- */
@@ -770,8 +753,7 @@ function rebuild(){
   player.renderPlayLabel();
   stepBtn.disabled = false;
   instantFinish();
-  bannerState = { key: 'sqm.bannerComputed', params: { count: run.steps.length, bits: run.steps.length } };
-  renderBanner();
+  bannerMsg.set('sqm.bannerComputed', { count: run.steps.length, bits: run.steps.length });
   persistState();
 }
 
@@ -811,7 +793,7 @@ randomizeBtn.addEventListener('click', function(){
 onLangChange(function(){
   player.renderPlayLabel();
   player.renderSpeedLabel();
-  renderError();
+  errorMsg.render();
   if (!currentRun) return;
   renderBinaryStrip(currentRun);
   buildLadder(currentRun);
@@ -838,7 +820,7 @@ onLangChange(function(){
     renderResult(currentRun);
   }
   renderCostPanel(currentRun);
-  renderBanner();
+  bannerMsg.render();
 });
 
 window.addEventListener('load', function(){

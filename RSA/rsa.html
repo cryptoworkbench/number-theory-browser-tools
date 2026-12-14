@@ -276,7 +276,7 @@
 
 /* ---------- shared helpers (assets/nt-*.js) ---------- */
 const { bigGcd, fmt, isPrimeBig, modPowPlain, parseBigIntStrict, scratchNum } = NT.bigint;
-const { bindText, getLang, onLangChange, translate, translateInto } = NT.i18n;
+const { bindText, getLang, message, onLangChange, translate, translateInto } = NT.i18n;
 const { attachPrimePicker } = NT.picker;
 
 /* Extended Euclidean algorithm, iterative table form: a*x + b*y = gcd(a,b) */
@@ -382,8 +382,8 @@ const State = { bob: null, alice: null };
    exchange are independent of the other exchange. */
 const CrtFlag = { bob: false, alice: false };
 const LastExchange = { bob: null, alice: null };
-/* { key, params } | null per id — the currently displayed key-generation validation error. */
-const ErrorState = { bob: null, alice: null };
+/* Per id, the key-generation validation error box (NT.i18n.message). */
+const ErrorMsg = { bob: message(document.getElementById('bob-error')), alice: message(document.getElementById('alice-error')) };
 /* Plain JS refs (no new DOM id/class — would be a markup change absent from the
    pre-phase baseline) to the wire notebook's "not" strong child and its wrapper,
    so a language switch can re-run this one Node-param translateInto without
@@ -396,42 +396,29 @@ let wireNotStrongEl = null;
    calls below are safe no-ops whenever nothing has happened yet. */
 const EveFactorRes = { bob: null, alice: null }; // raw bruteFactorEve() result, or null
 let DlpRes = null; // { winX, rows } once runDlpDemo() has run, else null
-const MsgErrorState = { bob: null, alice: null }; // { key, params } | null, keyed by fromId
+const MsgErrorMsg = { bob: null, alice: null }; // each message block's error box (NT.i18n.message), keyed by fromId
 const MsgHintEl = { bob: null, alice: null }; // { el, toName } plain refs set by renderMessages()
 
-function renderError(id){
-  const errBox = document.getElementById(id+'-error');
-  const st = ErrorState[id];
-  errBox.textContent = st ? translate(st.key, st.params) : '';
-}
 
-function setError(id, key, params){
-  ErrorState[id] = { key, params: params || null };
-  renderError(id);
-}
 
-function clearError(id){
-  ErrorState[id] = null;
-  renderError(id);
-}
 
 function generateKeys(id, label){
-  clearError(id);
+  ErrorMsg[id].set(null);
   let p, q;
   try{ p = parseBigIntStrict(document.getElementById(id+'-p').value); }
-  catch(e){ setError(id, 'rsa.errPrimeInvalid', {0:'p'}); return; }
+  catch(e){ ErrorMsg[id].set('rsa.errPrimeInvalid', {0:'p'}); return; }
   try{ q = parseBigIntStrict(document.getElementById(id+'-q').value); }
-  catch(e){ setError(id, 'rsa.errPrimeInvalid', {0:'q'}); return; }
-  if(p < 3n || q < 3n){ setError(id, 'rsa.errOddPrimes'); return; }
-  if(p === q){ setError(id, 'rsa.errSamePrimes'); return; }
-  if(p.toString().length > 60 || q.toString().length > 60){ setError(id, 'rsa.errTooLong'); return; }
-  if(!isPrimeBig(p)){ setError(id, 'rsa.errNotPrime', {0: fmt(p)}); return; }
-  if(!isPrimeBig(q)){ setError(id, 'rsa.errNotPrime', {0: fmt(q)}); return; }
+  catch(e){ ErrorMsg[id].set('rsa.errPrimeInvalid', {0:'q'}); return; }
+  if(p < 3n || q < 3n){ ErrorMsg[id].set('rsa.errOddPrimes'); return; }
+  if(p === q){ ErrorMsg[id].set('rsa.errSamePrimes'); return; }
+  if(p.toString().length > 60 || q.toString().length > 60){ ErrorMsg[id].set('rsa.errTooLong'); return; }
+  if(!isPrimeBig(p)){ ErrorMsg[id].set('rsa.errNotPrime', {0: fmt(p)}); return; }
+  if(!isPrimeBig(q)){ ErrorMsg[id].set('rsa.errNotPrime', {0: fmt(q)}); return; }
 
   const n = p*q;
   const phi = (p-1n)*(q-1n);
   const {chosen:e, candidates} = chooseE(phi);
-  if(e === null){ setError(id, 'rsa.errNoE'); return; }
+  if(e === null){ ErrorMsg[id].set('rsa.errNoE'); return; }
   const eg = extendedGcdSteps(e, phi);
   let d = ((eg.x % phi) + phi) % phi;
 
@@ -879,22 +866,8 @@ function checkUnlocks(){
   if(ready){ renderWire(); renderEve(); renderMessages(); }
 }
 
-function renderMsgError(fromId){
-  const errBox = document.getElementById(`msg-${fromId}-error`);
-  if(!errBox) return;
-  const st = MsgErrorState[fromId];
-  errBox.textContent = st ? translate(st.key, st.params) : '';
-}
 
-function setMsgError(fromId, key, params){
-  MsgErrorState[fromId] = { key, params: params || null };
-  renderMsgError(fromId);
-}
 
-function clearMsgError(fromId){
-  MsgErrorState[fromId] = null;
-  renderMsgError(fromId);
-}
 
 // Re-renders one message block's rich msg-hint sentence (the only Node-param
 // translateInto call in renderMessages) from the plain ref renderMessages()
@@ -917,8 +890,7 @@ function renderMsgHint(fromId){
 function renderMessages(){
   // Regenerating a keypair rebuilds this whole step (and so do its inputs) —
   // same as before this phase. A language switch never calls renderMessages();
-  // see renderMsgHint/renderMsgError above for what it redoes instead.
-  MsgErrorState.bob = null; MsgErrorState.alice = null;
+  // see renderMsgHint above and MsgErrorMsg for what it redoes instead.
 
   const container = document.getElementById('messages-content');
   container.innerHTML = '';
@@ -953,6 +925,7 @@ function renderMessages(){
     renderMsgHint(fromId);
 
     const errBox = document.createElement('div'); errBox.className = 'error-box'; errBox.id = 'msg-' + fromId + '-error';
+    MsgErrorMsg[fromId] = message(errBox);
     block.appendChild(errBox);
     const resultDiv = document.createElement('div'); resultDiv.id = 'msg-' + fromId + '-result';
     block.appendChild(resultDiv);
@@ -1012,11 +985,11 @@ function buildModPowTable(exp, steps){
 
 function sendMessage(fromId, toId){
   const to = State[toId];
-  clearMsgError(fromId);
+  MsgErrorMsg[fromId].set(null);
   let m;
   try{ m = parseBigIntStrict(document.getElementById(`msg-${fromId}`).value, true); }
-  catch(e){ setMsgError(fromId, 'rsa.errMsgNotWhole'); return; }
-  if(m >= to.n){ setMsgError(fromId, 'rsa.errMsgTooBig', {0: fmt(to.n)}); return; }
+  catch(e){ MsgErrorMsg[fromId].set('rsa.errMsgNotWhole'); return; }
+  if(m >= to.n){ MsgErrorMsg[fromId].set('rsa.errMsgTooBig', {0: fmt(to.n)}); return; }
 
   const enc = modPowSteps(m, to.e, to.n);
   const c = enc.result;
@@ -1357,12 +1330,12 @@ initScratchpad();
 // (Eve/messages re-render) — static data-i18n markup, and every bindText node
 // renderKeyOutput()/renderWire() created, re-render themselves automatically via
 // applyStaticDom, so this callback only needs to redo: the per-id error message
-// (plain translate(), not bound — mirrors Diffie-Hellman Key Exchange's
-// errorState/renderError precedent) and the wire notebook's one Node-param
+// (plain translate() through NT.i18n.message, not bound — as Diffie-Hellman
+// Key Exchange's error box) and the wire notebook's one Node-param
 // sentence (renderWireNever — the sole translateInto call in Tasks 1-2).
 onLangChange(function(){
-  renderError('bob');
-  renderError('alice');
+  ErrorMsg.bob.render();
+  ErrorMsg.alice.render();
   renderWireNever();
   // Eve's static descriptive text (the Node-param translateInto calls renderEve()
   // built, tracked above since renderEve() itself must never be re-invoked here),
@@ -1375,8 +1348,8 @@ onLangChange(function(){
   // rich msg-hint sentence and the two error boxes need an explicit re-render.
   renderMsgHint('bob');
   renderMsgHint('alice');
-  renderMsgError('bob');
-  renderMsgError('alice');
+  if (MsgErrorMsg.bob) MsgErrorMsg.bob.render();
+  if (MsgErrorMsg.alice) MsgErrorMsg.alice.render();
   // The encrypted correspondence is purely derived from LastExchange/CrtFlag
   // (never from anything a switch could disturb), so re-running it is safe —
   // it recomputes the identical numbers and keeps the CRT toggle's checked

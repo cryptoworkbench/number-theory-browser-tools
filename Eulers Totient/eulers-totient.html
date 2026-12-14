@@ -275,7 +275,7 @@
 const { euclidSteps } = NT.core;
 const { fmt } = NT.bigint;
 const { $, el } = NT.dom;
-const { getLang, onLangChange, translate } = NT.i18n;
+const { getLang, message, onLangChange, translate } = NT.i18n;
 const { create: createPlayback } = NT.playback;
 
 /* ---------- DOM references ---------- */
@@ -323,31 +323,17 @@ var EVENTS_PER_FRAME = {1:1, 2:1, 3:1, 4:1, 5:1, 6:1, 7:1, 8:6, 9:40, 10:100000}
 // shows, so onLangChange can re-translate every live piece of text from
 // its own tracked state without touching the k-grid, the chain's division
 // lines (pure math, no key needed) or play/scan progress.
-var lastErrorState = null;    // { key, params } | null
-var lastBannerState = null;   // { key, params } | null
+var errorMsg = message(errorBox);
+var bannerMsg = message(banner);
 var lastChainHeadK = null;    // k shown in #chainHead, or null
 var lastVerdictState = null;  // { k, coprime, gcd } | null
 var lastTallyCount = null;    // number | null
 var lastProgressState = null; // { k, total } | null
 var lastAnswerState = null;   // { n, phi } | null
 
-function renderError(){
-  errorBox.textContent = lastErrorState ? translate(lastErrorState.key, lastErrorState.params) : '';
-}
 
-function setError(key, params){
-  lastErrorState = key ? { key: key, params: params || null } : null;
-  renderError();
-}
 
-function renderBanner(){
-  banner.textContent = lastBannerState ? translate(lastBannerState.key, lastBannerState.params) : '';
-}
 
-function setBanner(key, params){
-  lastBannerState = key ? { key: key, params: params || null } : null;
-  renderBanner();
-}
 
 function renderChainHead(){
   chainHead.textContent = lastChainHeadK === null ? '' : translate('totient.chainHead', { k: lastChainHeadK, n: currentN });
@@ -375,25 +361,25 @@ function renderAnswer(){
 /* ---------- input reading ---------- */
 
 function readN(){
-  setError(null);
+  errorMsg.set(null);
 
   var raw = nInput.value.trim();
   if (!/^-?\d+$/.test(raw)){
-    setError('totient.errNotWhole');
+    errorMsg.set('totient.errNotWhole');
     return null;
   }
 
   var n = parseInt(raw, 10);
 
   if (n < MIN_N){
-    setError('totient.errTooSmall', { min: MIN_N });
+    errorMsg.set('totient.errTooSmall', { min: MIN_N });
     return null;
   }
 
   if (n > MAX_N){
     n = MAX_N;
     nInput.value = n;
-    setError('totient.errCapped', { max: fmt(MAX_N) });
+    errorMsg.set('totient.errCapped', { max: fmt(MAX_N) });
   }
 
   return n;
@@ -511,7 +497,7 @@ function landAnswer(){
   renderAnswer();
   answerLine.setAttribute('data-n', currentN);
   answerLine.setAttribute('data-phi', coprimeCount);
-  setBanner('totient.bannerDone', { count: currentN - 1, phi: coprimeCount, n: currentN });
+  bannerMsg.set('totient.bannerDone', { count: currentN - 1, phi: coprimeCount, n: currentN });
 }
 
 function resetScan(){
@@ -538,7 +524,7 @@ function resetScan(){
   renderProgress();
   stepBtn.disabled = false;
   player.renderPlayLabel();
-  setBanner('totient.bannerReady');
+  bannerMsg.set('totient.bannerReady');
 }
 
 // Walks only the REMAINING events, so calling this after some events were
@@ -616,8 +602,8 @@ nInput.addEventListener('keydown', function(e){ if (e.key === 'Enter') buildRun(
 onLangChange(function(){
   player.renderPlayLabel();
   player.renderSpeedLabel();
-  renderError();
-  renderBanner();
+  errorMsg.render();
+  bannerMsg.render();
   renderChainHead();
   renderVerdict();
   renderTally();

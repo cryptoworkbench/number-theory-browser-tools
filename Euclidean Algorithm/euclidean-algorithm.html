@@ -326,7 +326,7 @@ const { svgEl } = NT.svg;
 const { $, el } = NT.dom;
 const { bindABFields } = NT.store;
 const { TILE_CAP, computeNestedLayout } = NT.layout;
-const { getLang, onLangChange, translate } = NT.i18n;
+const { getLang, message, onLangChange, translate } = NT.i18n;
 const { create: createPlayback } = NT.playback;
 
 /* ---------- DOM references ---------- */
@@ -390,32 +390,27 @@ var SPEED_MS = {1:2600,2:2000,3:1500,4:1100,5:800,6:550,7:380,8:250,9:160,10:90}
 // dynamic element showed, as a {key, params} pair (or null for empty),
 // so onLangChange can redraw exactly that text in the new language
 // without rebuilding the chain, the diagram or play/pause state.
-var bannerState = null;
+var bannerMsg = message(banner);
 var tileCaptionState = null;   // { kind: 'exact'|'leftover'|'empty', params } | null
 var tileNoteState = null;      // { capped: bool, params } | null
 var nestedCaptionState = null; // { kind: 'ok'|'empty', params } | null
 var nestedNoteState = null;    // { capped: bool, params } | null
-var errorState = null;         // { key, params } | null
+var errorMsg = message(errorBox);
 var swapState = null;          // { a, b, A, B } | null
 var currentStepIndex = -1;     // last index passed to showStep(), for i18n re-render
 
-function renderBanner(){
-  banner.textContent = bannerState ? translate(bannerState.key, bannerState.params) : '';
-}
 
 /* ---------- input reading ---------- */
 
 function readInputs(){
-  errorState = null;
-  errorBox.textContent = '';
+  errorMsg.set(null);
   swapState = null;
   swapNote.textContent = '';
 
   var rawA = aInput.value.trim();
   var rawB = bInput.value.trim();
   if (!/^-?\d+$/.test(rawA) || !/^-?\d+$/.test(rawB)){
-    errorState = { key: 'euclid.errBothWhole', params: {} };
-    errorBox.textContent = translate(errorState.key, errorState.params);
+    errorMsg.set('euclid.errBothWhole');
     return null;
   }
 
@@ -423,13 +418,11 @@ function readInputs(){
   var b = parseInt(rawB, 10);
 
   if (a < 0 || b < 0){
-    errorState = { key: 'euclid.errBothNonNegative', params: {} };
-    errorBox.textContent = translate(errorState.key, errorState.params);
+    errorMsg.set('euclid.errBothNonNegative');
     return null;
   }
   if (a === 0 && b === 0){
-    errorState = { key: 'euclid.errGcdZeroZero', params: {} };
-    errorBox.textContent = translate(errorState.key, errorState.params);
+    errorMsg.set('euclid.errGcdZeroZero');
     return null;
   }
 
@@ -437,8 +430,7 @@ function readInputs(){
   if (a > MAX_INPUT){ a = MAX_INPUT; clamped = true; }
   if (b > MAX_INPUT){ b = MAX_INPUT; clamped = true; }
   if (clamped){
-    errorState = { key: 'euclid.errClamped', params: { max: fmt(MAX_INPUT) } };
-    errorBox.textContent = translate(errorState.key, errorState.params);
+    errorMsg.set('euclid.errClamped', { max: fmt(MAX_INPUT) });
   }
 
   var swapped = a < b;
@@ -516,8 +508,7 @@ function formatCoef(n){
 
 function renderAnswer(run){
   answerLine.textContent = 'gcd(' + run.A + ', ' + run.B + ') = ' + run.gcd;
-  bannerState = { key: 'euclid.bannerDone', params: { count: run.steps.length, n: run.steps.length } };
-  renderBanner();
+  bannerMsg.set('euclid.bannerDone', { count: run.steps.length, n: run.steps.length });
 
   identityLine.textContent = '';
   identityLine.appendChild(document.createTextNode('gcd(' + run.A + ', ' + run.B + ') = '));
@@ -891,8 +882,7 @@ function resetPlayback(){
   updateNestedHighlight(-1);
   stepBtn.disabled = false;
   player.renderPlayLabel();
-  bannerState = { key: 'euclid.bannerReady', params: {} };
-  renderBanner();
+  bannerMsg.set('euclid.bannerReady');
 }
 
 function buildRun(){
@@ -961,9 +951,9 @@ nestedSvg.addEventListener('keydown', function(e){
 function rerenderOnLangChange(){
   player.renderSpeedLabel();
   player.renderPlayLabel();
-  errorBox.textContent = errorState ? translate(errorState.key, errorState.params) : '';
+  errorMsg.render();
   swapNote.textContent = swapState ? translate('euclid.swapNote', swapState) : '';
-  renderBanner();
+  bannerMsg.render();
   var chainNote = chain.querySelector('.chain-note');
   if (chainNote) chainNote.textContent = translate('euclid.chainNoteZero');
   syncXrefLinkFromFields();

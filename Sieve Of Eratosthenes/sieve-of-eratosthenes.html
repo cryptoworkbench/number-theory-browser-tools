@@ -377,7 +377,7 @@
 
   const { $ } = NT.dom;
   const { SHARED_PALETTE_MAX, addToSharedPalette } = NT.store;
-  const { onLangChange, translate, translateInto } = NT.i18n;
+  const { message, onLangChange, translate, translateInto } = NT.i18n;
   const { create: createPlayback } = NT.playback;
 
 
@@ -412,29 +412,21 @@
   let timerId = null;
   let soundOn = false;
   let audioCtx = null;
-  let bannerState = null;   // { key, params } | null — last message shown in the banner
+  const bannerMsg = message(banner, true); // the last message shown in the banner
   let isDone = false;       // true once the current run's 'done' event has applied
   let foundPrimes = [];     // primes applied so far in the current run, ascending
-  let paletteState = null;  // { key, params } | null — last palette message shown
+  const paletteMsgText = message(paletteMsg, true); // the last palette message shown
 
   // ---------- i18n re-render ----------
-  function renderBanner(){
-    if (!bannerState) return;
-    translateInto(banner, bannerState.key, bannerState.params);
-  }
 
-  function renderPaletteMsg(){
-    if (!paletteState){ paletteMsg.textContent = ''; return; }
-    translateInto(paletteMsg, paletteState.key, paletteState.params);
-  }
 
   function renderDoneMarker(){
     if (isDone) statCurrent.textContent = translate('sieve.stat.done');
   }
 
   function rerenderOnLangChange(){
-    renderBanner();
-    renderPaletteMsg();
+    bannerMsg.render();
+    paletteMsgText.render();
     player.renderPlayLabel();
     player.renderSpeedLabel();
     renderDoneMarker();
@@ -593,8 +585,7 @@
         const total = n >= 1 ? n : 0;
         const strongCount = document.createElement('strong');
         strongCount.textContent = primesFound;
-        bannerState = { key: 'sieve.banner.done', params: { count: strongCount, n: total, time: statTime.textContent } };
-        renderBanner();
+        bannerMsg.set('sieve.banner.done', { count: strongCount, n: total, time: statTime.textContent });
         grid.classList.add('complete');
         break;
       }
@@ -658,8 +649,7 @@
     isDone = false;
     foundPrimes = [];
     toPaletteBtn.disabled = true;
-    paletteState = null;
-    renderPaletteMsg();
+    paletteMsgText.set(null);
     statPrimes.textContent = '0';
     statCurrent.textContent = '—';
     statTime.textContent = '0.0s';
@@ -679,10 +669,8 @@
     events = generateEvents(size);
     resetPlaybackState();
     statSqrt.textContent = Math.floor(Math.sqrt(size));
-    bannerState = size >= 2
-      ? { key: 'sieve.banner.ready', params: { n: size } }
-      : { key: 'sieve.banner.single', params: null };
-    renderBanner();
+    if (size >= 2) bannerMsg.set('sieve.banner.ready', { n: size });
+    else bannerMsg.set('sieve.banner.single');
   }
 
   function resetSame(){
@@ -690,8 +678,7 @@
     buildGrid(n);
     events = generateEvents(n);
     resetPlaybackState();
-    bannerState = { key: 'sieve.banner.reset', params: { n: n } };
-    renderBanner();
+    bannerMsg.set('sieve.banner.reset', { n: n });
   }
 
   // ---------- wire up ----------
@@ -707,13 +694,12 @@
   toPaletteBtn.addEventListener('click', () => {
     const res = addToSharedPalette(foundPrimes.slice(), true);
     if (res.overflow > 0){
-      paletteState = { key: 'sieve.palette.full', params: { count: res.added.length, max: SHARED_PALETTE_MAX, left: res.overflow } };
+      paletteMsgText.set('sieve.palette.full', { count: res.added.length, max: SHARED_PALETTE_MAX, left: res.overflow });
     } else if (res.added.length > 0){
-      paletteState = { key: 'sieve.palette.added', params: { count: res.added.length, dupes: res.duplicates } };
+      paletteMsgText.set('sieve.palette.added', { count: res.added.length, dupes: res.duplicates });
     } else {
-      paletteState = { key: 'sieve.palette.none', params: null };
+      paletteMsgText.set('sieve.palette.none');
     }
-    renderPaletteMsg();
   });
 
   soundBtn.addEventListener('click', () => {

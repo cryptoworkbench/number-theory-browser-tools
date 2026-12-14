@@ -290,7 +290,7 @@
 const { fmt, isPrimeBig, modPowPlain, parseBigIntStrict, randomBigIntBits, randomBigIntInRange, scratchNum, shortVal } = NT.bigint;
 const { easeInOutCubic, svgEl } = NT.svg;
 const { $ } = NT.dom;
-const { getLang, onLangChange, translate, translateInto } = NT.i18n;
+const { getLang, message, onLangChange, translate, translateInto } = NT.i18n;
 const { attachPrimePicker } = NT.picker;
 const { create: createPlayback } = NT.playback;
 
@@ -381,45 +381,30 @@ let currentExchange = null;
 let stepIndex = 0;
 let eveLabelEl = null; // the stage's two prose SVG labels, set by buildStage()
 let tapLabelEl = null; // (plain JS refs — see buildStage for why no DOM id/class)
-let errorState = null; // { key, params } | null — the currently displayed validation error
-let bannerState = null; // { key, params } | null — last message shown in the banner
+const errorMsg = message(errorBox);   // the currently displayed validation error
+const bannerMsg = message(banner, true); // the last message shown in the banner
 
-function renderError(){
-  errorBox.textContent = errorState ? translate(errorState.key, errorState.params) : '';
-}
 
-function setError(key, params){
-  errorState = { key, params: params || null };
-  renderError();
-}
 
-function clearError(){
-  errorState = null;
-  renderError();
-}
 
-function renderBanner(){
-  if (!bannerState) return;
-  translateInto(banner, bannerState.key, bannerState.params);
-}
 
 function readInputs(){
-  clearError();
+  errorMsg.set(null);
   let p, g, a, b;
   try { p = parseBigIntStrict(pInput.value); }
-  catch(e){ setError('dh.errPInvalid'); return null; }
-  if (p.toString().length > 80){ setError('dh.errPTooLong'); return null; }
-  if (p < 5n){ setError('dh.errPTooSmall'); return null; }
-  if (!isPrimeBig(p)){ setError('dh.errPNotPrime', { p: fmt(p) }); return null; }
+  catch(e){ errorMsg.set('dh.errPInvalid'); return null; }
+  if (p.toString().length > 80){ errorMsg.set('dh.errPTooLong'); return null; }
+  if (p < 5n){ errorMsg.set('dh.errPTooSmall'); return null; }
+  if (!isPrimeBig(p)){ errorMsg.set('dh.errPNotPrime', { p: fmt(p) }); return null; }
   try { g = parseBigIntStrict(gInput.value); }
-  catch(e){ setError('dh.errGInvalid'); return null; }
-  if (g < 2n || g > p - 2n){ setError('dh.errGRange', { pm2: fmt(p-2n) }); return null; }
+  catch(e){ errorMsg.set('dh.errGInvalid'); return null; }
+  if (g < 2n || g > p - 2n){ errorMsg.set('dh.errGRange', { pm2: fmt(p-2n) }); return null; }
   try { a = parseBigIntStrict(aInput.value); }
-  catch(e){ setError('dh.errAInvalid'); return null; }
-  if (a < 2n || a > p - 2n){ setError('dh.errARange'); return null; }
+  catch(e){ errorMsg.set('dh.errAInvalid'); return null; }
+  if (a < 2n || a > p - 2n){ errorMsg.set('dh.errARange'); return null; }
   try { b = parseBigIntStrict(bInput.value); }
-  catch(e){ setError('dh.errBInvalid'); return null; }
-  if (b < 2n || b > p - 2n){ setError('dh.errBRange'); return null; }
+  catch(e){ errorMsg.set('dh.errBInvalid'); return null; }
+  if (b < 2n || b > p - 2n){ errorMsg.set('dh.errBRange'); return null; }
   return { p, g, a, b };
 }
 
@@ -800,7 +785,7 @@ function appendLogEntry(step, ex){
 // applyStepVisual performs every DOM-visual side effect of a step (stage rows, log
 // entry, scratchpad, Eve's notebook/problem reveal) without touching the banner —
 // the split lets onLangChange's replay re-render exactly these effects for every
-// already-revealed step without re-deriving or re-setting bannerState (renderStep
+// already-revealed step without re-deriving or re-setting the banner (renderStep
 // below is the only place that sets it).
 function applyStepVisual(step, ex, suppressEve){
   clearActive();
@@ -875,8 +860,7 @@ const STEP_CAPTION_KEY = {
 
 function renderStep(step, ex, suppressEve){
   applyStepVisual(step, ex, suppressEve);
-  bannerState = { key: STEP_CAPTION_KEY[step.id], params: null };
-  renderBanner();
+  bannerMsg.set(STEP_CAPTION_KEY[step.id]);
 }
 
 function revealAll(ex){
@@ -1093,8 +1077,7 @@ function resetPlayback(){
   clearScratchpad();
   stepBtn.disabled = false;
   player.renderPlayLabel();
-  bannerState = { key: 'dh.bannerReady', params: null };
-  renderBanner();
+  bannerMsg.set('dh.bannerReady');
 }
 
 /* ---------- persistence ---------- */
@@ -1144,8 +1127,7 @@ function rebuild(){
   player.renderPlayLabel();
   stepBtn.disabled = false;
   instantFinish();
-  bannerState = { key: 'dh.bannerBuilt', params: null };
-  renderBanner();
+  bannerMsg.set('dh.bannerBuilt');
   syncCgLink(parsed);
   persistState();
 }
@@ -1194,15 +1176,15 @@ chipButtons.forEach((chip) => {
 randomSecretsBtn.addEventListener('click', () => {
   let p;
   try { p = parseBigIntStrict(pInput.value); }
-  catch(e){ setError('dh.errSetValidP'); return; }
-  if (p < 5n){ setError('dh.errSetValidP'); return; }
+  catch(e){ errorMsg.set('dh.errSetValidP'); return; }
+  if (p < 5n){ errorMsg.set('dh.errSetValidP'); return; }
   aInput.value = randomBigIntInRange(2n, p - 2n).toString();
   bInput.value = randomBigIntInRange(2n, p - 2n).toString();
   rebuild();
 });
 
 genPrimeBtn.addEventListener('click', () => {
-  clearError();
+  errorMsg.set(null);
   const bits = parseInt(bitsInput.value, 10);
   const qBits = Math.max(4, bits - 1);
   let found = null;
@@ -1214,7 +1196,7 @@ genPrimeBtn.addEventListener('click', () => {
     if (isPrimeBig(p)){ found = p; break; }
   }
   if (found === null){
-    setError('dh.errNoSafePrime', { bits: bits });
+    errorMsg.set('dh.errNoSafePrime', { bits: bits });
     return;
   }
   pInput.value = found.toString();
@@ -1232,7 +1214,7 @@ genPrimeBtn.addEventListener('click', () => {
 onLangChange(() => {
   player.renderPlayLabel();
   player.renderSpeedLabel();
-  renderError();
+  errorMsg.render();
   if (!currentExchange) return;
   const ex = currentExchange;
   const savedStepIndex = stepIndex;
@@ -1263,7 +1245,7 @@ onLangChange(() => {
   }
   stepIndex = savedStepIndex;
 
-  renderBanner();
+  bannerMsg.render();
 });
 
 window.addEventListener('load', () => {

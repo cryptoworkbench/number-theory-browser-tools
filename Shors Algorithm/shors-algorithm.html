@@ -256,7 +256,7 @@
 const { gcd, isPrime, modPowSmall } = NT.core;
 const { polar, svgEl } = NT.svg;
 const { $ } = NT.dom;
-const { onLangChange, translate, translateInto } = NT.i18n;
+const { message, onLangChange, translate, translateInto } = NT.i18n;
 const { create: createPlayback } = NT.playback;
 
 /* ---------- number theory ---------- */
@@ -476,18 +476,10 @@ function currentForcedBases(){
   return [parseInt(raw, 10)];
 }
 
-let bannerState = null;   // { key, params } | null — last message shown in the banner
-let verdictState = null;  // { key, params } | null — last text shown in the #verdict box
+const bannerMsg = message(banner, true); // the last message shown in the banner
+const verdictMsg = message(verdict, true); // the last text shown in the #verdict box
 
-function renderBanner(){
-  if (!bannerState) return;
-  translateInto(banner, bannerState.key, bannerState.params);
-}
 
-function renderVerdictText(){
-  if (!verdictState) return;
-  translateInto(verdict, verdictState.key, verdictState.params);
-}
 
 function applyGuard(parsed){
   guardBox.setAttribute('data-guard', parsed.ok ? 'ok' : parsed.guard);
@@ -501,10 +493,8 @@ function renderEmpty(){
   verdict.setAttribute('data-factors', '');
   verdict.setAttribute('data-attempts', '0');
   verdict.classList.add('is-empty');
-  verdictState = { key: 'shor.verdictEnterValidN', params: null };
-  renderVerdictText();
-  bannerState = { key: 'shor.bannerFixN', params: null };
-  renderBanner();
+  verdictMsg.set('shor.verdictEnterValidN');
+  bannerMsg.set('shor.bannerFixN');
 }
 
 function clearOutputs(){
@@ -551,13 +541,12 @@ function renderVerdict(result){
   verdict.setAttribute('data-factors', result.factors ? result.factors.join(',') : '');
   verdict.setAttribute('data-attempts', String(result.attempts.length));
   if (result.factors){
-    verdictState = { key: 'shor.verdictFactors', params: { n: result.n, f0: result.factors[0], f1: result.factors[1] } };
+    verdictMsg.set('shor.verdictFactors', { n: result.n, f0: result.factors[0], f1: result.factors[1] });
   } else if (result.route === 'prime'){
-    verdictState = { key: 'shor.verdictPrime', params: { n: result.n } };
+    verdictMsg.set('shor.verdictPrime', { n: result.n });
   } else {
-    verdictState = { key: 'shor.verdictNoFactors', params: { n: result.n } };
+    verdictMsg.set('shor.verdictNoFactors', { n: result.n });
   }
-  renderVerdictText();
 }
 
 function clearRing(){
@@ -655,8 +644,7 @@ function applyStepVisual(step){
 
 function revealStep(step){
   applyStepVisual(step);
-  bannerState = { key: step.detailKey, params: step.detailParams };
-  renderBanner();
+  bannerMsg.set(step.detailKey, step.detailParams);
 }
 
 function revealAll(){
@@ -699,12 +687,10 @@ function resetPlayback(){
   verdict.setAttribute('data-route', 'none');
   verdict.setAttribute('data-factors', '');
   verdict.setAttribute('data-attempts', '0');
-  verdictState = { key: 'shor.verdictPressPlay', params: null };
-  renderVerdictText();
+  verdictMsg.set('shor.verdictPressPlay');
   stepBtn.disabled = !currentResult;
   player.renderPlayLabel();
-  bannerState = { key: 'shor.bannerReady', params: null };
-  renderBanner();
+  bannerMsg.set('shor.bannerReady');
 }
 
 /* ---------- persistence ---------- */
@@ -800,8 +786,8 @@ onLangChange(function(){
   player.renderSpeedLabel();
   applyGuard(parseNStrict(nInput.value));
   if (!currentResult){
-    renderVerdictText();
-    renderBanner();
+    verdictMsg.render();
+    bannerMsg.render();
     return;
   }
   clearOutputs();
@@ -810,8 +796,8 @@ onLangChange(function(){
   for (var i = 0; i < stepIndex && i < currentResult.steps.length; i++){
     applyStepVisual(currentResult.steps[i]);
   }
-  renderVerdictText();
-  renderBanner();
+  verdictMsg.render();
+  bannerMsg.render();
 });
 
 window.addEventListener('load', function(){
