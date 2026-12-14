@@ -1008,6 +1008,18 @@ function renderExchange(toId){
   const ok = recovered === m;
   const useCrt = CrtFlag[toId];
 
+  // The direct decryption, m = c^d mod n, and its square-and-multiply table.
+  const appendDirectDecrypt = function(target){
+    const formula = document.createElement('div'); formula.className = 'formula';
+    const supD = document.createElement('sup'); supD.textContent = fmt(to.d);
+    const valSpan = document.createElement('span'); valSpan.className = 'val'; valSpan.textContent = fmt(recovered);
+    formula.appendChild(document.createTextNode('m = ' + fmt(c)));
+    formula.appendChild(supD);
+    formula.appendChild(document.createTextNode(' mod ' + fmt(to.n) + ' = '));
+    formula.appendChild(valSpan);
+    target.appendChild(formula);
+    target.appendChild(buildModPowTable(to.d, dec.steps));
+  };
   let decryptBodyEl;
   if(useCrt){
     const crt = crtDecryptSteps(c, to.d, to.p, to.q);
@@ -1016,15 +1028,7 @@ function renderExchange(toId){
       const hint = document.createElement('div'); hint.className = 'msg-hint';
       bindText(hint, 'rsa.crtUnavailable');
       decryptBodyEl.appendChild(hint);
-      const formula = document.createElement('div'); formula.className = 'formula';
-      const supD = document.createElement('sup'); supD.textContent = fmt(to.d);
-      const valSpan = document.createElement('span'); valSpan.className = 'val'; valSpan.textContent = fmt(recovered);
-      formula.appendChild(document.createTextNode('m = ' + fmt(c)));
-      formula.appendChild(supD);
-      formula.appendChild(document.createTextNode(' mod ' + fmt(to.n) + ' = '));
-      formula.appendChild(valSpan);
-      decryptBodyEl.appendChild(formula);
-      decryptBodyEl.appendChild(buildModPowTable(to.d, dec.steps));
+      appendDirectDecrypt(decryptBodyEl);
     } else {
       const matchesDirect = crt.m === recovered;
       const matchesOriginal = crt.m === m;
@@ -1171,15 +1175,7 @@ function renderExchange(toId){
     }
   } else {
     decryptBodyEl = document.createDocumentFragment();
-    const formula = document.createElement('div'); formula.className = 'formula';
-    const supD = document.createElement('sup'); supD.textContent = fmt(to.d);
-    const valSpan = document.createElement('span'); valSpan.className = 'val'; valSpan.textContent = fmt(recovered);
-    formula.appendChild(document.createTextNode('m = ' + fmt(c)));
-    formula.appendChild(supD);
-    formula.appendChild(document.createTextNode(' mod ' + fmt(to.n) + ' = '));
-    formula.appendChild(valSpan);
-    decryptBodyEl.appendChild(formula);
-    decryptBodyEl.appendChild(buildModPowTable(to.d, dec.steps));
+    appendDirectDecrypt(decryptBodyEl);
   }
 
   const resultContainer = document.getElementById(`msg-${fromId}-result`);
