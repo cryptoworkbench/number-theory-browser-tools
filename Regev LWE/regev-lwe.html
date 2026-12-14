@@ -46,6 +46,7 @@
     background:color-mix(in srgb, var(--text) 6%, transparent); border:1px solid var(--panel-border); border-radius:var(--radius-ctl);
     padding:9px 11px; color:var(--text); font-family:var(--font-mono); font-size:.95rem; }
   .field input[type="text"]:focus, .field select:focus{ outline:none; border-color:var(--accent); }
+  .q-field{ max-width:12rem; }
   #charInput{ width:4.2em; text-align:center; font-size:1.3rem; padding:6px 8px; }
   .range-wrap{ display:flex; align-items:center; gap:10px; }
   .range-wrap input[type="range"]{ width:150px; accent-color:var(--accent); }
@@ -367,7 +368,7 @@
     <div class="step-head"><span class="step-num">•</span><h2 data-i18n="lwe.introHeading">Equations that cannot be solved</h2></div>
     <p data-i18n="lwe.introP1">Give anyone a handful of linear equations with a few unknowns and they solve them in seconds by elimination.</p>
     <p data-i18n="lwe.introP2">Alice keeps the secret s and the errors to herself and publishes only the noisy equations.</p>
-    <p class="note" data-i18n="lwe.introNote">Here n is only 2, 3, 4 or 5 so you can follow every number.</p>
+    <p class="note" data-i18n="lwe.introNote">Here n is only 2 to 7 so you can follow every number.</p>
   </section>
 
   <section class="panel">
@@ -375,12 +376,12 @@
 
     <div class="pick">
       <div class="pick-label" data-i18n="lwe.pickQ">First, choose the modulus q</div>
-      <div><select id="qSelect" aria-label="Modulus q" data-i18n-aria-label="lwe.qLabel"></select></div>
+      <div class="field"><div class="prime-pop-field q-field"><input id="qInput" type="text" inputmode="numeric" value="97" aria-label="Modulus q" data-i18n-aria-label="lwe.qLabel" aria-describedby="qError"><button type="button" class="prime-pop-trigger" id="qInput-pick" aria-label="Pick a prime from the palette" data-i18n-aria-label="common.primePickerOpen" title="Pick a prime from the palette" data-i18n-title="common.primePickerOpen"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="4" cy="7" r="2.4"/><circle cx="10" cy="7" r="2.4"/><circle cx="16" cy="7" r="2.4"/><circle cx="4" cy="13" r="2.4"/><circle cx="10" cy="13" r="2.4"/><circle cx="16" cy="13" r="2.4"/></svg></button></div><div class="error-box" id="qError"></div></div>
     </div>
     <div class="pick">
       <div class="pick-label" data-i18n="lwe.pickN">Then, choose how many unknowns each equation has</div>
       <div class="seg" id="nSeg" role="group">
-        <button type="button" data-n="2">2</button><button type="button" data-n="3">3</button><button type="button" data-n="4">4</button><button type="button" data-n="5">5</button>
+        <button type="button" data-n="2">2</button><button type="button" data-n="3">3</button><button type="button" data-n="4">4</button><button type="button" data-n="5">5</button><button type="button" data-n="6">6</button><button type="button" data-n="7">7</button>
       </div>
       <div class="alpha" id="alphaView" role="group" data-i18n-aria-label="lwe.alphaLabel"><div class="alpha-strip" id="alphaStrip"></div><div class="alpha-window"></div></div>
     </div>
@@ -488,8 +489,11 @@
 </div>
 
 <script src="../assets/nt-core.js"></script>
+<script src="../assets/nt-bigint.js"></script>
 <script src="../assets/nt-svg.js"></script>
+<script src="../assets/nt-store.js"></script>
 <script src="../assets/nt-i18n.js"></script>
+<script src="../assets/nt-picker.js"></script>
 <script src="../assets/i18n/site.js"></script>
 <script src="../assets/i18n/regev-lwe.js"></script>
 <script>
@@ -497,15 +501,16 @@
 "use strict";
 
 /* ---------- shared helpers (assets/nt-*.js) ---------- */
-const { clamp, mod, randomInt } = NT.core;
+const { clamp, isPrime, mod, randomInt } = NT.core;
 const { annularSectorPath, easeInOutCubic, polar, svgEl } = NT.svg;
 const { onLangChange, translate, translateInto } = NT.i18n;
+const { attachPrimePicker } = NT.picker;
 
 /* ---------- constants ---------- */
 const BITS = 8;                                // bits in the byte Bob sends
 const M_MIN = 4, M_MAX = 12;                   // how many equations Alice may publish
 const PUB_DELAY = 1000;                        // ms before an edited error reaches the public key
-const Q_OPTIONS = [53, 89, 97, 127, 193, 257, 521];
+const Q_MIN = 5, Q_MAX = 1021;                 // the prime moduli Alice may choose
 const STORAGE_KEY = 'learning-with-errors';
 const SUB = ['₀','₁','₂','₃','₄','₅','₆','₇','₈','₉'];
 const SUP = ['⁰','¹','²','³','⁴','⁵','⁶','⁷','⁸','⁹'];
@@ -534,11 +539,11 @@ function loadSaved(){
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     if (!raw) return;
-    if ([2,3,4,5].includes(raw.n)) state.n = raw.n;
+    if (Number.isInteger(raw.n) && raw.n >= 2 && raw.n <= 7) state.n = raw.n;
     if (Number.isInteger(raw.v0)) state.v0 = raw.v0;
     state.v0 = clamp(state.v0, 0, ALPHABET.length - state.n);
     if (Number.isInteger(raw.M)) state.M = clamp(raw.M, M_MIN, M_MAX);
-    if (Q_OPTIONS.includes(raw.q)) state.q = raw.q;
+    if (validQ(raw.q)) state.q = raw.q;
     if (Number.isInteger(raw.E)) state.E = clamp(raw.E, 0, 12);
     if (typeof raw.ch === 'string' && isPrintable(raw.ch)) state.ch = raw.ch;
   } catch (e) { /* ignore */ }
@@ -546,6 +551,7 @@ function loadSaved(){
 function persist(){
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ n:state.n, v0:state.v0, M:state.M, q:state.q, E:state.E, ch:state.ch })); } catch (e) { /* ignore */ }
 }
+function validQ(q){ return Number.isInteger(q) && q >= Q_MIN && q <= Q_MAX && isPrime(q); }
 function isPrintable(c){ return c.length === 1 && c.charCodeAt(0) >= 32 && c.charCodeAt(0) <= 126; }
 
 /* ---------- randomization ---------- */
@@ -658,11 +664,10 @@ function eqLhs(row){
 function button(cls, text){ const b = el('button', cls, text); b.type = 'button'; return b; }
 
 /* ---------- controls ---------- */
-const charInput = $('charInput'), errorBox = $('errorBox'), nSeg = $('nSeg'), qSelect = $('qSelect');
+const charInput = $('charInput'), errorBox = $('errorBox'), nSeg = $('nSeg'), qInput = $('qInput'), qError = $('qError');
 const eRange = $('eRange'), eOut = $('eOut'), eHint = $('eHint'), noiseNote = $('noiseNote');
 const mRange = $('mRange'), mOut = $('mOut'), eqsHint = $('eqsHint'), pubStatus = $('pubStatus'), bitCards = $('bitCards');
 
-Q_OPTIONS.forEach(q => { const o = el('option', null, String(q)); o.value = String(q); qSelect.appendChild(o); });
 mRange.min = String(M_MIN); mRange.max = String(M_MAX);
 
 /* alphabet strip: drag the see-through window along it to rename the unknowns */
@@ -702,7 +707,6 @@ alphaView.addEventListener('pointercancel', endAlphaDrag);
 function syncControls(){
   for (const b of nSeg.children) b.classList.toggle('is-on', +b.dataset.n === state.n);
   if (!alphaDrag) syncAlpha();
-  qSelect.value = String(state.q);
   mRange.value = String(state.M);
   mOut.textContent = String(state.M);
   eRange.value = String(state.E);
@@ -1251,8 +1255,19 @@ eRange.addEventListener('input', () => {
   fitErrors();
   refresh();
 });
-qSelect.addEventListener('change', () => {
-  state.q = +qSelect.value;
+attachPrimePicker(qInput, $('qInput-pick'), { min: Q_MIN });
+function showQError(){
+  if (qError.dataset.bad) translateInto(qError, 'lwe.qBad', { 0: Q_MIN, 1: Q_MAX });
+  else qError.textContent = '';
+}
+qInput.addEventListener('change', () => {
+  const txt = qInput.value.trim(), v = Number(txt);
+  const ok = /^[0-9]+$/.test(txt) && validQ(v);
+  if (ok) delete qError.dataset.bad; else qError.dataset.bad = '1';
+  qInput.setAttribute('aria-invalid', String(!ok));
+  showQError();
+  if (!ok || v === state.q) return;
+  state.q = v;
   state.editing = -1;
   rollSecret(); rollMatrix(); flushPub();
   refresh();
@@ -1324,6 +1339,7 @@ $('ctTable').addEventListener('click', (ev) => {
 });
 
 onLangChange(() => {
+  showQError();
   renderSpeed();
   renderNotes();
   renderOverview();
@@ -1338,6 +1354,7 @@ onLangChange(() => {
 
 /* ---------- start ---------- */
 loadSaved();
+qInput.value = String(state.q);
 rollAll();
 renderSpeed();
 window.addEventListener('load', () => refresh(false));
