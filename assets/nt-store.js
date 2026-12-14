@@ -214,6 +214,82 @@
     return { a: a, b: b };
   }
 
+  // bindABFields(o): ties a page's a and b number fields to the shared a/b
+  // pair (the Euclidean Algorithm and Least Common Multiple both work this
+  // way).
+  //   o.aInput, o.bInput  the fields
+  //   o.max               this tool's ceiling; a pair read from the store is
+  //                       clamped to it for display and never written back
+  //   o.onChange()        rebuilds the run: on Enter, on a preset chip, and
+  //                       when a sibling tool writes a new pair
+  //   o.onInput()         runs after each edit of a field, before the edit
+  //                       is shared (optional)
+  //   o.chips             a container of .chip buttons carrying data-a and
+  //                       data-b (optional)
+  // At once it shows the stored pair. It returns
+  //   read()        the fields as typed, as {a, b}, or null when either is
+  //                 not a whole number >= 0 (half-typed input is left alone)
+  //   share()       writes read() to the store when it is not null
+  //   applyUrl()    shows and shares a ?a=&b= pair, (0, 0) excluded;
+  //                 returns whether there was one
+  // A pair arriving from another tool is re-read through readSharedAB and
+  // never written back, so two open tools cannot ping-pong a clamped value.
+  function bindABFields(o) {
+    var aInput = o.aInput, bInput = o.bInput;
+    function show(a, b) { aInput.value = a; bInput.value = b; }
+    function read() {
+      var rawA = aInput.value.trim();
+      var rawB = bInput.value.trim();
+      if (!/^-?\d+$/.test(rawA) || !/^-?\d+$/.test(rawB)) return null;
+      var a = parseInt(rawA, 10);
+      var b = parseInt(rawB, 10);
+      if (a < 0 || b < 0) return null;
+      return { a: a, b: b };
+    }
+    function share() {
+      var f = read();
+      if (f) writeSharedAB(f.a, f.b);
+    }
+    function applyUrl() {
+      var p = readABParams(true);
+      if (!p) return false;
+      show(p.a, p.b);
+      share();
+      return true;
+    }
+
+    var stored = readSharedAB();
+    if (stored) show(Math.min(stored.a, o.max), Math.min(stored.b, o.max));
+
+    [aInput, bInput].forEach(function (inp) {
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') o.onChange(); });
+      inp.addEventListener('input', function () {
+        if (o.onInput) o.onInput();
+        share();
+      });
+    });
+    if (o.chips) {
+      o.chips.querySelectorAll('.chip').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          show(chip.dataset.a, chip.dataset.b);
+          share();
+          o.onChange();
+        });
+      });
+    }
+    window.addEventListener('storage', function (e) {
+      if (e.key !== SHARED_AB_KEY) return;
+      var incoming = readSharedAB(e.newValue);
+      if (!incoming) return;
+      var a = Math.min(incoming.a, o.max);
+      var b = Math.min(incoming.b, o.max);
+      if (a === parseInt(aInput.value, 10) && b === parseInt(bInput.value, 10)) return;
+      show(a, b);
+      o.onChange();
+    });
+    return Object.freeze({ applyUrl: applyUrl, read: read, share: share });
+  }
+
   /* ---------- shared number palette (Factor Tree <-> Venn Diagram <-> Sieve of Eratosthenes) ---------- */
 
   var SHARED_PALETTE_KEY = 'number-palette';
@@ -377,6 +453,7 @@
     readSharedAB: readSharedAB,
     writeSharedAB: writeSharedAB,
     readABParams: readABParams,
+    bindABFields: bindABFields,
     readMigrating: readMigrating,
     SHARED_PALETTE_KEY: SHARED_PALETTE_KEY,
     SHARED_PALETTE_MAX: SHARED_PALETTE_MAX,

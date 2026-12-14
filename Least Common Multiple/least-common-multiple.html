@@ -278,7 +278,7 @@
 const { gcd } = NT.core;
 const { fmt } = NT.bigint;
 const { svgEl } = NT.svg;
-const { SHARED_AB_KEY, readABParams, readSharedAB, writeSharedAB } = NT.store;
+const { bindABFields } = NT.store;
 const { getLang, onLangChange, translate } = NT.i18n;
 const { create: createPlayback } = NT.playback;
 
@@ -322,15 +322,14 @@ var MAX_NUMERATOR = 1000000;
 
 /* ---------- shared a/b params ---------- */
 // a and b are ONE setting shared with the Euclidean Algorithm and the Venn
-// Diagram's two-circle view, read/written via assets/nt-store.js. A read is
-// clamped to this tool's own ceiling for display only and never written
-// back.
+// Diagram's two-circle view. NT.store.bindABFields shows the stored pair
+// (clamped to this tool's ceiling, display-only), shares each edit, and
+// follows a pair written by a sibling tool.
 
-var sharedAB = readSharedAB();
-if (sharedAB){
-  aInput.value = Math.min(sharedAB.a, MAX_INPUT);
-  bInput.value = Math.min(sharedAB.b, MAX_INPUT);
-}
+var abFields = bindABFields({
+  aInput: aInput, bInput: bInput, max: MAX_INPUT, chips: $('presetChips'),
+  onChange: buildRun, onInput: syncXrefLinkFromFields
+});
 
 // The run: a, b, their gcd and lcm, the square counts na = L/a and
 // nb = L/b, and `order`, the tower (0 = a, 1 = b) each successive square
@@ -404,31 +403,16 @@ function readInputs(){
   return { a: a, b: b };
 }
 
-// Reads the a/b fields directly, live -- deliberately not through
-// readInputs(), whose clamp/error-writing a live-typing link or a
-// shared-store write must not inherit. Invalid input returns null.
-function readLiveFields(){
-  var rawA = aInput.value.trim();
-  var rawB = bInput.value.trim();
-  if (!/^-?\d+$/.test(rawA) || !/^-?\d+$/.test(rawB)) return null;
-  var a = parseInt(rawA, 10);
-  var b = parseInt(rawB, 10);
-  if (a < 0 || b < 0) return null;
-  return { a: a, b: b };
-}
-
-// Appends &lang= itself: nt-i18n.js's decorateLinks() only re-scans links
-// at load/setLang time, never an href the page's script sets afterward.
+// Reads the a/b fields live (abFields.read()) -- deliberately not through
+// readInputs(), whose clamp/error-writing a live-typing link must not
+// inherit. Appends &lang= itself: nt-i18n.js's decorateLinks() only
+// re-scans links at load/setLang time, never an href the page's script
+// sets afterward.
 function syncXrefLinkFromFields(){
-  var f = readLiveFields();
+  var f = abFields.read();
   if (!f || !xrefLink) return;
   xrefLink.href = '../Euclidean Algorithm/euclidean-algorithm.html?a=' + encodeURIComponent(f.a) +
     '&b=' + encodeURIComponent(f.b) + '&lang=' + getLang();
-}
-
-function shareFieldsToSharedStore(){
-  var f = readLiveFields();
-  if (f) writeSharedAB(f.a, f.b);
 }
 
 /* ---------- the race ---------- */
@@ -807,42 +791,8 @@ stepBtn.addEventListener('click', player.step);
 instantBtn.addEventListener('click', instantFinish);
 resetBtn.addEventListener('click', resetPlayback);
 gridToggle.addEventListener('change', function(){ drawTowers(-1); });
-
-[aInput, bInput].forEach(function(inp){
-  inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') buildRun(); });
-  inp.addEventListener('input', function(){
-    syncXrefLinkFromFields();
-    shareFieldsToSharedStore();
-  });
-});
 [pInput, qInput].forEach(function(inp){
   inp.addEventListener('input', renderLcd);
-});
-
-$('presetChips').querySelectorAll('.chip').forEach(function(chipBtn){
-  chipBtn.addEventListener('click', function(){
-    aInput.value = chipBtn.dataset.a;
-    bInput.value = chipBtn.dataset.b;
-    shareFieldsToSharedStore();
-    buildRun();
-  });
-});
-
-/* ---------- live cross-document sync ---------- */
-
-// A pair written by a sibling tool arrives as a storage event. Re-read it
-// through the shared reader, and never write back from here, so two open
-// tools cannot ping-pong a clamped value.
-window.addEventListener('storage', function(e){
-  if (e.key !== SHARED_AB_KEY) return;
-  var incoming = readSharedAB(e.newValue);
-  if (!incoming) return;
-  var a = Math.min(incoming.a, MAX_INPUT);
-  var b = Math.min(incoming.b, MAX_INPUT);
-  if (a === parseInt(aInput.value, 10) && b === parseInt(bInput.value, 10)) return;
-  aInput.value = a;
-  bInput.value = b;
-  buildRun();
 });
 
 /* ---------- i18n re-render ---------- */
@@ -868,12 +818,7 @@ onLangChange(rerenderOnLangChange);
 
 window.addEventListener('load', function(){
   player.renderSpeedLabel();
-  var abParams = readABParams(true);
-  if (abParams){
-    aInput.value = abParams.a;
-    bInput.value = abParams.b;
-    shareFieldsToSharedStore();
-  }
+  abFields.applyUrl();
   buildRun();
 });
 
