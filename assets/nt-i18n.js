@@ -84,7 +84,6 @@
   // Sanskrit (sa) has a grammatical dual: for it pluralCategory also selects two for exactly 2 (internal, not exported).
   var FIXED_DUAL_LANGS = Object.freeze(['sa']);
   var LANG_PARAM = 'lang';
-  var PARAM_RE = new RegExp('([?&])' + LANG_PARAM + '=[^&]*&?');
   var LANG_STORAGE_KEY = 'site-lang';
 
   // ---------- namespace registry ----------
@@ -95,36 +94,9 @@
     return SUPPORTED_LANGS.indexOf(lang) !== -1 ? lang : null;
   }
 
-  function fromUrl() {
-    try {
-      var search = (typeof location !== 'undefined') ? location.search : '';
-      var m = new RegExp('[?&]' + LANG_PARAM + '=([^&#]*)').exec(search);
-      return m ? valid(decodeURIComponent(m[1])) : null;
-    } catch (e) { return null; }
-  }
-
-  function fromCookie() {
-    try {
-      var cookie = (typeof document !== 'undefined') ? (document.cookie || '') : '';
-      var m = new RegExp('(?:^|; *)' + LANG_STORAGE_KEY + '=([^;]*)').exec(cookie);
-      return m ? valid(decodeURIComponent(m[1])) : null;
-    } catch (e) { return null; }
-  }
-
-  function fromStorage() {
-    try { return valid(localStorage.getItem(LANG_STORAGE_KEY)); } catch (e) { return null; }
-  }
-
-  // Writes an explicit choice to localStorage first, then the cookie —
-  // mirrors assets/theme.js's persist() channel order and cookie-attribute
-  // string exactly, under this module's own key. A detected default is
-  // never passed here.
-  function persist(lang) {
-    try { localStorage.setItem(LANG_STORAGE_KEY, lang); } catch (e) { /* ignore */ }
-    try {
-      document.cookie = LANG_STORAGE_KEY + '=' + lang + ';path=/;max-age=31536000;samesite=lax';
-    } catch (e) { /* ignore */ }
-  }
+  // ?lang=, the site-lang cookie and localStorage, shared with assets/theme.js's day/night choice.
+  var choice = window.NT.choice.channel({ param: LANG_PARAM, key: LANG_STORAGE_KEY, valid: valid });
+  var fromUrl = choice.fromUrl, persist = choice.persist, decorateLinks = choice.decorateLinks;
 
   function detectDefaultLang() {
     var langs = [];
@@ -169,8 +141,8 @@
   // value came from an actual channel (persisted in init()) or merely from
   // the browser-language default (never persisted).
   var _urlLangAtLoad = fromUrl();
-  var _cookieLangAtLoad = fromCookie();
-  var _storageLangAtLoad = fromStorage();
+  var _cookieLangAtLoad = choice.fromCookie();
+  var _storageLangAtLoad = choice.fromStorage();
   var explicitAtLoad = !!(_urlLangAtLoad || _cookieLangAtLoad || _storageLangAtLoad);
   var currentLang = _urlLangAtLoad || _cookieLangAtLoad || _storageLangAtLoad || detectDefaultLang();
 
@@ -393,28 +365,6 @@
     applyAttr(root, 'data-i18n-placeholder', 'placeholder');
   }
 
-  // ---------- link decoration ----------
-  // Own regex, strips only lang= — mirrors assets/theme.js's decorateLinks
-  // discipline of touching only its own query parameter so the two
-  // independent rewrite passes (theme's ?theme=, this module's ?lang=)
-  // never clobber each other.
-  function decorateLinks(lang) {
-    if (typeof document === 'undefined' || typeof document.getElementsByTagName !== 'function') return;
-    try {
-    var links = document.getElementsByTagName('a');
-    for (var i = 0; i < links.length; i++) {
-      var href = links[i].getAttribute('href');
-      if (!href || href.charAt(0) === '#' || /^[a-z][a-z0-9+.\-]*:/i.test(href)) continue;
-      var hash = '';
-      var cut = href.indexOf('#');
-      if (cut !== -1) { hash = href.slice(cut); href = href.slice(0, cut); }
-      href = href.replace(PARAM_RE, '$1').replace(/[?&]$/, '');
-      href += (href.indexOf('?') === -1 ? '?' : '&') + LANG_PARAM + '=' + lang;
-      links[i].setAttribute('href', href + hash);
-    }
-    } catch (e) { /* ignore — a partial document stub (e.g. a test harness) must never throw */ }
-  }
-
   // ---------- setLang / change event ----------
 
   function onLangChange(fn) {
@@ -451,34 +401,12 @@
   }
 
   // ---------- cross-tab sync ----------
-  // Mirrors assets/theme.js's storage listener: react to another tab's
-  // explicit choice for this module's own key, applying it without writing
-  // storage again (the write already happened in the tab that changed it).
-  // Events for any other key — including theme.js's own site-theme — are
-  // ignored.
+  // Another tab's explicit choice is applied without writing storage again
+  // (the write already happened in the tab that changed it).
   function initStorageListener() {
-    if (typeof window === 'undefined' || !window.addEventListener) return;
-    window.addEventListener('storage', function (e) {
-      if (e.key !== LANG_STORAGE_KEY) return;
-      var next = valid(e.newValue);
-      if (!next || next === currentLang) return;
-      applyLang(next);
+    choice.onStorage(function (next) {
+      if (next && next !== currentLang) applyLang(next);
     });
-  }
-
-  // The ?lang= that brought us here has been folded into the durable
-  // stores by init(), so drop it from the address bar — every other query
-  // parameter and the hash are left untouched. Mirrors assets/theme.js's
-  // stripUrlParam() with this module's own LANG_PARAM/regex.
-  function stripUrlParam() {
-    if (!fromUrl()) return;
-    if (typeof window === 'undefined' || !window.history || !history.replaceState) return;
-    try {
-      var search = location.search
-        .replace(new RegExp('([?&])' + LANG_PARAM + '=[^&]*&?', 'g'), '$1')
-        .replace(/[?&]$/, '');
-      history.replaceState(null, '', location.pathname + search + location.hash);
-    } catch (e) { /* ignore */ }
   }
 
   // ---------- init ----------
@@ -496,7 +424,7 @@
         }
       }
     } catch (e) { /* ignore — a partial document stub (e.g. a test harness) must never throw */ }
-    stripUrlParam();
+    choice.stripUrlParam();
     initStorageListener();
   }
 

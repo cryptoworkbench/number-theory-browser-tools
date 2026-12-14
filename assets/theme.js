@@ -1,8 +1,9 @@
 /* Shared site-header behavior: the Tools menu disclosure and the
-   day/night toggle. The initial [data-theme] attribute is
-   already set by a tiny inline script in <head> (before first paint); this
-   file wires up the visible switch, persists the choice, and keeps tabs in
-   sync.
+   day/night toggle. Loaded as a plain <script src> in <head>, right after
+   assets/nt-choice.js: it sets the initial [data-theme] attribute at once
+   (before first paint), then, once the document is parsed, wires up the
+   visible switch, persists the choice, and keeps tabs in sync. The three
+   persistence channels below are implemented by NT.choice.
 
    Why three persistence channels instead of just localStorage:
 
@@ -47,28 +48,13 @@
      so a value there cannot be told apart from a real choice. */
   var STORAGE_KEY = 'site-theme-choice';
   var LEGACY_KEY = 'site-theme';
-  var THEME_PARAM = 'theme';
-  var PARAM_RE = new RegExp('([?&])' + THEME_PARAM + '=[^&]*&?');
 
   function valid(theme){
     return (theme === 'day' || theme === 'night') ? theme : null;
   }
 
-  function fromUrl(){
-    var m = new RegExp('[?&]' + THEME_PARAM + '=([^&#]*)').exec(location.search);
-    return m ? valid(decodeURIComponent(m[1])) : null;
-  }
-
-  function fromCookie(){
-    try{
-      var m = new RegExp('(?:^|; *)' + STORAGE_KEY + '=([^;]*)').exec(document.cookie || '');
-      return m ? valid(decodeURIComponent(m[1])) : null;
-    }catch(e){ return null; }
-  }
-
-  function fromStorage(){
-    try{ return valid(localStorage.getItem(STORAGE_KEY)); }catch(e){ return null; }
-  }
+  var choice = NT.choice.channel({ param: 'theme', key: STORAGE_KEY, valid: valid });
+  var explicitTheme = choice.explicit, persist = choice.persist;
 
   var systemQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
 
@@ -76,19 +62,8 @@
     return (systemQuery && systemQuery.matches) ? 'day' : 'night';
   }
 
-  function explicitTheme(){
-    return fromUrl() || fromCookie() || fromStorage();
-  }
-
   function readTheme(){
     return explicitTheme() || fromSystem();
-  }
-
-  function persist(theme){
-    try{ localStorage.setItem(STORAGE_KEY, theme); }catch(e){}
-    try{
-      document.cookie = STORAGE_KEY + '=' + theme + ';path=/;max-age=31536000;samesite=lax';
-    }catch(e){}
   }
 
   function dropLegacy(){
@@ -100,44 +75,15 @@
     }catch(e){}
   }
 
-  /* Rewrite every same-site link so that clicking it carries the theme. */
-  function decorateLinks(theme){
-    var links = document.getElementsByTagName('a');
-    for (var i = 0; i < links.length; i++){
-      var href = links[i].getAttribute('href');
-      if (!href || href.charAt(0) === '#' || /^[a-z][a-z0-9+.\-]*:/i.test(href)) continue;
-      var hash = '';
-      var cut = href.indexOf('#');
-      if (cut !== -1){ hash = href.slice(cut); href = href.slice(0, cut); }
-      href = href.replace(PARAM_RE, '$1').replace(/[?&]$/, '');
-      href += (href.indexOf('?') === -1 ? '?' : '&') + THEME_PARAM + '=' + theme;
-      links[i].setAttribute('href', href + hash);
-    }
-  }
-
   function applyTheme(theme, input, explicit){
     document.documentElement.setAttribute('data-theme', theme);
     if (input) input.checked = (theme === 'day');
-    if (explicit) decorateLinks(theme);
+    if (explicit) choice.decorateLinks(theme);
   }
 
   function setTheme(theme){
     persist(theme);
     applyTheme(theme, document.getElementById('theme-switch-input'), true);
-  }
-
-  /* The ?theme= that brought us here has been copied into the durable stores,
-     so drop it from the address bar. If the browser refuses the rewrite the
-     param simply stays put — readTheme() and decorateLinks() keep it in step
-     either way. */
-  function stripUrlParam(){
-    if (!fromUrl() || !window.history || !history.replaceState) return;
-    var search = location.search
-      .replace(new RegExp('([?&])' + THEME_PARAM + '=[^&]*&?', 'g'), '$1')
-      .replace(/[?&]$/, '');
-    try{
-      history.replaceState(null, '', location.pathname + search + location.hash);
-    }catch(e){}
   }
 
   /* Tools menu in the site header: one button discloses the nav panel.
@@ -178,7 +124,7 @@
     dropLegacy();
     var explicit = explicitTheme();
     if (explicit) persist(explicit);
-    stripUrlParam();
+    choice.stripUrlParam();
 
     var input = document.getElementById('theme-switch-input');
     applyTheme(explicit || fromSystem(), input, !!explicit);
@@ -188,11 +134,9 @@
         setTheme(input.checked ? 'day' : 'night');
       });
     }
-    window.addEventListener('storage', function(e){
-      if (e.key === STORAGE_KEY){
-        var chosen = explicitTheme();
-        applyTheme(chosen || fromSystem(), document.getElementById('theme-switch-input'), !!chosen);
-      }
+    choice.onStorage(function(){
+      var chosen = explicitTheme();
+      applyTheme(chosen || fromSystem(), document.getElementById('theme-switch-input'), !!chosen);
     });
     if (systemQuery){
       var follow = function(){
@@ -202,6 +146,9 @@
       else if (systemQuery.addListener) systemQuery.addListener(follow);
     }
   }
+
+  // Before first paint: this script runs in <head>.
+  document.documentElement.setAttribute('data-theme', readTheme());
 
   if (document.readyState === 'loading'){
     document.addEventListener('DOMContentLoaded', init);
