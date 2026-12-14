@@ -310,6 +310,7 @@
 <script src="../assets/nt-store.js"></script>
 <script src="../assets/nt-layout.js"></script>
 <script src="../assets/nt-i18n.js"></script>
+<script src="../assets/nt-playback.js"></script>
 <script src="../assets/i18n/site.js"></script>
 <script src="../assets/i18n/euclidean-algorithm.js"></script>
 <script src="../assets/site-header.js"></script>
@@ -324,6 +325,7 @@ const { svgEl } = NT.svg;
 const { SHARED_AB_KEY, readABParams, readSharedAB, writeSharedAB } = NT.store;
 const { TILE_CAP, computeNestedLayout } = NT.layout;
 const { getLang, onLangChange, translate } = NT.i18n;
+const { create: createPlayback } = NT.playback;
 
 /* ---------- DOM references ---------- */
 
@@ -378,9 +380,6 @@ var currentRun = null;
 // Playback state. `generation` is bumped on every reset so a stale
 // requestAnimationFrame callback from an abandoned run can check it and
 // bail rather than write into a chain that has since been cleared.
-var playing = false;
-var rafId = null;
-var lastAdvance = 0;
 var stepIndex = 0;
 var generation = 0;
 var geomView = 'nested';
@@ -860,65 +859,29 @@ function revealAll(run){
   renderAnswer(run);
 }
 
-function frameStep(ts){
-  if (!playing) return;
-  if (!lastAdvance) lastAdvance = ts;
-  var dwell = SPEED_MS[parseInt(speedInput.value, 10)] || SPEED_MS[4];
-  if (ts - lastAdvance >= dwell){
-    advanceOne();
-    lastAdvance = ts;
-  }
-  if (!currentRun || stepIndex >= currentRun.steps.length){
-    pause();
-    return;
-  }
-  rafId = requestAnimationFrame(frameStep);
-}
+var player = createPlayback({
+  playBtn: playBtn, stepBtn: stepBtn, speedInput: speedInput, speedLabel: speedLabel,
+  hasRun: function(){ return !!currentRun; },
+  atEnd: function(){ return stepIndex >= currentRun.steps.length; },
+  advance: advanceOne,
+  rewind: resetPlayback,
+  dwell: function(v){ return SPEED_MS[v] || SPEED_MS[4]; }
+});
 
 function play(){
-  if (playing || !currentRun) return;
   // gcd(a, 0) has zero steps — there is nothing to animate frame-by-frame,
-  // and letting the rAF loop run would immediately hit its own termination
+  // and letting the loop run would immediately hit its own termination
   // check without ever having rendered the note/answer, leaving a blank
   // panel. Land the finished state directly instead of starting a loop.
-  if (currentRun.steps.length === 0){
+  if (currentRun && currentRun.steps.length === 0){
     instantFinish();
     return;
   }
-  // A finished run rewinds instead of no-op'ing, so Play always plays
-  // without needing a manual Reset first.
-  if (stepIndex >= currentRun.steps.length) resetPlayback();
-  playing = true;
-  playBtn.textContent = translate('common.pause');
-  stepBtn.disabled = true;
-  lastAdvance = 0;
-  rafId = requestAnimationFrame(frameStep);
-}
-
-function pause(){
-  if (!playing){
-    playBtn.textContent = translate('common.play');
-    stepBtn.disabled = !currentRun || stepIndex >= currentRun.steps.length;
-    return;
-  }
-  playing = false;
-  if (rafId) cancelAnimationFrame(rafId);
-  rafId = null;
-  playBtn.textContent = translate('common.play');
-  stepBtn.disabled = !currentRun || stepIndex >= currentRun.steps.length;
-}
-
-function stepOnce(){
-  if (playing || !currentRun || stepIndex >= currentRun.steps.length) return;
-  advanceOne();
-  if (stepIndex >= currentRun.steps.length){
-    stepBtn.disabled = true;
-    playBtn.textContent = translate('common.play');
-  }
+  player.play();
 }
 
 function instantFinish(){
-  pause();
+  player.pause();
   if (currentRun){
     revealAll(currentRun);
     if (currentRun.steps.length > 0){
@@ -934,11 +897,11 @@ function instantFinish(){
     }
   }
   stepBtn.disabled = true;
-  playBtn.textContent = translate('common.play');
+  player.renderPlayLabel();
 }
 
 function resetPlayback(){
-  pause();
+  player.pause();
   generation++; // invalidate any in-flight callback from the run being abandoned
   stepIndex = 0;
   var lines = chain.querySelectorAll('.eq-line');
@@ -950,7 +913,7 @@ function resetPlayback(){
   clearTiles();
   updateNestedHighlight(-1);
   stepBtn.disabled = false;
-  playBtn.textContent = translate('common.play');
+  player.renderPlayLabel();
   bannerState = { key: 'euclid.bannerReady', params: {} };
   renderBanner();
 }
@@ -972,13 +935,10 @@ function buildRun(){
 /* ---------- event wiring ---------- */
 
 runBtn.addEventListener('click', buildRun);
-playBtn.addEventListener('click', function(){ playing ? pause() : play(); });
-stepBtn.addEventListener('click', stepOnce);
+playBtn.addEventListener('click', function(){ if (player.isPlaying()) player.pause(); else play(); });
+stepBtn.addEventListener('click', player.step);
 instantBtn.addEventListener('click', instantFinish);
 resetBtn.addEventListener('click', resetPlayback);
-speedInput.addEventListener('input', function(){
-  speedLabel.textContent = translate('common.speed.' + speedInput.value);
-});
 extToggle.addEventListener('change', function(){
   appEl.classList.toggle('show-ext', extToggle.checked);
 });
@@ -994,14 +954,14 @@ extToggle.addEventListener('change', function(){
 chain.addEventListener('click', function(e){
   var line = e.target.closest('.eq-line');
   if (!line) return;
-  pause();
+  player.pause();
   showStep(parseInt(line.dataset.index, 10));
 });
 chain.addEventListener('keydown', function(e){
   if (e.key !== 'Enter') return;
   var line = e.target.closest('.eq-line');
   if (!line) return;
-  pause();
+  player.pause();
   showStep(parseInt(line.dataset.index, 10));
 });
 
@@ -1011,7 +971,7 @@ viewNestedBtn.addEventListener('click', function(){ setGeomView('nested'); });
 nestedSvg.addEventListener('click', function(e){
   var step = e.target && e.target.dataset ? e.target.dataset.step : undefined;
   if (step === undefined) return;
-  pause();
+  player.pause();
   showStep(parseInt(step, 10));
 });
 nestedSvg.addEventListener('keydown', function(e){
@@ -1019,7 +979,7 @@ nestedSvg.addEventListener('keydown', function(e){
   var step = e.target && e.target.dataset ? e.target.dataset.step : undefined;
   if (step === undefined) return;
   e.preventDefault();
-  pause();
+  player.pause();
   showStep(parseInt(step, 10));
 });
 
@@ -1061,8 +1021,8 @@ window.addEventListener('storage', function(e){
 // or touching play/pause, the current step, geometric view or extended
 // mode.
 function rerenderOnLangChange(){
-  speedLabel.textContent = translate('common.speed.' + speedInput.value);
-  playBtn.textContent = translate(playing ? 'common.pause' : 'common.play');
+  player.renderSpeedLabel();
+  player.renderPlayLabel();
   errorBox.textContent = errorState ? translate(errorState.key, errorState.params) : '';
   swapNote.textContent = swapState ? translate('euclid.swapNote', swapState) : '';
   renderBanner();

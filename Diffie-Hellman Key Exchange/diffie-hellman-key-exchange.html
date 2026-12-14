@@ -277,6 +277,7 @@
 <script src="../assets/nt-store.js"></script>
 <script src="../assets/nt-i18n.js"></script>
 <script src="../assets/nt-picker.js"></script>
+<script src="../assets/nt-playback.js"></script>
 <script src="../assets/i18n/site.js"></script>
 <script src="../assets/i18n/diffie-hellman-key-exchange.js"></script>
 <script src="../assets/site-header.js"></script>
@@ -289,6 +290,7 @@ const { fmt, isPrimeBig, modPowPlain, parseBigIntStrict, randomBigIntBits, rando
 const { easeInOutCubic, svgEl } = NT.svg;
 const { getLang, onLangChange, translate, translateInto } = NT.i18n;
 const { attachPrimePicker } = NT.picker;
+const { create: createPlayback } = NT.playback;
 
 /* ---------- number theory ---------- */
 
@@ -398,14 +400,6 @@ function clearError(){
 function renderBanner(){
   if (!bannerState) return;
   translateInto(banner, bannerState.key, bannerState.params);
-}
-
-function renderPlayPauseLabel(){
-  playBtn.textContent = translate(playing ? 'common.pause' : 'common.play');
-}
-
-function renderSpeedLabel(){
-  speedLabel.textContent = translate('common.speed.' + speedInput.value);
 }
 
 function readInputs(){
@@ -911,9 +905,6 @@ function clearScratchpad(){
 
 /* ---------- playback ---------- */
 
-let playing = false;
-let rafId = null;
-let lastAdvance = 0;
 let generation = 0; // bumped on every rebuild/reset so stale rAF callbacks can bail
 
 // Every setTimeout id waiting to spawn a delayed (siphoned) packet, and every packet
@@ -1067,65 +1058,25 @@ function advanceOne(){
   }
 }
 
-function frameStep(ts){
-  if (!playing) return;
-  if (!lastAdvance) lastAdvance = ts;
-  const dwell = SPEED_MS[parseInt(speedInput.value, 10)] || SPEED_MS[4];
-  if (ts - lastAdvance >= dwell){
-    advanceOne();
-    lastAdvance = ts;
-  }
-  if (!currentExchange || stepIndex >= currentExchange.steps.length){
-    pause();
-    return;
-  }
-  rafId = requestAnimationFrame(frameStep);
-}
-
-function play(){
-  if (playing || !currentExchange) return;
-  // A finished run (including the auto-revealed one every rebuild() leaves behind) rewinds
-  // instead of no-op'ing, so Play always plays without needing a manual Reset first.
-  if (stepIndex >= currentExchange.steps.length) resetPlayback();
-  playing = true;
-  renderPlayPauseLabel();
-  stepBtn.disabled = true;
-  lastAdvance = 0;
-  rafId = requestAnimationFrame(frameStep);
-}
-
-function pause(){
-  if (!playing){
-    renderPlayPauseLabel();
-    stepBtn.disabled = !currentExchange || stepIndex >= currentExchange.steps.length;
-    return;
-  }
-  playing = false;
-  if (rafId) cancelAnimationFrame(rafId);
-  rafId = null;
-  renderPlayPauseLabel();
-  stepBtn.disabled = !currentExchange || stepIndex >= currentExchange.steps.length;
-}
-
-function stepOnce(){
-  if (playing || !currentExchange || stepIndex >= currentExchange.steps.length) return;
-  advanceOne();
-  if (stepIndex >= currentExchange.steps.length){
-    stepBtn.disabled = true;
-    renderPlayPauseLabel();
-  }
-}
+const player = createPlayback({
+  playBtn, stepBtn, speedInput, speedLabel,
+  hasRun: () => !!currentExchange,
+  atEnd: () => stepIndex >= currentExchange.steps.length,
+  advance: advanceOne,
+  rewind: resetPlayback,
+  dwell: (v) => SPEED_MS[v] || SPEED_MS[4]
+});
 
 function instantFinish(){
-  pause();
+  player.pause();
   cancelPackets(); // Instant mid-flight must not leave a siphon running into the rebuilt stage
   if (currentExchange) revealAll(currentExchange);
   stepBtn.disabled = true;
-  renderPlayPauseLabel();
+  player.renderPlayLabel();
 }
 
 function resetPlayback(){
-  pause();
+  player.pause();
   generation++; // invalidate any in-flight packet tween from the run being abandoned
   cancelPackets();
   stepIndex = 0;
@@ -1140,7 +1091,7 @@ function resetPlayback(){
   aesLine.hidden = true;
   clearScratchpad();
   stepBtn.disabled = false;
-  renderPlayPauseLabel();
+  player.renderPlayLabel();
   bannerState = { key: 'dh.bannerReady', params: null };
   renderBanner();
 }
@@ -1175,11 +1126,8 @@ function rebuild(){
   const parsed = readInputs();
   if (!parsed) return;
   generation++; // a rebuild abandons the current run; every stale rAF callback checks this
-  if (rafId) cancelAnimationFrame(rafId);
-  rafId = null;
+  player.pause();
   cancelPackets();
-  playing = false;
-  lastAdvance = 0;
   eveRevealed = { p:false, g:false, a:false, b:false };
   const ex = buildExchange(parsed.p, parsed.g, parsed.a, parsed.b);
   currentExchange = ex;
@@ -1192,7 +1140,7 @@ function rebuild(){
   aesLine.hidden = true;
   clearScratchpad();
   stepIndex = 0;
-  renderPlayPauseLabel();
+  player.renderPlayLabel();
   stepBtn.disabled = false;
   instantFinish();
   bannerState = { key: 'dh.bannerBuilt', params: null };
@@ -1219,11 +1167,10 @@ function syncCgLink(parsed){
 }
 
 buildBtn.addEventListener('click', rebuild);
-playBtn.addEventListener('click', () => { playing ? pause() : play(); });
-stepBtn.addEventListener('click', stepOnce);
+playBtn.addEventListener('click', player.toggle);
+stepBtn.addEventListener('click', player.step);
 instantBtn.addEventListener('click', instantFinish);
 resetBtn.addEventListener('click', resetPlayback);
-speedInput.addEventListener('input', renderSpeedLabel);
 
 [pInput, gInput, aInput, bInput].forEach((inp) => {
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') rebuild(); });
@@ -1282,8 +1229,8 @@ genPrimeBtn.addEventListener('click', () => {
 // as delivered via the same recordEveIntercept() the live run uses, never replayed
 // as a travelling packet. play/pause state is untouched; only displayed text changes.
 onLangChange(() => {
-  renderPlayPauseLabel();
-  renderSpeedLabel();
+  player.renderPlayLabel();
+  player.renderSpeedLabel();
   renderError();
   if (!currentExchange) return;
   const ex = currentExchange;
@@ -1327,7 +1274,7 @@ window.addEventListener('load', () => {
     bInput.value = '15';
     speedInput.value = '4';
   }
-  renderSpeedLabel();
+  player.renderSpeedLabel();
   rebuild();
 });
 

@@ -211,6 +211,7 @@
 <script src="../assets/nt-bigint.js"></script>
 <script src="../assets/nt-svg.js"></script>
 <script src="../assets/nt-i18n.js"></script>
+<script src="../assets/nt-playback.js"></script>
 <script src="../assets/i18n/site.js"></script>
 <script src="../assets/i18n/square-and-multiply.js"></script>
 <script src="../assets/site-header.js"></script>
@@ -222,6 +223,7 @@
 const { fmt, modPowPlain, parseBigIntStrict, shortVal } = NT.bigint;
 const { svgEl } = NT.svg;
 const { onLangChange, translate, translateInto } = NT.i18n;
+const { create: createPlayback } = NT.playback;
 
 /* ---------- number theory ---------- */
 
@@ -323,20 +325,9 @@ function renderBanner(){
   translateInto(banner, bannerState.key, bannerState.params);
 }
 
-function renderPlayPauseLabel(){
-  playBtn.textContent = translate(playing ? 'common.pause' : 'common.play');
-}
-
-function renderSpeedLabel(){
-  speedLabel.textContent = translate('common.speed.' + speedInput.value);
-}
-
 // Playback state. `generation` is bumped on every rebuild and every reset so a stale
 // setTimeout/rAF callback from an abandoned run can check it and bail rather than write
 // into the ladder that replaced it.
-let playing = false;
-let rafId = null;
-let lastAdvance = 0;
 let stepIndex = 0;
 let generation = 0;
 
@@ -702,64 +693,24 @@ function advanceOne(){
   if (stepIndex >= run.steps.length) renderResult(run);
 }
 
-function frameStep(ts){
-  if (!playing) return;
-  if (!lastAdvance) lastAdvance = ts;
-  const dwell = SPEED_MS[parseInt(speedInput.value, 10)] || SPEED_MS[4];
-  if (ts - lastAdvance >= dwell){
-    advanceOne();
-    lastAdvance = ts;
-  }
-  if (!currentRun || stepIndex >= currentRun.steps.length){
-    pause();
-    return;
-  }
-  rafId = requestAnimationFrame(frameStep);
-}
-
-function play(){
-  if (playing || !currentRun) return;
-  // A finished run (including the auto-revealed one every rebuild() leaves behind) rewinds
-  // instead of no-op'ing, so Play always plays without needing a manual Reset first.
-  if (stepIndex >= currentRun.steps.length) resetPlayback();
-  playing = true;
-  renderPlayPauseLabel();
-  stepBtn.disabled = true;
-  lastAdvance = 0;
-  rafId = requestAnimationFrame(frameStep);
-}
-
-function pause(){
-  if (!playing){
-    renderPlayPauseLabel();
-    stepBtn.disabled = !currentRun || stepIndex >= currentRun.steps.length;
-    return;
-  }
-  playing = false;
-  if (rafId) cancelAnimationFrame(rafId);
-  rafId = null;
-  renderPlayPauseLabel();
-  stepBtn.disabled = !currentRun || stepIndex >= currentRun.steps.length;
-}
-
-function stepOnce(){
-  if (playing || !currentRun || stepIndex >= currentRun.steps.length) return;
-  advanceOne();
-  if (stepIndex >= currentRun.steps.length){
-    stepBtn.disabled = true;
-    renderPlayPauseLabel();
-  }
-}
+const player = createPlayback({
+  playBtn, stepBtn, speedInput, speedLabel,
+  hasRun: () => !!currentRun,
+  atEnd: () => stepIndex >= currentRun.steps.length,
+  advance: advanceOne,
+  rewind: resetPlayback,
+  dwell: (v) => SPEED_MS[v] || SPEED_MS[4]
+});
 
 function instantFinish(){
-  pause();
+  player.pause();
   if (currentRun) revealAll(currentRun);
   stepBtn.disabled = true;
-  renderPlayPauseLabel();
+  player.renderPlayLabel();
 }
 
 function resetPlayback(){
-  pause();
+  player.pause();
   generation++; // invalidate any in-flight callback from the run being abandoned
   stepIndex = 0;
   const rows = ladderSvg.querySelectorAll('.ladder-row');
@@ -770,7 +721,7 @@ function resetPlayback(){
   resultLine.innerHTML = '';
   if (currentRun) renderSetup(currentRun);
   stepBtn.disabled = false;
-  renderPlayPauseLabel();
+  player.renderPlayLabel();
   bannerState = { key: 'sqm.bannerReady', params: null };
   renderBanner();
 }
@@ -804,10 +755,7 @@ function rebuild(){
   const parsed = readInputs();
   if (!parsed) return;
   generation++; // a rebuild abandons the current run; every stale callback checks this
-  if (rafId) cancelAnimationFrame(rafId);
-  rafId = null;
-  playing = false;
-  lastAdvance = 0;
+  player.pause();
   stepIndex = 0;
   const run = squareAndMultiplySteps(parsed.base, parsed.exp, parsed.mod);
   run.rawBase = parsed.base;
@@ -818,7 +766,7 @@ function rebuild(){
   buildLadder(run);
   renderSetup(run);
   renderCostPanel(run);
-  renderPlayPauseLabel();
+  player.renderPlayLabel();
   stepBtn.disabled = false;
   instantFinish();
   bannerState = { key: 'sqm.bannerComputed', params: { count: run.steps.length, bits: run.steps.length } };
@@ -827,11 +775,10 @@ function rebuild(){
 }
 
 computeBtn.addEventListener('click', rebuild);
-playBtn.addEventListener('click', function(){ playing ? pause() : play(); });
-stepBtn.addEventListener('click', stepOnce);
+playBtn.addEventListener('click', player.toggle);
+stepBtn.addEventListener('click', player.step);
 instantBtn.addEventListener('click', instantFinish);
 resetBtn.addEventListener('click', resetPlayback);
-speedInput.addEventListener('input', renderSpeedLabel);
 
 [baseInput, expInput, modInput].forEach(function(inp){
   inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') rebuild(); });
@@ -861,8 +808,8 @@ randomizeBtn.addEventListener('click', function(){
 });
 
 onLangChange(function(){
-  renderPlayPauseLabel();
-  renderSpeedLabel();
+  player.renderPlayLabel();
+  player.renderSpeedLabel();
   renderError();
   if (!currentRun) return;
   renderBinaryStrip(currentRun);
@@ -901,7 +848,7 @@ window.addEventListener('load', function(){
     modInput.value = '11';
     speedInput.value = '4';
   }
-  renderSpeedLabel();
+  player.renderSpeedLabel();
   rebuild();
 });
 

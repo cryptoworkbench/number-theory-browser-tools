@@ -294,6 +294,7 @@
 <script src="../assets/nt-core.js"></script>
 <script src="../assets/nt-svg.js"></script>
 <script src="../assets/nt-i18n.js"></script>
+<script src="../assets/nt-playback.js"></script>
 <script src="../assets/i18n/site.js"></script>
 <script src="../assets/i18n/elliptic-curve-diffie-hellman.js"></script>
 <script src="../assets/site-header.js"></script>
@@ -305,6 +306,7 @@
 const { ecAdd, ecIsNonSingular, ecPoints, isPrime, mod, modInverse, randomInt } = NT.core;
 const { svgEl } = NT.svg;
 const { getLang, onLangChange, translate, translateInto } = NT.i18n;
+const { create: createPlayback } = NT.playback;
 
 /* ---------- math layer ---------- */
 /* Plain Number arithmetic throughout -- every multiply is reduced mod p
@@ -1077,7 +1079,7 @@ function restoreState(){
    stale timer can never paint into a new run, and Play/Pause/Step/Instant/
    Reset driving one advanceOne() per narrative step. SPEED_MS stays a plain
    numeric table (never user-visible); the speed WORD comes from
-   common.speed.<n> via renderSpeedLabel() -- the local speed-word lookup
+   common.speed.<n> via NT.playback -- the local speed-word lookup
    table (06-02 pattern) has been removed. */
 
 var SPEED_MS = { 1: 2600, 2: 2000, 3: 1500, 4: 1100, 5: 800, 6: 550, 7: 380, 8: 250, 9: 160, 10: 90 };
@@ -1111,17 +1113,9 @@ var STEP_CAPTION_KEY = {
   match: 'ecdh.step.match'
 };
 
-var playing = false, rafId = null, lastAdvance = 0, generation = 0;
+var generation = 0;
 var stepIndex = 0;
 var eveRevealed = { curve: false, A: false, B: false };
-
-function renderPlayPauseLabel(){
-  playBtn.textContent = translate(playing ? 'common.pause' : 'common.play');
-}
-
-function renderSpeedLabel(){
-  speedLabel.textContent = translate('common.speed.' + speedInput.value);
-}
 
 // Recomputes eveRevealed purely from which steps have been passed, with NO
 // field side effects -- used by onLangChange to rebuild the log/notebook
@@ -1191,58 +1185,24 @@ function revealAll(ex){
   }
 }
 
-function frameStep(ts, myGen){
-  if (!playing || myGen !== generation) return;
-  if (!lastAdvance) lastAdvance = ts;
-  var dwell = SPEED_MS[parseInt(speedInput.value, 10)] || SPEED_MS[4];
-  if (ts - lastAdvance >= dwell){
-    advanceOne();
-    lastAdvance = ts;
-  }
-  if (!currentExchange || stepIndex >= STEPS.length){ pause(); return; }
-  rafId = requestAnimationFrame(function(ts2){ frameStep(ts2, myGen); });
-}
-
-function play(){
-  if (playing || !currentExchange) return;
-  // A finished run rewinds instead of no-op'ing, so Play always plays.
-  if (stepIndex >= STEPS.length) resetPlayback();
-  playing = true;
-  renderPlayPauseLabel();
-  stepBtn.disabled = true;
-  lastAdvance = 0;
-  var myGen = generation;
-  rafId = requestAnimationFrame(function(ts){ frameStep(ts, myGen); });
-}
-
-function pause(){
-  if (!playing){
-    renderPlayPauseLabel();
-    stepBtn.disabled = !currentExchange || stepIndex >= STEPS.length;
-    return;
-  }
-  playing = false;
-  if (rafId) cancelAnimationFrame(rafId);
-  rafId = null;
-  renderPlayPauseLabel();
-  stepBtn.disabled = !currentExchange || stepIndex >= STEPS.length;
-}
-
-function stepOnce(){
-  if (playing || !currentExchange || stepIndex >= STEPS.length) return;
-  advanceOne();
-  if (stepIndex >= STEPS.length){ stepBtn.disabled = true; renderPlayPauseLabel(); }
-}
+var player = createPlayback({
+  playBtn: playBtn, stepBtn: stepBtn, speedInput: speedInput, speedLabel: speedLabel,
+  hasRun: function(){ return !!currentExchange; },
+  atEnd: function(){ return stepIndex >= STEPS.length; },
+  advance: advanceOne,
+  rewind: resetPlayback,
+  dwell: function(v){ return SPEED_MS[v] || SPEED_MS[4]; }
+});
 
 function instantFinish(){
-  pause();
+  player.pause();
   if (currentExchange) revealAll(currentExchange);
   stepBtn.disabled = true;
-  renderPlayPauseLabel();
+  player.renderPlayLabel();
 }
 
 function resetPlayback(){
-  pause();
+  player.pause();
   generation++; // invalidate any in-flight frame from the run being abandoned
   stepIndex = 0;
   eveRevealed = { curve: false, A: false, B: false };
@@ -1260,7 +1220,7 @@ function resetPlayback(){
   eveBruteForceState = null;
   if ($('eveBruteForceResult')) $('eveBruteForceResult').innerHTML = '';
   stepBtn.disabled = false;
-  renderPlayPauseLabel();
+  player.renderPlayLabel();
   bannerState = { key: 'ecdh.bannerReady', params: null };
   renderBanner();
 }
@@ -1271,10 +1231,7 @@ function rebuild(){
   var parsed = readInputs();
   if (!parsed) return false;
   generation++; // a rebuild abandons the current run; every stale frame checks this
-  if (rafId) cancelAnimationFrame(rafId);
-  rafId = null;
-  playing = false;
-  lastAdvance = 0;
+  player.pause();
   var ex = buildExchange(parsed);
   currentExchange = ex;
   renderField(ex);
@@ -1287,7 +1244,7 @@ function rebuild(){
   eveBruteForceState = null;
   if ($('eveBruteForceResult')) $('eveBruteForceResult').innerHTML = '';
   renderExplorer();
-  renderPlayPauseLabel();
+  player.renderPlayLabel();
   stepBtn.disabled = false;
   instantFinish(); // page is never blank -- the full result shows immediately, Play replays it
   syncCgLink(parsed);
@@ -1311,11 +1268,10 @@ function syncCgLink(parsed){
 
 /* ---------- wiring ---------- */
 
-playBtn.addEventListener('click', function(){ playing ? pause() : play(); });
-stepBtn.addEventListener('click', stepOnce);
+playBtn.addEventListener('click', player.toggle);
+stepBtn.addEventListener('click', player.step);
 instantBtn.addEventListener('click', instantFinish);
 resetBtn.addEventListener('click', resetPlayback);
-speedInput.addEventListener('input', renderSpeedLabel);
 eveBruteForceBtn.addEventListener('click', function(){ if (currentExchange) runEveBruteForce(currentExchange); });
 
 [pInput, aInput, bInput].forEach(function(inp){
@@ -1379,8 +1335,8 @@ onLangChange(function(){
   if (midCaptionEl) midCaptionEl.textContent = translate('ecdh.midlineCaption');
   if (infLabelEl) infLabelEl.textContent = translate('ecdh.infinityLabel');
 
-  renderPlayPauseLabel();
-  renderSpeedLabel();
+  player.renderPlayLabel();
+  player.renderSpeedLabel();
   renderError();
 
   if (!currentExchange) return;
@@ -1426,7 +1382,7 @@ window.addEventListener('load', function(){
     speedInput.value = '4';
     rebuild();
   }
-  renderSpeedLabel();
+  player.renderSpeedLabel();
 });
 
 })();

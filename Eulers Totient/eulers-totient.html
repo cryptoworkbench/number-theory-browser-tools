@@ -262,6 +262,7 @@
 <script src="../assets/nt-core.js"></script>
 <script src="../assets/nt-bigint.js"></script>
 <script src="../assets/nt-i18n.js"></script>
+<script src="../assets/nt-playback.js"></script>
 <script src="../assets/i18n/site.js"></script>
 <script src="../assets/i18n/eulers-totient.js"></script>
 <script src="../assets/site-header.js"></script>
@@ -273,6 +274,7 @@
 const { euclidSteps } = NT.core;
 const { fmt } = NT.bigint;
 const { getLang, onLangChange, translate } = NT.i18n;
+const { create: createPlayback } = NT.playback;
 
 /* ---------- DOM references ---------- */
 
@@ -311,9 +313,6 @@ var stepIndex = 0;
 var coprimeCount = 0;
 var generation = 0;
 var cells = [];
-var playing = false;
-var rafId = null;
-var lastAdvance = 0;
 
 var SPEED_MS = {1:1400, 2:1000, 3:700, 4:450, 5:280, 6:160, 7:90, 8:0, 9:0, 10:0};
 var EVENTS_PER_FRAME = {1:1, 2:1, 3:1, 4:1, 5:1, 6:1, 7:1, 8:6, 9:40, 10:100000};
@@ -330,14 +329,6 @@ var lastVerdictState = null;  // { k, coprime, gcd } | null
 var lastTallyCount = null;    // number | null
 var lastProgressState = null; // { k, total } | null
 var lastAnswerState = null;   // { n, phi } | null
-
-function renderPlayPauseLabel(){
-  playBtn.textContent = translate(playing ? 'common.pause' : 'common.play');
-}
-
-function renderSpeedLabel(){
-  speedLabel.textContent = translate('common.speed.' + speedInput.value);
-}
 
 function renderError(){
   errorBox.textContent = lastErrorState ? translate(lastErrorState.key, lastErrorState.params) : '';
@@ -530,11 +521,10 @@ function landAnswer(){
 }
 
 function resetScan(){
-  pause(); // stop any in-flight play loop and restore its button states first
+  player.pause(); // stop any in-flight play loop and restore its button states first
   generation++; // invalidate any in-flight callback from the run being abandoned
   stepIndex = 0;
   coprimeCount = 0;
-  lastAdvance = 0;
   for (var k = 1; k < cells.length; k++){
     if (cells[k]) cells[k].classList.remove('is-current', 'is-coprime', 'is-eliminated');
   }
@@ -553,7 +543,7 @@ function resetScan(){
   lastProgressState = null;
   renderProgress();
   stepBtn.disabled = false;
-  renderPlayPauseLabel();
+  player.renderPlayLabel();
   setBanner('totient.bannerReady');
 }
 
@@ -561,14 +551,14 @@ function resetScan(){
 // already applied by a partial run (Play, Step, or both) never re-applies
 // (and never double-tallies) an event that already landed.
 function instantFinish(){
-  pause();
+  player.pause();
   while (stepIndex < events.length){
     applyEvent(events[stepIndex]);
     stepIndex++;
   }
   landAnswer();
   stepBtn.disabled = true;
-  renderPlayPauseLabel();
+  player.renderPlayLabel();
 }
 
 function buildRun(){
@@ -596,64 +586,15 @@ function advanceOne(){
   if (stepIndex >= events.length) landAnswer();
 }
 
-function frameStep(ts){
-  if (!playing) return;
-  var v = parseInt(speedInput.value, 10) || 4;
-  var dwell = SPEED_MS[v];
-  if (dwell){
-    if (!lastAdvance) lastAdvance = ts;
-    if (ts - lastAdvance >= dwell){
-      advanceOne();
-      lastAdvance = ts;
-    }
-  } else {
-    var perFrame = EVENTS_PER_FRAME[v] || 1;
-    var processed = 0;
-    while (processed < perFrame && stepIndex < events.length){
-      advanceOne();
-      processed++;
-    }
-  }
-  if (!events.length || stepIndex >= events.length){
-    pause();
-    return;
-  }
-  rafId = requestAnimationFrame(frameStep);
-}
-
-function play(){
-  if (playing || !events.length) return;
-  // A finished run rewinds instead of no-op'ing, so Play always plays
-  // without needing a manual Reset first.
-  if (stepIndex >= events.length) resetScan();
-  playing = true;
-  renderPlayPauseLabel();
-  stepBtn.disabled = true;
-  lastAdvance = 0;
-  rafId = requestAnimationFrame(frameStep);
-}
-
-function pause(){
-  if (!playing){
-    renderPlayPauseLabel();
-    stepBtn.disabled = !events.length || stepIndex >= events.length;
-    return;
-  }
-  playing = false;
-  if (rafId) cancelAnimationFrame(rafId);
-  rafId = null;
-  renderPlayPauseLabel();
-  stepBtn.disabled = !events.length || stepIndex >= events.length;
-}
-
-function stepOnce(){
-  if (playing || !events.length || stepIndex >= events.length) return;
-  advanceOne();
-  if (stepIndex >= events.length){
-    stepBtn.disabled = true;
-    renderPlayPauseLabel();
-  }
-}
+var player = createPlayback({
+  playBtn: playBtn, stepBtn: stepBtn, speedInput: speedInput, speedLabel: speedLabel,
+  hasRun: function(){ return events.length > 0; },
+  atEnd: function(){ return stepIndex >= events.length; },
+  advance: advanceOne,
+  rewind: resetScan,
+  dwell: function(v){ return SPEED_MS[v || 4]; },
+  batch: function(v){ return EVENTS_PER_FRAME[v || 4] || 1; }
+});
 
 // Click-to-inspect: re-renders a classified k's own division chain from
 // scratch, without touching any cell's classification or the tally.
@@ -672,16 +613,15 @@ function showKChain(k){
 /* ---------- event wiring ---------- */
 
 runBtn.addEventListener('click', buildRun);
-playBtn.addEventListener('click', function(){ playing ? pause() : play(); });
-stepBtn.addEventListener('click', stepOnce);
+playBtn.addEventListener('click', player.toggle);
+stepBtn.addEventListener('click', player.step);
 instantBtn.addEventListener('click', instantFinish);
 resetBtn.addEventListener('click', resetScan);
 nInput.addEventListener('keydown', function(e){ if (e.key === 'Enter') buildRun(); });
-speedInput.addEventListener('input', renderSpeedLabel);
 
 onLangChange(function(){
-  renderPlayPauseLabel();
-  renderSpeedLabel();
+  player.renderPlayLabel();
+  player.renderSpeedLabel();
   renderError();
   renderBanner();
   renderChainHead();
@@ -710,19 +650,19 @@ function classifiedCellFromEvent(e){
 kGrid.addEventListener('click', function(e){
   var cell = classifiedCellFromEvent(e);
   if (!cell) return;
-  pause();
+  player.pause();
   showKChain(parseInt(cell.dataset.k, 10));
 });
 kGrid.addEventListener('keydown', function(e){
   if (e.key !== 'Enter') return;
   var cell = classifiedCellFromEvent(e);
   if (!cell) return;
-  pause();
+  player.pause();
   showKChain(parseInt(cell.dataset.k, 10));
 });
 
 window.addEventListener('load', function(){
-  renderSpeedLabel();
+  player.renderSpeedLabel();
   buildRun();
 });
 

@@ -243,6 +243,7 @@
 <script src="../assets/nt-core.js"></script>
 <script src="../assets/nt-svg.js"></script>
 <script src="../assets/nt-i18n.js"></script>
+<script src="../assets/nt-playback.js"></script>
 <script src="../assets/i18n/site.js"></script>
 <script src="../assets/i18n/shors-algorithm.js"></script>
 <script src="../assets/site-header.js"></script>
@@ -254,6 +255,7 @@
 const { gcd, isPrime, modPowSmall } = NT.core;
 const { polar, svgEl } = NT.svg;
 const { onLangChange, translate, translateInto } = NT.i18n;
+const { create: createPlayback } = NT.playback;
 
 /* ---------- number theory ---------- */
 
@@ -465,9 +467,6 @@ const RING_CX = 260, RING_CY = 260, RING_R = 200;
 let currentResult = null;
 let stepIndex = 0;
 let attemptCursor = 0;
-let playing = false;
-let rafId = null;
-let lastAdvance = 0;
 let generation = 0; // bumped on every rebuild/reset so a stale rAF callback can bail
 
 function currentForcedBases(){
@@ -482,14 +481,6 @@ let verdictState = null;  // { key, params } | null — last text shown in the #
 function renderBanner(){
   if (!bannerState) return;
   translateInto(banner, bannerState.key, bannerState.params);
-}
-
-function renderPlayPauseLabel(){
-  playBtn.textContent = translate(playing ? 'common.pause' : 'common.play');
-}
-
-function renderSpeedLabel(){
-  speedLabel.textContent = translate('common.speed.' + speedInput.value);
 }
 
 function renderVerdictText(){
@@ -680,64 +671,24 @@ function advanceOne(){
   stepIndex++;
 }
 
-function frameStep(ts, myGen){
-  if (myGen !== generation) return; // stale: a rebuild/reset abandoned this run
-  if (!playing) return;
-  if (!lastAdvance) lastAdvance = ts;
-  var dwell = SPEED_MS[parseInt(speedInput.value, 10)] || SPEED_MS[4];
-  if (ts - lastAdvance >= dwell){
-    advanceOne();
-    lastAdvance = ts;
-  }
-  if (!currentResult || stepIndex >= currentResult.steps.length){
-    pause();
-    return;
-  }
-  rafId = requestAnimationFrame(function(ts2){ frameStep(ts2, myGen); });
-}
-
-function play(){
-  if (playing || !currentResult) return;
-  if (stepIndex >= currentResult.steps.length) resetPlayback();
-  playing = true;
-  renderPlayPauseLabel();
-  stepBtn.disabled = true;
-  lastAdvance = 0;
-  var myGen = generation;
-  rafId = requestAnimationFrame(function(ts){ frameStep(ts, myGen); });
-}
-
-function pause(){
-  if (!playing){
-    renderPlayPauseLabel();
-    stepBtn.disabled = !currentResult || stepIndex >= currentResult.steps.length;
-    return;
-  }
-  playing = false;
-  if (rafId) cancelAnimationFrame(rafId);
-  rafId = null;
-  renderPlayPauseLabel();
-  stepBtn.disabled = !currentResult || stepIndex >= currentResult.steps.length;
-}
-
-function stepOnce(){
-  if (playing || !currentResult || stepIndex >= currentResult.steps.length) return;
-  advanceOne();
-  if (stepIndex >= currentResult.steps.length){
-    stepBtn.disabled = true;
-    renderPlayPauseLabel();
-  }
-}
+const player = createPlayback({
+  playBtn, stepBtn, speedInput, speedLabel,
+  hasRun: () => !!currentResult,
+  atEnd: () => stepIndex >= currentResult.steps.length,
+  advance: advanceOne,
+  rewind: resetPlayback,
+  dwell: (v) => SPEED_MS[v] || SPEED_MS[4]
+});
 
 function instantFinish(){
-  pause();
+  player.pause();
   if (currentResult) revealAll();
   stepBtn.disabled = true;
-  renderPlayPauseLabel();
+  player.renderPlayLabel();
 }
 
 function resetPlayback(){
-  pause();
+  player.pause();
   generation++; // invalidate any in-flight rAF callback from the run being abandoned
   stepIndex = 0;
   attemptCursor = 0;
@@ -750,7 +701,7 @@ function resetPlayback(){
   verdictState = { key: 'shor.verdictPressPlay', params: null };
   renderVerdictText();
   stepBtn.disabled = !currentResult;
-  renderPlayPauseLabel();
+  player.renderPlayLabel();
   bannerState = { key: 'shor.bannerReady', params: null };
   renderBanner();
 }
@@ -784,7 +735,7 @@ function rebuild(){
   var parsed = parseNStrict(nInput.value);
   applyGuard(parsed);
   generation++;
-  pause();
+  player.pause();
   stepIndex = 0;
   attemptCursor = 0;
   clearOutputs();
@@ -794,7 +745,7 @@ function rebuild(){
     currentResult = null;
     renderEmpty();
     stepBtn.disabled = true;
-    renderPlayPauseLabel();
+    player.renderPlayLabel();
     return;
   }
 
@@ -803,7 +754,7 @@ function rebuild(){
   if (forced) opts.bases = forced;
   currentResult = runShor(parsed.n, opts);
   stepBtn.disabled = false;
-  renderPlayPauseLabel();
+  player.renderPlayLabel();
   instantFinish();
   persistState();
 }
@@ -827,14 +778,11 @@ randomizeBtn.addEventListener('click', function(){
   aInput.value = String(val);
   rebuild();
 });
-playBtn.addEventListener('click', function(){ playing ? pause() : play(); });
-stepBtn.addEventListener('click', stepOnce);
+playBtn.addEventListener('click', player.toggle);
+stepBtn.addEventListener('click', player.step);
 instantBtn.addEventListener('click', instantFinish);
 resetBtn.addEventListener('click', resetPlayback);
-speedInput.addEventListener('input', function(){
-  renderSpeedLabel();
-  persistState();
-});
+speedInput.addEventListener('input', persistState);
 
 function parseQueryParams(){
   var qs = window.location.search || '';
@@ -847,8 +795,8 @@ function parseQueryParams(){
 }
 
 onLangChange(function(){
-  renderPlayPauseLabel();
-  renderSpeedLabel();
+  player.renderPlayLabel();
+  player.renderSpeedLabel();
   applyGuard(parseNStrict(nInput.value));
   if (!currentResult){
     renderVerdictText();
@@ -879,7 +827,7 @@ window.addEventListener('load', function(){
       speedInput.value = '4';
     }
   }
-  renderSpeedLabel();
+  player.renderSpeedLabel();
   rebuild();
 });
 
