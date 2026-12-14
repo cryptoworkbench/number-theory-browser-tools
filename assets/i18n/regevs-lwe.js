@@ -28,7 +28,7 @@
       introHeading: 'Equations that cannot be solved',
       introP1: 'Give anyone a handful of linear equations with a few unknowns and they can solve for the unknowns using Gaussian Elimination. Now nudge every right-hand side by a small random error and work modulo q. The system is overdetermined and no longer consistent: no choice of unknowns satisfies all the equations simultaneously, and elimination amplifies the errors until the answer is garbage. Recovering the secret from noisy equations like these is the Learning With Errors problem, and in high dimensions no known algorithm, classical or quantum, solves it efficiently.',
       introP2: 'Alice keeps the secret s and the errors to herself and publishes only the noisy equations. Bob encrypts each bit by adding up a random handful of the published equations, and adds half the modulus when the bit is 1. Only Alice, who knows s, can strip the equations away again: what is left is a little noise, plus either nothing or half the modulus.',
-      introNote: 'Here n is only 2 to 15 so you can follow every number; real schemes such as ML-KEM (Kyber) use hundreds of unknowns.',
+      introNote: 'Here n is only 2 to 18 so you can follow every number; real schemes such as ML-KEM (Kyber) use hundreds of unknowns.',
 
       pickQ: 'First, choose the modulus q',
       pickN: 'Then, choose how many unknowns each equation has',
