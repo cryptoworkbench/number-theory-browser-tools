@@ -485,6 +485,7 @@
 
 <script src="../assets/nt-core.js"></script>
 <script src="../assets/nt-svg.js"></script>
+<script src="../assets/nt-dom.js"></script>
 <script src="../assets/nt-store.js"></script>
 <script src="../assets/nt-i18n.js"></script>
 <script src="../assets/i18n/site.js"></script>
@@ -494,6 +495,7 @@
 (function(){
   const { clamp, euclidSteps, randomInt, unitsMod } = NT.core;
   const { annularSectorPath, easeInOutCubic, polar, svgEl } = NT.svg;
+  const { el } = NT.dom;
   const { SHARED_GROUP_KEY, readModeNParams, readSharedGroup, writeSharedGroup } = NT.store;
   const { getLang, onLangChange, translate, translateInto } = NT.i18n;
 
@@ -785,24 +787,6 @@
   // numerals stay live DOM nodes. A value shown twice in the same template
   // (e.g. [a] once plain, once colored in the prompt) gets a SEPARATE node
   // instance each time -- appendChild would move, not copy, a reused node.
-  function makeSlotSpan(cls, val){
-    var span = document.createElement('span');
-    span.className = cls;
-    span.textContent = '[' + val + ']';
-    return span;
-  }
-  function makeBoldSpan(val){
-    var b = document.createElement('b');
-    b.textContent = '[' + val + ']';
-    return b;
-  }
-  function makeMonoSpan(text){
-    var span = document.createElement('span');
-    span.className = 'mono';
-    span.textContent = text;
-    return span;
-  }
-
   function updateCaption(){
     var N = state.N, depth = state.depth;
     var mode = currentMode();
@@ -810,8 +794,8 @@
       var s = state.a;
       var terms = [];
       for (var k = 0; k < Math.min(3, depth); k++) terms.push(s + k*N);
-      var termsSpan = makeMonoSpan(terms.join(', ') + ', …');
-      var bSpan = makeBoldSpan(s);
+      var termsSpan = el('span', 'mono', terms.join(', ') + ', …');
+      var bSpan = el('b', null, '[' + s + ']');
       if (state.awaiting === 'a'){
         translateInto(caption, 'wheel.classIntroPromptA', {
           bSpan: bSpan, s: s, n: N, termsSpan: termsSpan,
@@ -820,7 +804,7 @@
       } else {
         translateInto(caption, mode.classIntroPromptBKey, {
           bSpan: bSpan, s: s, n: N, termsSpan: termsSpan,
-          aSpan: makeSlotSpan('slot-a', s)
+          aSpan: el('span', 'slot-a', '[' + s + ']')
         });
       }
     } else {
@@ -829,17 +813,17 @@
       var sumTerms = [];
       for (var k2 = 0; k2 < Math.min(3, depth); k2++) sumTerms.push(sum + k2*N);
       translateInto(caption, 'wheel.sumCaption', {
-        spanA: makeSlotSpan('slot-a', a),
+        spanA: el('span', 'slot-a', '[' + a + ']'),
         sign: mode.sign,
-        spanB: makeSlotSpan('slot-b', b),
-        spanSum: makeSlotSpan('slot-sum', sum),
+        spanB: el('span', 'slot-b', '[' + b + ']'),
+        spanSum: el('span', 'slot-sum', '[' + sum + ']'),
         a: a, b: b, raw: raw, sum: sum, n: N,
         verbing: translate(mode.verbingKey),
-        spanA2: makeSlotSpan('slot-a', a),
+        spanA2: el('span', 'slot-a', '[' + a + ']'),
         joiner: translate(mode.joinerKey),
-        spanB2: makeSlotSpan('slot-b', b),
-        spanSum2: makeSlotSpan('slot-sum', sum),
-        termsSpan: makeMonoSpan(sumTerms.join(', ') + ', …')
+        spanB2: el('span', 'slot-b', '[' + b + ']'),
+        spanSum2: el('span', 'slot-sum', '[' + sum + ']'),
+        termsSpan: el('span', 'mono', sumTerms.join(', ') + ', …')
       });
     }
   }
