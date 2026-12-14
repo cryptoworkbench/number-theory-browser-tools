@@ -72,6 +72,41 @@
   .noise-note{ font-size:.85rem; color:var(--text-dim); border-radius:8px; padding:8px 12px; background:var(--overlay); }
   .noise-note.is-unsafe{ color:var(--role-warn); background:var(--role-warn-soft); }
 
+  /* ---------- part 1: picks and the editable errors ---------- */
+  .pick{ display:flex; flex-direction:column; gap:8px; padding:12px 0; border-top:1px dashed var(--panel-border); }
+  .pick:first-of-type{ border-top:none; padding-top:0; }
+  .pick-label{ font-size:.9rem; font-weight:600; }
+  .eqs-h{ margin-top:18px; }
+  .eqs-hint{ margin:0 0 6px; }
+  .err-cell{ font-family:var(--font-mono); padding:3px 10px; min-width:3.2em; color:var(--role-warn); background:var(--role-warn-soft); border-color:transparent; }
+  .err-edit{ display:inline-flex; gap:6px; align-items:center; }
+  .err-edit input[type="number"]{ width:5em; background:color-mix(in srgb, var(--text) 6%, transparent); border:1px solid var(--accent);
+    border-radius:var(--radius-ctl); padding:4px 8px; color:var(--text); font-family:var(--font-mono); font-size:.9rem; }
+  .err-edit input[type="number"]:focus{ outline:none; }
+  .err-edit button{ padding:4px 10px; font-size:.78rem; }
+  .err-msg{ color:var(--role-warn); font-size:.75rem; font-family:var(--font-sans); margin-left:6px; }
+  table.eqs tr.is-pending .pubcell{ opacity:.45; animation:pending 1s ease-in-out infinite; }
+  @keyframes pending{ 50%{ opacity:.8; } }
+  .pub-status{ font-size:.85rem; color:var(--text-dim); min-height:1.2em; margin:8px 0 10px; }
+  .pub-status.is-pending{ color:var(--role-warn); }
+
+  /* ---------- part 2: one card per bit ---------- */
+  .bit-cards{ display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:10px; margin-bottom:16px; }
+  .bit-card{ border:1px solid var(--panel-border); border-radius:12px; padding:10px 12px; background:color-mix(in srgb, var(--text) 3%, transparent); cursor:pointer; }
+  .bit-card.is-sel{ border-color:var(--role-alt); background:var(--role-alt-soft); }
+  .bit-card.is-current{ outline:2px solid var(--role-active); outline-offset:2px; }
+  .bc-head{ display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; margin-bottom:8px; }
+  .bc-title{ font-weight:700; font-size:.9rem; }
+  .bc-mu{ font-family:var(--font-mono); font-size:.85rem; color:var(--text-dim); }
+  .bc-head .seg button{ padding:4px 10px; font-size:.78rem; font-family:inherit; }
+  .bc-head .reroll{ padding:4px 10px; font-size:.78rem; }
+  .chips{ display:flex; flex-wrap:wrap; gap:5px; }
+  .chip{ min-width:2.2em; padding:4px 8px; font-family:var(--font-mono); font-size:.8rem; border-radius:6px; background:transparent; }
+  .chip.on{ background:var(--role-alt); color:var(--accent-ink); border-color:var(--role-alt); }
+  .chip.is-locked{ cursor:default; }
+  .bc-note{ color:var(--role-warn); font-size:.78rem; margin-top:6px; }
+  .ct-h{ margin-top:4px; }
+
   /* ---------- notation ---------- */
   .mono{ font-family:var(--font-mono); }
   .k-secret{ color:var(--role-special); }
@@ -319,82 +354,74 @@
 
   <section class="panel intro">
     <div class="step-head"><span class="step-num">•</span><h2 data-i18n="lwe.introHeading">Equations that cannot be solved</h2></div>
-    <p data-i18n="lwe.introP1">Give anyone eight linear equations with a few unknowns and they solve them in seconds by elimination.</p>
+    <p data-i18n="lwe.introP1">Give anyone a handful of linear equations with a few unknowns and they solve them in seconds by elimination.</p>
     <p data-i18n="lwe.introP2">Alice keeps the secret s and the errors to herself and publishes only the noisy equations.</p>
-    <h3 class="intro-eq-h" data-i18n="lwe.introEqHeading">The eight equations of this page</h3>
-    <div class="intro-eqs" id="introEqs"></div>
-    <p class="note" id="introEqNote"></p>
     <p class="note" data-i18n="lwe.introNote">Here n is only 2, 3 or 4 so you can follow every number.</p>
   </section>
 
-  <section class="panel controls">
-    <div class="step-head" style="margin-bottom:0"><span class="step-num">•</span><h2 data-i18n="lwe.paramsHeading">Parameters</h2></div>
+  <section class="panel">
+    <div class="step-head"><span class="step-num">1</span><h2 data-i18n="lwe.keygenHeading">Part 1 · Alice generates her keypair</h2><span class="sub" data-i18n="lwe.keygenSub">choose the size of the system, then look at the equations it produces</span></div>
+
+    <div class="pick">
+      <div class="pick-label" data-i18n="lwe.pickN">First, choose how many unknowns each equation has</div>
+      <div class="seg" id="nSeg" role="group">
+        <button type="button" data-n="2">2</button><button type="button" data-n="3">3</button><button type="button" data-n="4">4</button>
+      </div>
+    </div>
+    <div class="pick">
+      <div class="pick-label" data-i18n="lwe.pickM">Then, choose how many equations Alice publishes</div>
+      <div class="range-wrap"><input id="mRange" type="range" min="4" max="12" value="8" aria-label="Number of equations"><output id="mOut" for="mRange">8</output></div>
+    </div>
+    <div class="pick">
+      <div class="pick-label" data-i18n="lwe.pickE">Then, choose the error bound</div>
+      <div class="field-row">
+        <div class="field">
+          <label for="eRange" data-i18n="lwe.eLabel">Error bound E</label>
+          <div class="range-wrap"><input id="eRange" type="range" min="0" max="12" value="2"><output id="eOut" for="eRange">2</output></div>
+          <span class="hint" id="eHint"></span>
+        </div>
+        <div class="field">
+          <label for="qSelect" data-i18n="lwe.qLabel">Modulus q</label>
+          <select id="qSelect"></select>
+        </div>
+      </div>
+      <div class="noise-note" id="noiseNote"></div>
+    </div>
+
+    <h3 class="mini eqs-h" data-i18n="lwe.eqsHeading">Alice’s equations and the errors she introduced</h3>
+    <div class="key-box">
+      <div><span class="kl" data-i18n="lwe.privateLabel">Alice's private key</span> <span class="vec k-secret" id="secretVec"></span></div>
+    </div>
+    <p class="note eqs-hint" id="eqsHint"></p>
+    <label class="check"><input type="checkbox" id="showSecrets" checked> <span data-i18n="lwe.showSecrets">Show Alice's secrets in the table</span></label>
+    <div class="table-wrap"><table class="eqs" id="keyTable"></table></div>
+    <div class="pub-status" id="pubStatus" role="status"></div>
+    <div class="btn-row">
+      <button id="newSecretBtn" type="button" data-i18n="lwe.newSecret">New secret s</button>
+      <button id="newMatrixBtn" type="button" data-i18n="lwe.newMatrix">New matrix A</button>
+      <button id="newErrorsBtn" type="button" data-i18n="lwe.newErrors">New errors e</button>
+    </div>
+    <p class="note" data-i18n="lwe.keygenNote">Without the errors, any n of these equations would give s away by elimination.</p>
+  </section>
+
+  <section class="panel">
+    <div class="step-head"><span class="step-num">2</span><h2 data-i18n="lwe.encHeading">Part 2 · Bob encrypts one byte with her public key</h2><span class="sub" data-i18n="lwe.encSub">choose the byte, then decide for every bit how the equations are combined</span></div>
     <div class="field-row">
       <div class="field">
         <label for="charInput" data-i18n="lwe.charLabel">Plain ASCII character</label>
         <div class="btn-row"><input id="charInput" type="text" maxlength="2" value="A" autocomplete="off" spellcheck="false">
           <button id="randomCharBtn" type="button" class="ghost" data-i18n="lwe.randomChar">Random character</button></div>
       </div>
-      <div class="field">
-        <span class="flabel" data-i18n="lwe.nLabel">Unknowns per equation n</span>
-        <div class="seg" id="nSeg" role="group">
-          <button type="button" data-n="2">2</button><button type="button" data-n="3">3</button><button type="button" data-n="4">4</button>
-        </div>
-      </div>
-      <div class="field">
-        <label for="qSelect" data-i18n="lwe.qLabel">Modulus q</label>
-        <select id="qSelect"></select>
-      </div>
-      <div class="field">
-        <label for="eRange" data-i18n="lwe.eLabel">Error bound E</label>
-        <div class="range-wrap"><input id="eRange" type="range" min="0" max="12" value="2"><output id="eOut" for="eRange">2</output></div>
-        <span class="hint" id="eHint"></span>
-      </div>
     </div>
-    <div class="btn-row">
-      <button id="randomizeAllBtn" type="button" class="primary" data-i18n="lwe.randomizeAll">Randomize everything</button>
-      <button id="newSecretBtn" type="button" data-i18n="lwe.newSecret">New secret s</button>
-      <button id="newMatrixBtn" type="button" data-i18n="lwe.newMatrix">New matrix A</button>
-      <button id="newErrorsBtn" type="button" data-i18n="lwe.newErrors">New errors e</button>
-      <button id="newSubsetsBtn" type="button" data-i18n="lwe.newSubsets">New subsets</button>
-    </div>
-    <div class="noise-note" id="noiseNote"></div>
     <div class="error-box" id="errorBox"></div>
-  </section>
-
-  <section class="panel">
-    <div class="step-head"><span class="step-num">∑</span><h2 data-i18n="lwe.overviewHeading">The equations under the hood</h2></div>
-    <div class="ov-grid" id="overview"></div>
-  </section>
-
-  <section class="panel">
-    <div class="step-head"><span class="step-num">1</span><h2 data-i18n="lwe.keygenHeading">Step 1 · Alice makes her keys</h2><span class="sub" data-i18n="lwe.keygenSub">eight equations in n unknowns, each nudged by a small error</span></div>
-    <div class="key-box">
-      <div><span class="kl" data-i18n="lwe.privateLabel">Alice's private key</span> <span class="vec k-secret" id="secretVec"></span></div>
-      <div><span class="vec k-err" id="errorVec"></span></div>
-    </div>
-    <h3 class="mini" data-i18n="lwe.publicLabel">Alice's public key: eight noisy equations</h3>
-    <label class="check"><input type="checkbox" id="showSecrets" checked> <span data-i18n="lwe.showSecrets">Show Alice's secrets in the table</span></label>
-    <div class="table-wrap"><table class="eqs" id="keyTable"></table></div>
-    <p class="note" data-i18n="lwe.keygenNote">Without the errors, any n of these equations would give s away by elimination.</p>
-  </section>
-
-  <section class="panel">
-    <div class="step-head"><span class="step-num">2</span><h2 data-i18n="lwe.encHeading">Step 2 · Bob encrypts the byte</h2><span class="sub" data-i18n="lwe.encSub">one ciphertext (u, v) per bit</span></div>
     <div class="byte-line" id="byteLine"></div>
     <div class="byte-strip" id="byteStrip"></div>
-    <div class="enc-grid">
-      <div>
-        <h3 class="mini" data-i18n="lwe.subsetHeading">Which equations Bob adds up for each bit</h3>
-        <div class="table-wrap"><table class="subsets" id="subsetTable"></table></div>
-        <p class="note" data-i18n="lwe.subsetHint">Each row is one bit of the byte.</p>
-      </div>
-      <div>
-        <h3 class="mini" data-i18n="lwe.ctHeading">The eight ciphertexts Bob sends</h3>
-        <div class="table-wrap"><table class="eqs" id="ctTable"></table></div>
-        <div class="detail" id="detail"></div>
-      </div>
-    </div>
+    <h3 class="mini" data-i18n="lwe.subsetHeading">How Bob combines the equations for each bit</h3>
+    <p class="note chips-hint" data-i18n="lwe.chipsHint">Click equations to add them to or remove them from the sum.</p>
+    <div class="bit-cards" id="bitCards"></div>
+    <h3 class="mini ct-h" data-i18n="lwe.ctHeading">The ciphertexts Bob sends, one per bit</h3>
+    <div class="table-wrap"><table class="eqs" id="ctTable"></table></div>
+    <div class="detail" id="detail"></div>
   </section>
 
   <section class="panel">
@@ -436,6 +463,11 @@
     </div>
   </section>
 
+  <section class="panel">
+    <div class="step-head"><span class="step-num">∑</span><h2 data-i18n="lwe.overviewHeading">The equations under the hood</h2></div>
+    <div class="ov-grid" id="overview"></div>
+  </section>
+
   <footer>
     <div data-i18n="lwe.footer">Learning With Errors demo with toy parameters, for education only.</div>
     <div class="pillbar"><span data-i18n="lwe.pillPostQuantum">post-quantum</span><span data-i18n="lwe.pillRegev">Regev encryption</span><span data-i18n="lwe.pillModQ">mod q arithmetic</span></div>
@@ -458,15 +490,19 @@ const { annularSectorPath, easeInOutCubic, polar, svgEl } = NT.svg;
 const { onLangChange, translate, translateInto } = NT.i18n;
 
 /* ---------- constants ---------- */
-const M = 8;                                   // equations in the public key = bits in a byte
-const Q_OPTIONS = [53, 89, 97, 127, 193, 257];
+const BITS = 8;                                // bits in the byte Bob sends
+const M_MIN = 4, M_MAX = 12;                   // how many equations Alice may publish
+const PUB_DELAY = 1000;                        // ms before an edited error reaches the public key
+const Q_OPTIONS = [53, 89, 97, 127, 193, 257, 521];
 const STORAGE_KEY = 'learning-with-errors';
 const SUB = ['₀','₁','₂','₃','₄','₅','₆','₇','₈','₉'];
+const SUP = ['⁰','¹','²','³','⁴','⁵','⁶','⁷','⁸','⁹'];
 const SPEED_MS = {1:2600,2:2000,3:1500,4:1100,5:800,6:550,7:380,8:250,9:160,10:90};
 const CX = 210, CY = 210, R = 140;
 
 const $ = (id) => document.getElementById(id);
 const sub = (k) => String(k).split('').map(c => SUB[+c]).join('');
+const sup = (k) => String(k).split('').map(c => SUP[+c]).join('');
 const neg = (x) => x < 0 ? '−' + (-x) : String(x);
 const signed = (x) => x < 0 ? '−' + (-x) : '+' + x;
 const paren = (x) => x < 0 ? '(−' + (-x) + ')' : String(x);
@@ -475,47 +511,87 @@ const q4 = (q) => String(Math.round(q / 4 * 100) / 100);
 const centered = (x, q) => { const r = mod(x, q); return r > q / 2 ? r - q : r; };
 
 /* ---------- state ---------- */
-const state = { n:3, q:97, E:2, ch:'A', s:[], A:[], e:[], R:[], sel:0 };
+// e = the errors Alice has chosen (private); ePub = the errors the published b already contains.
+// An edited error reaches ePub (and so the public key) PUB_DELAY ms later.
+const state = { n:3, M:8, q:97, E:2, ch:'A', s:[], A:[], e:[], ePub:[], R:[], mode:[], sel:0,
+                editing:-1, editVal:'', editBad:false, noteBit:-1 };
 let data = null;                               // everything derived from state
+let pubTimer = 0;
 
 function loadSaved(){
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     if (!raw) return;
     if ([2,3,4].includes(raw.n)) state.n = raw.n;
+    if (Number.isInteger(raw.M)) state.M = clamp(raw.M, M_MIN, M_MAX);
     if (Q_OPTIONS.includes(raw.q)) state.q = raw.q;
     if (Number.isInteger(raw.E)) state.E = clamp(raw.E, 0, 12);
     if (typeof raw.ch === 'string' && isPrintable(raw.ch)) state.ch = raw.ch;
   } catch (e) { /* ignore */ }
 }
 function persist(){
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ n:state.n, q:state.q, E:state.E, ch:state.ch })); } catch (e) { /* ignore */ }
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ n:state.n, M:state.M, q:state.q, E:state.E, ch:state.ch })); } catch (e) { /* ignore */ }
 }
 function isPrintable(c){ return c.length === 1 && c.charCodeAt(0) >= 32 && c.charCodeAt(0) <= 126; }
 
 /* ---------- randomization ---------- */
-function rollSecret(){ state.s = Array.from({length:state.n}, () => randomInt(1, state.q - 1)); }
-function rollMatrix(){ state.A = Array.from({length:M}, () => Array.from({length:state.n}, () => randomInt(0, state.q - 1))); }
-function rollErrors(){ state.e = Array.from({length:M}, () => randomInt(-state.E, state.E)); }
-function rollSubsets(){
-  state.R = Array.from({length:M}, () => {
-    let row;
-    do { row = Array.from({length:M}, () => Math.random() < 0.5); } while (!row.some(Boolean));
-    return row;
-  });
+function randomSubset(){
+  let row;
+  do { row = Array.from({length:state.M}, () => Math.random() < 0.5); } while (!row.some(Boolean));
+  return row;
 }
-function rollAll(){ rollSecret(); rollMatrix(); rollErrors(); rollSubsets(); }
+function rollSecret(){ state.s = Array.from({length:state.n}, () => randomInt(1, state.q - 1)); }
+function rollMatrix(){ state.A = Array.from({length:state.M}, () => Array.from({length:state.n}, () => randomInt(0, state.q - 1))); }
+function rollErrors(){ state.e = Array.from({length:state.M}, () => randomInt(-state.E, state.E)); state.editing = -1; flushPub(); }
+function rollSubsets(){ state.R = Array.from({length:BITS}, () => randomSubset()); }
+function rollAll(){ rollSecret(); rollMatrix(); rollErrors(); rollSubsets(); state.mode = Array(BITS).fill('auto'); }
+
+// The public key follows the private errors one second after the last edit.
+function flushPub(){ clearTimeout(pubTimer); state.ePub = state.e.slice(); }
+function schedulePub(){
+  clearTimeout(pubTimer);
+  pubTimer = setTimeout(() => { state.ePub = state.e.slice(); refresh(); }, PUB_DELAY);
+}
+function pendingCount(){ return state.e.reduce((c, x, i) => c + (x !== state.ePub[i] ? 1 : 0), 0); }
+
+// Change the number of equations, keeping every equation, error and manual choice that survives.
+function resizeEquations(m){
+  const old = state.M;
+  state.M = m;
+  if (m < old){
+    state.A.length = m; state.e.length = m; state.ePub.length = m;
+  } else {
+    for (let i = old; i < m; i++){
+      state.A.push(Array.from({length:state.n}, () => randomInt(0, state.q - 1)));
+      const err = randomInt(-state.E, state.E);
+      state.e.push(err); state.ePub.push(err);
+    }
+  }
+  state.R = state.R.map((row, k) => {
+    if (state.mode[k] === 'auto') return randomSubset();
+    const r = m < old ? row.slice(0, m) : row.concat(Array(m - old).fill(false));
+    return r.some(Boolean) ? r : randomSubset();
+  });
+  if (state.editing >= m) state.editing = -1;
+}
+
+// A smaller error bound: keep every error that still fits, redraw the rest.
+function fitErrors(){
+  state.e = state.e.map(x => Math.abs(x) > state.E ? randomInt(-state.E, state.E) : x);
+  state.editing = -1;
+  flushPub();
+}
 
 /* ---------- the scheme ---------- */
 function dot(a, b){ let t = 0; for (let i = 0; i < a.length; i++) t += a[i] * b[i]; return t; }
 
 function compute(){
-  const { n, q, s, A, e, R } = state;
+  const { n, M, q, s, A, ePub, R } = state;
   const half = Math.floor(q / 2);
   const exact = A.map(row => mod(dot(row, s), q));
-  const b = exact.map((x, i) => mod(x + e[i], q));
+  const b = exact.map((x, i) => mod(x + ePub[i], q));
   const code = state.ch.charCodeAt(0);
-  const bits = Array.from({length:8}, (_, k) => (code >> (7 - k)) & 1);
+  const bits = Array.from({length:BITS}, (_, k) => (code >> (BITS - 1 - k)) & 1);
   const cts = bits.map((mu, k) => {
     const rows = [];
     for (let i = 0; i < M; i++) if (R[k][i]) rows.push(i);
@@ -526,7 +602,7 @@ function compute(){
     const usRaw = dot(u, s);
     const us = mod(usRaw, q);
     const d = mod(v - us, q);
-    const noise = rows.reduce((t, i) => t + e[i], 0);
+    const noise = rows.reduce((t, i) => t + ePub[i], 0);
     const out = (d > q / 4 && d < 3 * q / 4) ? 1 : 0;
     const offset = centered(d - out * half, q);   // how far d sits from the point it was read as
     return { k, mu, rows, uRaw, u, vRaw, v, usRaw, us, d, noise, out, offset, ok: out === mu };
@@ -563,16 +639,21 @@ function eqLhs(row, n){
   });
   return parts;
 }
+function button(cls, text){ const b = el('button', cls, text); b.type = 'button'; return b; }
 
 /* ---------- controls ---------- */
 const charInput = $('charInput'), errorBox = $('errorBox'), nSeg = $('nSeg'), qSelect = $('qSelect');
 const eRange = $('eRange'), eOut = $('eOut'), eHint = $('eHint'), noiseNote = $('noiseNote');
+const mRange = $('mRange'), mOut = $('mOut'), eqsHint = $('eqsHint'), pubStatus = $('pubStatus'), bitCards = $('bitCards');
 
 Q_OPTIONS.forEach(q => { const o = el('option', null, String(q)); o.value = String(q); qSelect.appendChild(o); });
+mRange.min = String(M_MIN); mRange.max = String(M_MAX);
 
 function syncControls(){
   for (const b of nSeg.children) b.classList.toggle('is-on', +b.dataset.n === state.n);
   qSelect.value = String(state.q);
+  mRange.value = String(state.M);
+  mOut.textContent = String(state.M);
   eRange.value = String(state.E);
   eOut.textContent = String(state.E);
   if (charInput.value !== state.ch) charInput.value = state.ch;
@@ -580,15 +661,17 @@ function syncControls(){
 
 function renderNotes(){
   translateInto(eHint, 'lwe.eHint', { 0: state.E });
-  const bound = 8 * state.E;
+  translateInto(eqsHint, 'lwe.eqsHint', { 0: state.E });
+  const bound = state.M * state.E;
   const safe = bound < state.q / 4;
   noiseNote.classList.toggle('is-unsafe', !safe);
-  translateInto(noiseNote, safe ? 'lwe.safeNote' : 'lwe.unsafeNote', { 0: bound, 1: q4(state.q) });
+  translateInto(noiseNote, safe ? 'lwe.safeNote' : 'lwe.unsafeNote', { 0: bound, 1: q4(state.q), 2: state.M });
 }
 
 /* ---------- overview ---------- */
 function renderOverview(){
   const { q, half, b } = data;
+  const M = state.M;
   const box = $('overview');
   box.textContent = '';
   const block = (titleKey, lines) => {
@@ -605,11 +688,11 @@ function renderOverview(){
   block('lwe.ov.keygen', [
     [[['k-secret', 's'], ' = (' + UNKNOWNS[state.n].join(', ') + ') = ', ['k-secret', vec(state.s)]], 'lwe.ov.secretDesc'],
     [[['k-pub', 'A'], ' : ' + M + ' × ' + state.n + ', entries 0 … ' + (q - 1)], 'lwe.ov.matrixDesc'],
-    [[['k-err', 'e'], ' = ', ['k-err', vec(state.e)]], 'lwe.ov.errorDesc'],
+    [[['k-err', 'e'], ' = ', ['k-err', vec(state.ePub)]], 'lwe.ov.errorDesc'],
     [[['k-pub', 'b'], ' = ', ['k-pub', 'A'], '·', ['k-secret', 's'], ' + ', ['k-err', 'e'], ' mod ' + q + ' = ', ['k-pub', vec(b)]], 'lwe.ov.bDesc']
   ]);
   block('lwe.ov.encrypt', [
-    [[['k-bob', 'r'], ' ∈ {0, 1}⁸, r ≠ 0'], 'lwe.ov.rDesc'],
+    [[['k-bob', 'r'], ' ∈ {0, 1}' + sup(M) + ', r ≠ 0'], 'lwe.ov.rDesc'],
     [[['k-bob', 'u'], ' = ', ['k-bob', 'r'], 'ᵀ', ['k-pub', 'A'], ' mod ' + q], 'lwe.ov.uDesc'],
     [[['k-bob', 'v'], ' = ', ['k-bob', 'r'], 'ᵀ', ['k-pub', 'b'], ' + μ · ⌊q/2⌋ mod ' + q + ',  ⌊q/2⌋ = ' + half], 'lwe.ov.vDesc']
   ]);
@@ -617,55 +700,115 @@ function renderOverview(){
     [['d = ', ['k-bob', 'v'], ' − ⟨', ['k-bob', 'u'], ', ', ['k-secret', 's'], '⟩ mod ' + q + ' = ', ['k-bob', 'r'], 'ᵀ', ['k-err', 'e'], ' + μ · ' + half], 'lwe.ov.dDesc'],
     [['μ = 1  if  ' + q4(q) + ' < d < ' + (Math.round(3 * q / 4 * 100) / 100) + ',  else  μ = 0'], 'lwe.ov.ruleDesc']
   ]);
-  const bound = 8 * state.E;
+  const bound = M * state.E;
   block('lwe.ov.why', [
-    [['|', ['k-bob', 'r'], 'ᵀ', ['k-err', 'e'], '| ≤ 8E = ' + bound + (bound < q / 4 ? ' < ' : ' ≥ ') + 'q/4 = ' + q4(q)], 'lwe.ov.whyDesc']
+    [['|', ['k-bob', 'r'], 'ᵀ', ['k-err', 'e'], '| ≤ ' + M + 'E = ' + bound + (bound < q / 4 ? ' < ' : ' ≥ ') + 'q/4 = ' + q4(q)], 'lwe.ov.whyDesc']
   ]);
 }
 
-/* ---------- step 1: keys ---------- */
+/* ---------- part 1: keys, equations and editable errors ---------- */
 const keyTable = $('keyTable'), showSecrets = $('showSecrets');
-function renderIntroEqs(){
-  const { q, b } = data;
-  const box = $('introEqs');
-  box.textContent = '';
-  for (let i = 0; i < M; i++){
-    const line = el('div', 'ov-line');
-    line.appendChild(formula(eqLhs(state.A[i], state.n).concat([' ≈ ', ['k-pub', String(b[i])], ['k-dim', '  (mod ' + q + ')']]), 'mono'));
-    box.appendChild(line);
-  }
-  translateInto($('introEqNote'), 'lwe.introEqNote', { 0: UNKNOWNS[state.n].join(', '), 1: vec(state.s) });
-}
 
 function renderKeys(){
   const { q, exact, b } = data;
-  renderIntroEqs();
+  const act = document.activeElement;
+  const hadFocus = !!(act && act.tagName === 'INPUT' && keyTable.contains(act));
   $('secretVec').textContent = 's = (' + UNKNOWNS[state.n].join(', ') + ') = ' + vec(state.s);
-  $('errorVec').textContent = 'e = ' + vec(state.e);
   keyTable.textContent = '';
   keyTable.classList.toggle('hide-priv', !showSecrets.checked);
   const hr = el('tr');
   hr.appendChild(el('th', 'num', '#'));
   hr.appendChild(el('th', null, translate('lwe.th.eq')));
   hr.appendChild(el('th', 'num priv', translate('lwe.th.exact')));
-  hr.appendChild(el('th', 'num priv', translate('lwe.th.err')));
+  hr.appendChild(el('th', 'num', translate('lwe.th.err')));
   hr.appendChild(el('th', 'num', translate('lwe.th.b')));
   keyTable.appendChild(hr);
-  for (let i = 0; i < M; i++){
-    const tr = el('tr');
+  for (let i = 0; i < state.M; i++){
+    const tr = el('tr', state.e[i] !== state.ePub[i] ? 'is-pending' : '');
     tr.dataset.row = String(i);
     tr.appendChild(el('td', 'num k-dim', String(i + 1)));
-    const eq = el('td');
+    const eq = el('td', 'pubcell');
     eq.appendChild(formula(eqLhs(state.A[i], state.n).concat([' ≈ ', ['k-pub', String(b[i])], ['k-dim', '  (mod ' + q + ')']]), 'mono'));
     tr.appendChild(eq);
     tr.appendChild(el('td', 'num priv k-secret', String(exact[i])));
-    tr.appendChild(el('td', 'num priv k-err', signed(state.e[i])));
-    tr.appendChild(el('td', 'num k-pub', String(b[i])));
+    const ec = el('td', 'num');
+    if (state.editing === i){
+      const wrap = el('span', 'err-edit');
+      const inp = document.createElement('input');
+      inp.type = 'number'; inp.className = 'err-input'; inp.step = '1';
+      inp.min = String(-state.E); inp.max = String(state.E); inp.value = state.editVal;
+      inp.setAttribute('aria-label', translate('lwe.th.err'));
+      wrap.appendChild(inp);
+      wrap.appendChild(button('ghost err-rand', translate('lwe.errRandomize')));
+      ec.appendChild(wrap);
+      if (state.editBad) ec.appendChild(el('div', 'err-msg', translate('lwe.errBound', { 0: state.E })));
+    } else {
+      const bt = button('err-cell', signed(state.e[i]));
+      bt.dataset.i = String(i);
+      ec.appendChild(bt);
+    }
+    tr.appendChild(ec);
+    tr.appendChild(el('td', 'num k-pub pubcell', String(b[i])));
     keyTable.appendChild(tr);
   }
+  const pending = pendingCount() > 0;
+  pubStatus.classList.toggle('is-pending', pending);
+  translateInto(pubStatus, pending ? 'lwe.pubUpdating' : 'lwe.pubCurrent');
+  if (hadFocus) focusEditor(false);
 }
 
-/* ---------- step 2: encryption ---------- */
+function focusEditor(select){
+  const inp = keyTable.querySelector('.err-input');
+  if (!inp) return;
+  inp.focus();
+  if (select) inp.select();
+}
+
+function commitError(){
+  const txt = state.editVal.trim();
+  let v = Number(txt);
+  if (txt === '' || !Number.isInteger(v) || Math.abs(v) > state.E){
+    state.editBad = true;
+    renderKeys();
+    focusEditor(false);
+    return;
+  }
+  v += 0;                                      // −0 becomes 0
+  const i = state.editing;
+  state.editing = -1;
+  state.editBad = false;
+  if (state.e[i] !== v){ state.e[i] = v; schedulePub(); }
+  renderKeys();
+}
+
+keyTable.addEventListener('click', (ev) => {
+  const cell = ev.target.closest('.err-cell');
+  if (cell){
+    state.editing = +cell.dataset.i;
+    state.editVal = String(state.e[state.editing]);
+    state.editBad = false;
+    renderKeys();
+    focusEditor(true);
+    return;
+  }
+  if (ev.target.closest('.err-rand')){
+    // only fills the number field; Enter still has to confirm it
+    state.editVal = String(randomInt(-state.E, state.E));
+    state.editBad = false;
+    renderKeys();
+    focusEditor(true);
+  }
+});
+keyTable.addEventListener('input', (ev) => {
+  if (ev.target.classList.contains('err-input')) state.editVal = ev.target.value;
+});
+keyTable.addEventListener('keydown', (ev) => {
+  if (!ev.target.classList.contains('err-input')) return;
+  if (ev.key === 'Enter'){ ev.preventDefault(); commitError(); }
+  else if (ev.key === 'Escape'){ state.editing = -1; state.editBad = false; renderKeys(); }
+});
+
+/* ---------- part 2: Bob's byte and the equations he combines ---------- */
 function bitCell(bit, place, cls){
   const c = el('div', 'bit ' + cls);
   c.appendChild(document.createTextNode(bit === null ? '·' : String(bit)));
@@ -673,31 +816,45 @@ function bitCell(bit, place, cls){
   return c;
 }
 
+function renderCards(){
+  bitCards.textContent = '';
+  const cur = currentBit();
+  data.cts.forEach((c, k) => {
+    const auto = state.mode[k] === 'auto';
+    const card = el('div', 'bit-card' + (k === state.sel ? ' is-sel' : '') + (k === cur ? ' is-current' : ''));
+    card.dataset.bit = String(k);
+    const head = el('div', 'bc-head');
+    head.appendChild(el('span', 'bc-title', translate('lwe.bitTitle', { 0: k + 1 })));
+    head.appendChild(el('span', 'bc-mu', 'μ = ' + c.mu));
+    const seg = el('div', 'seg');
+    for (const m of ['auto', 'manual']){
+      const b = button(state.mode[k] === m ? 'is-on' : '', translate('lwe.mode.' + m));
+      b.dataset.mode = m;
+      seg.appendChild(b);
+    }
+    head.appendChild(seg);
+    if (auto) head.appendChild(button('ghost reroll', translate('lwe.reroll')));
+    card.appendChild(head);
+    const chips = el('div', 'chips');
+    for (let i = 0; i < state.M; i++){
+      const ch = button('chip' + (state.R[k][i] ? ' on' : '') + (auto ? ' is-locked' : ''), String(i + 1));
+      ch.dataset.eq = String(i);
+      chips.appendChild(ch);
+    }
+    card.appendChild(chips);
+    if (state.noteBit === k) card.appendChild(el('div', 'bc-note', translate('lwe.errLastEq')));
+    bitCards.appendChild(card);
+  });
+}
+
 function renderEncrypt(){
-  const { code, bits, cts, q } = data;
+  const { code, bits, cts } = data;
   const bin = bits.join('');
   translateInto($('byteLine'), 'lwe.byteLine', { 0: state.ch, 1: code, 2: bin });
   const strip = $('byteStrip');
   strip.textContent = '';
-  bits.forEach((bt, k) => strip.appendChild(bitCell(bt, 1 << (7 - k), bt ? 'is-one' : 'is-zero')));
-
-  const st = $('subsetTable');
-  st.textContent = '';
-  const hr = el('tr');
-  hr.appendChild(el('th'));
-  hr.appendChild(el('th', null, 'μ'));
-  for (let i = 0; i < M; i++) hr.appendChild(el('th', null, String(i + 1)));
-  st.appendChild(hr);
-  cts.forEach((c, k) => {
-    const tr = el('tr', 'row');
-    tr.dataset.bit = String(k);
-    tr.appendChild(el('td', 'lab', translate('lwe.th.bit') + ' ' + (k + 1)));
-    const mu = el('td', 'mu', String(c.mu));
-    mu.style.color = c.mu ? 'var(--role-input)' : 'var(--role-inert-text)';
-    tr.appendChild(mu);
-    for (let i = 0; i < M; i++) tr.appendChild(el('td', 'cell' + (state.R[k][i] ? ' on' : '')));
-    st.appendChild(tr);
-  });
+  bits.forEach((bt, k) => strip.appendChild(bitCell(bt, 1 << (BITS - 1 - k), bt ? 'is-one' : 'is-zero')));
+  renderCards();
 
   const ct = $('ctTable');
   ct.textContent = '';
@@ -739,10 +896,10 @@ function renderDetail(){
 
 function markRows(){
   const cur = currentBit();
-  document.querySelectorAll('#subsetTable tr.row, #ctTable tr.row').forEach(tr => {
-    const k = +tr.dataset.bit;
-    tr.classList.toggle('is-sel', k === state.sel);
-    tr.classList.toggle('is-current', k === cur);
+  document.querySelectorAll('#ctTable tr.row, #bitCards .bit-card').forEach(node => {
+    const k = +node.dataset.bit;
+    node.classList.toggle('is-sel', k === state.sel);
+    node.classList.toggle('is-current', k === cur);
   });
   document.querySelectorAll('#keyTable tr[data-row]').forEach(tr => {
     tr.classList.toggle('is-picked', !!state.R[state.sel][+tr.dataset.row]);
@@ -865,7 +1022,7 @@ function renderLog(){
   log.textContent = '';
   const { q, cts } = data;
   const curK = pos === 0 ? -1 : Math.floor((pos - 1) / 3);
-  for (let k = 0; k < M; k++){
+  for (let k = 0; k < BITS; k++){
     const shown = pos - 3 * k;              // phases of bit k already shown
     if (shown < 2) break;
     const c = cts[k];
@@ -879,7 +1036,7 @@ function renderLog(){
       if (!c.ok) row.classList.add('is-wrong');
       const ideal = c.out ? '⌊q/2⌋' : '0';
       row.appendChild(formula(['d = ' + ideal + ' ', ['k-err', signed(c.offset)], '  →  ', [c.ok ? 'out k-res' : 'out k-err', String(c.out)],
-        ['k-dim', '   (rᵀe = ' + c.rows.map(i => paren(state.e[i])).join(' + ') + ' = ' + neg(c.noise) + ')']]));
+        ['k-dim', '   (rᵀe = ' + c.rows.map(i => paren(state.ePub[i])).join(' + ') + ' = ' + neg(c.noise) + ')']]));
     }
     log.appendChild(row);
   }
@@ -891,7 +1048,7 @@ function renderRecovered(revealAnim){
   strip.textContent = '';
   const { cts } = data;
   const curK = pos === 0 ? -1 : Math.floor((pos - 1) / 3);
-  for (let k = 0; k < M; k++){
+  for (let k = 0; k < BITS; k++){
     const done = pos >= 3 * k + 3;
     const c = cts[k];
     const cls = !done ? 'is-empty' : (!c.ok ? 'is-wrong' : (c.out ? 'is-one' : 'is-zero'));
@@ -1024,6 +1181,36 @@ function refresh(autoplay){
   persist();
 }
 
+/* part 1 controls */
+nSeg.addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-n]');
+  if (!b || +b.dataset.n === state.n) return;
+  state.n = +b.dataset.n;
+  state.editing = -1;
+  rollSecret(); rollMatrix(); flushPub();
+  refresh();
+});
+mRange.addEventListener('input', () => {
+  resizeEquations(+mRange.value);
+  refresh();
+});
+eRange.addEventListener('input', () => {
+  state.E = +eRange.value;
+  fitErrors();
+  refresh();
+});
+qSelect.addEventListener('change', () => {
+  state.q = +qSelect.value;
+  state.editing = -1;
+  rollSecret(); rollMatrix(); flushPub();
+  refresh();
+});
+$('newSecretBtn').addEventListener('click', () => { rollSecret(); flushPub(); refresh(); });
+$('newMatrixBtn').addEventListener('click', () => { rollMatrix(); flushPub(); refresh(); });
+$('newErrorsBtn').addEventListener('click', () => { rollErrors(); refresh(); });
+showSecrets.addEventListener('change', () => keyTable.classList.toggle('hide-priv', !showSecrets.checked));
+
+/* part 2 controls */
 charInput.addEventListener('input', () => {
   // keep the last typed character, so typing over the old one just works
   const v = charInput.value;
@@ -1033,7 +1220,7 @@ charInput.addEventListener('input', () => {
   errorBox.textContent = '';
   state.ch = c;
   charInput.value = c;
-  refresh(true);
+  refresh();
 });
 charInput.addEventListener('focus', () => charInput.select());
 $('randomCharBtn').addEventListener('click', () => {
@@ -1041,46 +1228,48 @@ $('randomCharBtn').addEventListener('click', () => {
   do { c = String.fromCharCode(randomInt(33, 126)); } while (c === state.ch);
   state.ch = c;
   errorBox.textContent = '';
-  rollSubsets();
-  refresh(true);
+  refresh();
 });
-nSeg.addEventListener('click', (ev) => {
-  const b = ev.target.closest('button[data-n]');
-  if (!b || +b.dataset.n === state.n) return;
-  state.n = +b.dataset.n;
-  rollSecret(); rollMatrix();
-  refresh(false);
-});
-qSelect.addEventListener('change', () => {
-  state.q = +qSelect.value;
-  rollSecret(); rollMatrix();
-  refresh(false);
-});
-eRange.addEventListener('input', () => {
-  state.E = +eRange.value;
-  rollErrors();
-  refresh(false);
-});
-$('randomizeAllBtn').addEventListener('click', () => {
-  state.q = Q_OPTIONS[randomInt(0, Q_OPTIONS.length - 1)];
-  rollAll();
-  refresh(true);
-});
-$('newSecretBtn').addEventListener('click', () => { rollSecret(); refresh(false); });
-$('newMatrixBtn').addEventListener('click', () => { rollMatrix(); refresh(false); });
-$('newErrorsBtn').addEventListener('click', () => { rollErrors(); refresh(false); });
-$('newSubsetsBtn').addEventListener('click', () => { rollSubsets(); refresh(false); });
-showSecrets.addEventListener('change', () => keyTable.classList.toggle('hide-priv', !showSecrets.checked));
 
-function selectBit(ev){
+// One card per bit: Automatic (random subset, Re-roll) or "I choose" (click the equations).
+bitCards.addEventListener('click', (ev) => {
+  const card = ev.target.closest('.bit-card');
+  if (!card) return;
+  const k = +card.dataset.bit;
+  const modeBtn = ev.target.closest('button[data-mode]');
+  const rerollBtn = ev.target.closest('.reroll');
+  const chip = ev.target.closest('.chip');
+  const hadNote = state.noteBit >= 0;
+  state.noteBit = -1;
+  let changed = false;
+  if (modeBtn){
+    if (modeBtn.dataset.mode !== state.mode[k]){
+      state.mode[k] = modeBtn.dataset.mode;
+      if (state.mode[k] === 'auto') state.R[k] = randomSubset();
+      changed = true;
+    }
+  } else if (rerollBtn){
+    state.R[k] = randomSubset();
+    changed = true;
+  } else if (chip && state.mode[k] === 'manual'){
+    const row = state.R[k].slice();
+    const i = +chip.dataset.eq;
+    row[i] = !row[i];
+    if (row.some(Boolean)) state.R[k] = row;
+    else state.noteBit = k;
+    changed = true;
+  }
+  state.sel = k;
+  if (changed || hadNote) refresh();
+  else { renderDetail(); markRows(); }
+});
+$('ctTable').addEventListener('click', (ev) => {
   const tr = ev.target.closest('tr.row');
   if (!tr) return;
   state.sel = +tr.dataset.bit;
   renderDetail();
   markRows();
-}
-$('subsetTable').addEventListener('click', selectBit);
-$('ctTable').addEventListener('click', selectBit);
+});
 
 onLangChange(() => {
   renderSpeed();
@@ -1099,7 +1288,7 @@ onLangChange(() => {
 loadSaved();
 rollAll();
 renderSpeed();
-window.addEventListener('load', () => refresh(true));
+window.addEventListener('load', () => refresh(false));
 compute();
 syncControls();
 
