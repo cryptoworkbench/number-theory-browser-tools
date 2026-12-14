@@ -494,8 +494,8 @@
 <script>
 (function(){
   const { GROUPS, clamp, euclidSteps, randomInt } = NT.core;
-  const { annularSectorPath, easeInOutCubic, polar, svgEl } = NT.svg;
-  const { el } = NT.dom;
+  const { annularSectorPath, easeInOutCubic, polar, svgEl, uprightAngle, uprightText, wheelSpokes, wheelWedge } = NT.svg;
+  const { el, roleClass } = NT.dom;
   const { followSharedGroup, readModeNParams, readSharedGroup, writeSharedGroup } = NT.store;
   const { getLang, onLangChange, translate, translateInto } = NT.i18n;
 
@@ -636,16 +636,7 @@
     }
 
     // radial boundaries
-    if (M > 1){
-      for (var i0 = 0; i0 < M; i0++){
-        var ang = i0 * wedgeAngle;
-        var rp1 = polar(CX, CY, HOLE_R, ang), rp2 = polar(CX, CY, OUTER_R, ang);
-        dynGroup.appendChild(svgEl('line', {
-          x1:rp1[0], y1:rp1[1], x2:rp2[0], y2:rp2[1],
-          stroke:'var(--panel-border)', 'stroke-width':1
-        }));
-      }
-    }
+    wheelSpokes(dynGroup, CX, CY, HOLE_R, OUTER_R, M);
 
     for (var p = 0; p < M; p++){
       var value = els[p];
@@ -653,61 +644,24 @@
       var endDeg = startDeg + wedgeAngle;
       var bisector = startDeg + wedgeAngle / 2;
       var roles = rolesFor(value);
-      var wedgeClass = 'wedge';
-      for (var ri = 0; ri < roles.length; ri++) wedgeClass += ' is-' + roles[ri];
-      if (roles.length > 1) wedgeClass += ' is-multi';
       var roleWords = [];
       for (var rw = 0; rw < roles.length; rw++) roleWords.push(translate(mode.wordsKeys[roles[rw]]));
       var ariaLabel = roleWords.length
         ? translate('wheel.wedgeAriaLabelWithRoles', { value: value, n: N, roles: roleWords.join(' ' + translate('wheel.and') + ' ') })
         : translate('wheel.wedgeAriaLabel', { value: value, n: N });
 
-      var g = svgEl('g', {
-        class: wedgeClass,
-        tabindex:'0', role:'button',
-        'aria-pressed': roles.length ? 'true' : 'false',
-        'aria-label': ariaLabel
+      var g = wheelWedge({
+        cls: roleClass('wedge', roles), pressed: roles.length > 0, label: ariaLabel,
+        cx: CX, cy: CY, rInner: HOLE_R, rOuter: OUTER_R, start: startDeg, end: endDeg,
+        onSelect: select.bind(null, value)
       });
-
-      var hit = svgEl('path', {
-        class:'wedge-hit',
-        d: annularSectorPath(CX, CY, HOLE_R, OUTER_R, startDeg, endDeg)
-      });
-      g.appendChild(hit);
 
       for (var k = 0; k < depth; k++){
         var rMid = HOLE_R + (k + 0.5) * ringWidth;
-        var pos = polar(CX, CY, rMid, bisector);
-        var digit = value + k * N;
-        var rot = bisector;
-        if (rot > 90 && rot < 270) rot += 180;
-        var txt = svgEl('text', {
-          class:'cell-num',
-          x:pos[0], y:pos[1],
-          'font-size': fontSize,
-          transform: 'rotate(' + rot + ' ' + pos[0] + ' ' + pos[1] + ')'
-        });
-        txt.textContent = digit;
-        g.appendChild(txt);
+        g.appendChild(uprightText('cell-num', polar(CX, CY, rMid, bisector), bisector, fontSize, value + k * N));
       }
 
-      var ep = polar(CX, CY, OUTER_R + 18, bisector);
-      var erot = bisector;
-      if (erot > 90 && erot < 270) erot += 180;
-      var etxt = svgEl('text', {
-        class:'ellipsis', x:ep[0], y:ep[1],
-        'font-size': 15,
-        transform: 'rotate(' + erot + ' ' + ep[0] + ' ' + ep[1] + ')'
-      });
-      etxt.textContent = '⋯';
-      g.appendChild(etxt);
-
-      (function(idx){
-        g.addEventListener('click', function(){ select(idx); });
-        g.addEventListener('keydown', function(ev){
-          if (ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); select(idx); }
-        });
-      })(value);
+      g.appendChild(uprightText('ellipsis', polar(CX, CY, OUTER_R + 18, bisector), bisector, 15, '⋯'));
 
       dynGroup.appendChild(g);
     }
@@ -725,10 +679,7 @@
       var li = document.createElement('li');
       var btn = document.createElement('button');
       var rowRoles = rolesFor(r0);
-      var rowClass = 'row-btn';
-      for (var rc = 0; rc < rowRoles.length; rc++) rowClass += ' is-' + rowRoles[rc];
-      if (rowRoles.length > 1) rowClass += ' is-multi';
-      btn.className = rowClass;
+      btn.className = roleClass('row-btn', rowRoles);
       btn.setAttribute('aria-pressed', rowRoles.length ? 'true' : 'false');
 
       var sw = document.createElement('span');
@@ -898,17 +849,7 @@
   function ringMidR(k){ return HOLE_R + (k + 0.5) * G.ringWidth; }
   function trackR(k){ return k < 0 ? HOLE_TRACK_R : (k >= G.depth ? RIM_TRACK_R : ringMidR(k)); }
   function posOf(raw){ return polar(CX, CY, trackR(ringOf(raw)), cellAngle(raw)); }
-  function textRot(deg){ return (deg > 90 && deg < 270) ? deg + 180 : deg; }
 
-  function mkText(cls, pos, deg, size, str){
-    var rot = textRot(deg);
-    var t = svgEl('text', {
-      class: cls, x: pos[0], y: pos[1], 'font-size': size,
-      transform: 'rotate(' + rot + ' ' + pos[0] + ' ' + pos[1] + ')'
-    });
-    t.textContent = str;
-    return t;
-  }
   function wedgePath(res){
     return annularSectorPath(CX, CY, HOLE_R, OUTER_R, res * G.wedgeAngle, (res + 1) * G.wedgeAngle);
   }
@@ -931,17 +872,17 @@
       g = svgEl('g', { class: 'euclid-hole-marker euclid-spot--' + role });
       pos = polar(CX, CY, HOLE_TRACK_R, ang);
       g.appendChild(svgEl('circle', { class: 'euclid-marker-dot', cx: pos[0], cy: pos[1], r: 5 }));
-      g.appendChild(mkText('euclid-marker-num', polar(CX, CY, HOLE_TRACK_R - 17, ang), ang, 13, fmtSigned(raw)));
+      g.appendChild(uprightText('euclid-marker-num', polar(CX, CY, HOLE_TRACK_R - 17, ang), ang, 13, fmtSigned(raw)));
     } else if (ring >= G.depth){
       g = svgEl('g', { class: 'euclid-park euclid-spot--' + role });
       pos = polar(CX, CY, RIM_TRACK_R, ang);
       g.appendChild(svgEl('circle', { class: 'euclid-marker-dot', cx: pos[0], cy: pos[1], r: 6 }));
-      g.appendChild(mkText('euclid-marker-num', polar(CX, CY, RIM_TRACK_R + 18, ang), ang, 13, String(raw)));
-      g.appendChild(mkText('euclid-ring-badge', polar(CX, CY, RIM_TRACK_R + 33, ang), ang, 11, translate('wheel.euclidRingBadge', { k: ring })));
+      g.appendChild(uprightText('euclid-marker-num', polar(CX, CY, RIM_TRACK_R + 18, ang), ang, 13, String(raw)));
+      g.appendChild(uprightText('euclid-ring-badge', polar(CX, CY, RIM_TRACK_R + 33, ang), ang, 11, translate('wheel.euclidRingBadge', { k: ring })));
     } else {
       g = svgEl('g', { class: 'euclid-spot euclid-spot--' + role + (o.cls ? ' ' + o.cls : '') });
       g.appendChild(svgEl('path', { class: 'euclid-spot-cell', d: cellPath(res, ring) }));
-      g.appendChild(mkText('euclid-spot-num', polar(CX, CY, ringMidR(ring), ang), ang, G.fontSize, String(raw)));
+      g.appendChild(uprightText('euclid-spot-num', polar(CX, CY, ringMidR(ring), ang), ang, G.fontSize, String(raw)));
     }
     L.appendChild(g);
     return g;
@@ -1004,18 +945,18 @@
       requestAnimationFrame(frame);
     });
   }
-  function revealAt(el, delay, animate){
+  function revealAt(node, delay, animate){
     if (!animate) return;
-    el.style.opacity = '0';
-    el.style.transitionProperty = 'opacity';
-    el.style.transitionDuration = '.3s';
-    later(delay, function(){ el.style.opacity = '1'; });
+    node.style.opacity = '0';
+    node.style.transitionProperty = 'opacity';
+    node.style.transitionDuration = '.3s';
+    later(delay, function(){ node.style.opacity = '1'; });
   }
-  function moveText(el, pos, deg){
-    var rot = textRot(deg);
-    el.setAttribute('x', pos[0]);
-    el.setAttribute('y', pos[1]);
-    el.setAttribute('transform', 'rotate(' + rot + ' ' + pos[0] + ' ' + pos[1] + ')');
+  function moveText(node, pos, deg){
+    var rot = uprightAngle(deg);
+    node.setAttribute('x', pos[0]);
+    node.setAttribute('y', pos[1]);
+    node.setAttribute('transform', 'rotate(' + rot + ' ' + pos[0] + ' ' + pos[1] + ')');
   }
 
   function pathOf(pts){
@@ -1094,7 +1035,7 @@
   }
 
   function arcLabel(L, text, pos, deg, animate, delay){
-    var t = mkText('euclid-arc-label', pos, deg, 14, text);
+    var t = uprightText('euclid-arc-label', pos, deg, 14, text);
     L.appendChild(t);
     revealAt(t, delay, animate);
     return t;
@@ -1134,7 +1075,7 @@
     var lp = reduceLabelPos(f);
     var line = svgEl('line', { class: 'euclid-slide-path', x1: from[0], y1: from[1], x2: animate ? from[0] : to[0], y2: animate ? from[1] : to[1] });
     var dot = svgEl('circle', { class: 'euclid-slide-dot', cx: animate ? from[0] : to[0], cy: animate ? from[1] : to[1], r: 5 });
-    var lab = mkText('euclid-reduce-label', animate ? [from[0], from[1]] : lp, ang, 15,
+    var lab = uprightText('euclid-reduce-label', animate ? [from[0], from[1]] : lp, ang, 15,
       (f.dir === 'down' ? '− ' : '+ ') + f.k + '·' + euclid.N);
     L.appendChild(line);
     L.appendChild(dot);
@@ -1228,7 +1169,7 @@
         var one = spot(L, 1, 'result', { ring0: true, cls: 'euclid-pulse' });
         revealAt(one, 0, animate);
         var ia = cellAngle(inv);
-        var il = mkText('euclid-inverse-label', polar(CX, CY, OUTER_R + 62, ia), ia, 17,
+        var il = uprightText('euclid-inverse-label', polar(CX, CY, OUTER_R + 62, ia), ia, 17,
           a + '⁻¹ ≡ ' + inv + ' (mod ' + N + ')');
         L.appendChild(il);
         revealAt(il, slideEnd + 200 * F, animate);
@@ -1246,7 +1187,7 @@
         if (animate) drawIn(star, 500 * F, 1400 * F);
         var ug = svgEl('g', { class: 'euclid-unreachable' });
         ug.appendChild(svgEl('path', { class: 'euclid-unreachable-cell', d: cellPath(1, 0) }));
-        ug.appendChild(mkText('euclid-unreachable-mark', polar(CX, CY, ringMidR(0), cellAngle(1)), cellAngle(1), G.fontSize, '✕'));
+        ug.appendChild(uprightText('euclid-unreachable-mark', polar(CX, CY, ringMidR(0), cellAngle(1)), cellAngle(1), G.fontSize, '✕'));
         L.appendChild(ug);
         revealAt(ug, 2100 * F, animate);
       }

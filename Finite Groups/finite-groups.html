@@ -3969,7 +3969,7 @@
 
 /* ---------- shared helpers (assets/nt-*.js) ---------- */
 const { clamp, ecAdd, ecIsNonSingular, ecPoints, gcd, isPrime, modInverse, primeFactors, randomInt, totient, unitsMod } = NT.core;
-const { annularSectorPath, easeInOutCubic, polar, svgEl } = NT.svg;
+const { annularSectorPath, easeInOutCubic, polar, svgEl, uprightAngle } = NT.svg;
 const { $ } = NT.dom;
 const { readModeNParams, readSharedGroup, writeSharedGroup } = NT.store;
 const { getLang, onLangChange, setLang, translate, translateInto } = NT.i18n;
@@ -5700,7 +5700,7 @@ function rawNumRot(to, turn){
   turn = turn || 0;
   var mid = (to - turn) % 360;
   if (mid < 0) mid += 360;
-  return (mid > 90 && mid < 270 ? mid + 180 : mid) + turn;
+  return uprightAngle(mid) + turn;
 }
 // Raw results (the ring menu's choice, on the congruence wheel): a hop from
 // x by y whose unreduced x+y or x·y lies past n first spirals out, the
@@ -13764,7 +13764,7 @@ function drawRingWheelCells(g, G, place, m, box, R0, ring, depth, outer, wedge){
     // laid where that turn carries it to its place: turned about its own
     // place, every number was a transform of its own, and the thousands of
     // them made each frame's layering of the page cost as many pieces.
-    var rot = mid > 90 && mid < 270 ? mid + 180 : mid;
+    var rot = uprightAngle(mid);
     var nums = g.appendChild(svgEl('g', { 'class': 'dhc-wheel-nums', transform: 'rotate(' + num(rot) + ' ' + box.cx + ' ' + box.cy + ')' }));
     for (var j = 0; j < depth; j++){
       var q = polar(box.cx, box.cy, R0 + (j + 0.5) * ring, mid - rot);
@@ -17691,7 +17691,6 @@ function dhcWheelMid(place, m, x){
   var mid = (dirSign() * 360 * place[x] / m + dhc.yaw * 180 / Math.PI) % 360;
   return mid < 0 ? mid + 360 : mid;
 }
-function dhcWheelRot(mid){ return mid > 90 && mid < 270 ? mid + 180 : mid; }
 // Drawn flat, centred on 0, angles as the beads' (clockwise from the top),
 // then laid on the floor at (cx, cy) by squashing it to the floor's tilt,
 // with depth rings (open: running on past the picture, no ⋯ beyond).
@@ -17708,7 +17707,7 @@ function dhcWheel(G, place, m, R, sp, cx, cy, depth, open){
       var p1 = polar(0, 0, R, mid - wedge / 2), p2 = polar(0, 0, outer, mid - wedge / 2);
       g.appendChild(svgEl('line', { 'class': 'dhc-wheel-ring', x1: num(p1[0]), y1: num(p1[1]), x2: num(p2[0]), y2: num(p2[1]) }));
     }
-    var rot = dhcWheelRot(mid);
+    var rot = uprightAngle(mid);
     for (var j = 0; j < depth; j++){
       var q = polar(0, 0, R + (j + 0.5) * ring, mid);
       var t = svgEl('text', { 'class': 'dhc-wheel-num', x: num(q[0]), y: num(q[1]), 'font-size': num(size), transform: 'rotate(' + num(rot) + ' ' + num(q[0]) + ' ' + num(q[1]) + ')' });
@@ -17954,7 +17953,7 @@ function drawDhCyl(){
       // number in its cell below: the slice's centre, squashed as the
       // floor is, the cell's middle, the same size and turn.
       var mid = dhcWheelMid(place, m, ex.to), size = dhcWheelNumSize(G, m, R, depth), at = polar(0, 0, ex.r, mid);
-      var label = svgEl('text', { 'class': cls('dhc-raw', who, ex.pt.front, extra), x: num(at[0]), y: num(at[1]), 'font-size': num(size), 'stroke-width': num(size * 0.28), transform: 'matrix(1 0 0 ' + num(sp) + ' ' + num(cx) + ' ' + num(OY - ex.z * cp) + ') rotate(' + num(dhcWheelRot(mid)) + ' ' + num(at[0]) + ' ' + num(at[1]) + ')' });
+      var label = svgEl('text', { 'class': cls('dhc-raw', who, ex.pt.front, extra), x: num(at[0]), y: num(at[1]), 'font-size': num(size), 'stroke-width': num(size * 0.28), transform: 'matrix(1 0 0 ' + num(sp) + ' ' + num(cx) + ' ' + num(OY - ex.z * cp) + ') rotate(' + num(uprightAngle(mid)) + ' ' + num(at[0]) + ' ' + num(at[1]) + ')' });
       label.textContent = String(ex.raw);
       if (rawMix < 1) label.style.opacity = num(rawMix);
       // In a group of its own, which the Per computer / Per variable slide

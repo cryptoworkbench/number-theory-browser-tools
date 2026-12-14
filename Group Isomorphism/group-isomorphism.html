@@ -224,8 +224,8 @@
 <script>
 (function(){
   const { clamp, randomInt, totient, unitsMod } = NT.core;
-  const { annularSectorPath, polar, svgEl } = NT.svg;
-  const { el } = NT.dom;
+  const { polar, svgEl, uprightText, wheelSpokes, wheelWedge } = NT.svg;
+  const { el, roleClass } = NT.dom;
   const { onLangChange, translate, translateInto } = NT.i18n;
 
   var CX = 260, CY = 260;
@@ -356,16 +356,7 @@
 
     var wedgeAngle = 360 / n;
 
-    if (n > 1){
-      for (var i0 = 0; i0 < n; i0++){
-        var ang = i0 * wedgeAngle;
-        var rp1 = polar(CX, CY, HOLE_R, ang), rp2 = polar(CX, CY, OUTER_R, ang);
-        dynGroup.appendChild(svgEl('line', {
-          x1:rp1[0], y1:rp1[1], x2:rp2[0], y2:rp2[1],
-          stroke:'var(--panel-border)', 'stroke-width':1
-        }));
-      }
-    }
+    wheelSpokes(dynGroup, CX, CY, HOLE_R, OUTER_R, n);
 
     var wedgeAngleRad = 2 * Math.PI / n;
     var ringMid = (HOLE_R + OUTER_R) / 2;
@@ -379,56 +370,19 @@
       var endDeg = startDeg + wedgeAngle;
       var bisector = startDeg + wedgeAngle / 2;
       var roles = opts.getRoles(p);
-      var wedgeClass = 'wedge';
-      for (var ri = 0; ri < roles.length; ri++) wedgeClass += ' is-' + roles[ri];
-      if (roles.length > 1) wedgeClass += ' is-multi';
 
-      var g = svgEl('g', {
-        class: wedgeClass,
-        tabindex:'0', role:'button',
-        'aria-pressed': roles.length ? 'true' : 'false',
-        'aria-label': opts.getAria(p)
+      var g = wheelWedge({
+        cls: roleClass('wedge', roles), pressed: roles.length > 0, label: opts.getAria(p),
+        cx: CX, cy: CY, rInner: HOLE_R, rOuter: OUTER_R, start: startDeg, end: endDeg,
+        onSelect: function(idx){ if (opts.onSelect) opts.onSelect(idx); }.bind(null, p)
       });
 
-      var hit = svgEl('path', {
-        class:'wedge-hit',
-        d: annularSectorPath(CX, CY, HOLE_R, OUTER_R, startDeg, endDeg)
-      });
-      g.appendChild(hit);
-
-      var pos = polar(CX, CY, ringMid, bisector);
-      var rot = bisector;
-      if (rot > 90 && rot < 270) rot += 180;
-      var txt = svgEl('text', {
-        class:'cell-num',
-        x:pos[0], y:pos[1],
-        'font-size': fontSize,
-        transform: 'rotate(' + rot + ' ' + pos[0] + ' ' + pos[1] + ')'
-      });
-      txt.textContent = opts.getLabel(p);
-      g.appendChild(txt);
+      g.appendChild(uprightText('cell-num', polar(CX, CY, ringMid, bisector), bisector, fontSize, opts.getLabel(p)));
 
       if (opts.getSecondary){
-        var secVal = opts.getSecondary(p);
-        var spos = polar(CX, CY, OUTER_R - 20, bisector);
-        var srot = bisector;
-        if (srot > 90 && srot < 270) srot += 180;
-        var stxt = svgEl('text', {
-          class:'exp-label',
-          x:spos[0], y:spos[1],
-          'font-size': Math.max(7, fontSize * 0.55),
-          transform: 'rotate(' + srot + ' ' + spos[0] + ' ' + spos[1] + ')'
-        });
-        stxt.textContent = secVal;
-        g.appendChild(stxt);
+        g.appendChild(uprightText('exp-label', polar(CX, CY, OUTER_R - 20, bisector), bisector,
+          Math.max(7, fontSize * 0.55), opts.getSecondary(p)));
       }
-
-      (function(idx){
-        g.addEventListener('click', function(){ if (opts.onSelect) opts.onSelect(idx); });
-        g.addEventListener('keydown', function(ev){
-          if (ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); if (opts.onSelect) opts.onSelect(idx); }
-        });
-      })(p);
 
       dynGroup.appendChild(g);
     }

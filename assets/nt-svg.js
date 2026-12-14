@@ -95,13 +95,74 @@
     return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   }
 
+  // uprightAngle(deg): the turn for a label laid along a radius at deg, so
+  // that it never reads upside down (labels on the lower half turn by a
+  // further 180 degrees).
+  function uprightAngle(deg) {
+    return deg > 90 && deg < 270 ? deg + 180 : deg;
+  }
+
+  // uprightText(cls, pos, deg, size, str): a <text class=cls> at pos ([x, y])
+  // in font size size, turned by uprightAngle(deg) about pos, showing str.
+  function uprightText(cls, pos, deg, size, str) {
+    var rot = uprightAngle(deg);
+    var t = svgEl('text', {
+      class: cls, x: pos[0], y: pos[1], 'font-size': size,
+      transform: 'rotate(' + rot + ' ' + pos[0] + ' ' + pos[1] + ')'
+    });
+    t.textContent = str;
+    return t;
+  }
+
+  // wheelSpokes(group, cx, cy, rInner, rOuter, n): appends the n radial
+  // lines between a wheel's n equal sectors (none for a single sector).
+  function wheelSpokes(group, cx, cy, rInner, rOuter, n) {
+    if (n <= 1) return;
+    var step = 360 / n;
+    for (var i = 0; i < n; i++) {
+      var ang = i * step;
+      var p1 = polar(cx, cy, rInner, ang), p2 = polar(cx, cy, rOuter, ang);
+      group.appendChild(svgEl('line', {
+        x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1],
+        stroke: 'var(--panel-border)', 'stroke-width': 1
+      }));
+    }
+  }
+
+  // wheelWedge(o): one sector of a wheel as a button, a
+  // <g class=o.cls tabindex=0 role=button aria-pressed aria-label=o.label>
+  // holding its <path class="wedge-hit"> from o.start to o.end degrees
+  // between radii o.rInner and o.rOuter about (o.cx, o.cy). o.pressed sets
+  // aria-pressed; a click, Enter or Space calls o.onSelect().
+  function wheelWedge(o) {
+    var g = svgEl('g', {
+      class: o.cls,
+      tabindex: '0', role: 'button',
+      'aria-pressed': o.pressed ? 'true' : 'false',
+      'aria-label': o.label
+    });
+    g.appendChild(svgEl('path', {
+      class: 'wedge-hit',
+      d: annularSectorPath(o.cx, o.cy, o.rInner, o.rOuter, o.start, o.end)
+    }));
+    g.addEventListener('click', function () { o.onSelect(); });
+    g.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); o.onSelect(); }
+    });
+    return g;
+  }
+
   var NT = window.NT = window.NT || {};
   NT.svg = Object.freeze({
     SVG_NS: SVG_NS,
     annularSectorPath: annularSectorPath,
     easeInOutCubic: easeInOutCubic,
     polar: polar,
-    svgEl: svgEl
+    svgEl: svgEl,
+    uprightAngle: uprightAngle,
+    uprightText: uprightText,
+    wheelSpokes: wheelSpokes,
+    wheelWedge: wheelWedge
   });
   // NT stays extensible so later modules can add their own namespace, but
   // this slot is locked: NT.svg can never be reassigned or deleted.
