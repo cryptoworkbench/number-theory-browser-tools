@@ -2256,6 +2256,8 @@
   .split-grip::after{ content:""; position:absolute; left:50%; top:3px; width:36px; height:3px; margin-left:-18px; border-radius:2px; background:var(--text-dim); opacity:.5; }
   .split-grip:hover, .split-grip:focus-visible, .ring-split.is-resizing .split-grip{ outline:none; }
   .split-grip:hover::after, .split-grip:focus-visible::after, .ring-split.is-resizing .split-grip::after{ background:var(--accent); opacity:1; }
+  .split-grip::after{ transition:opacity .2s; }
+  .ring-split.is-full:not(.is-resizing) > .split-grip:not(:hover):not(:focus-visible)::after{ opacity:0; }
   .ring-split > .subgroups-panel{ flex:1 1 auto; min-height:0; display:flex; flex-direction:column; background:none; border:0; border-radius:0; padding:0; }
   .ring-split .subgroups{ flex:1 1 auto; min-height:0; max-height:none; }
   /* The strip is the divider over a row of three: the curve plot docked at
@@ -12762,6 +12764,7 @@ function setSplitShare(v){
   root.setProperty('--split-fr', splitShare + 'fr');
   if (!IS_ISOPANE && syncPaneFoot()) postIsoShared(false);
   splitGripEl.setAttribute('aria-valuenow', String(Math.round(splitShare * 100)));
+  syncSplitFull();
 }
 splitGripEl.addEventListener('pointerdown', function(e){
   if (e.button !== 0) return;
@@ -12853,6 +12856,10 @@ function fitSplitHeight(){
   // In a merged pane its items over the foot tell the holder how far they
   // could still grow; the holder fits its strip to them.
   if (IS_ISOPANE){ tellHostPlotDock(); return; }
+  shrinkSplitToFit();
+  syncSplitFull();
+}
+function shrinkSplitToFit(){
   if (ringSplitEl.hidden || !ringSplitEl.offsetHeight || splitSizing) return;
   var grow = splitGrowRoom();
   if (!isFinite(grow) || grow > -1) return;
@@ -12860,6 +12867,13 @@ function fitSplitHeight(){
   if (!total) return;
   var v = Math.max(SPLIT_MIN, (pane + grow) / total);
   if (v < splitShare - 0.001) setSplitShare(v);
+}
+// At the height its items need, the strip's grip hides its bar, which a
+// pointer over the grip (or its focus) shows again; still there to drag down.
+function syncSplitFull(){
+  if (IS_ISOPANE) return;
+  var grow = ringSplitEl.hidden || !ringSplitEl.offsetHeight ? Infinity : splitGrowRoom();
+  ringSplitEl.classList.toggle('is-full', isFinite(grow) && grow <= 1);
 }
 function fitSplitHeightSoon(){
   if (splitFitFrame) return;
