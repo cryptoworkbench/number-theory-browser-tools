@@ -406,20 +406,23 @@
   /* Where the pyramid shows, its top corner turns the curve mode on and off. */
   :is(.diagram-frame:fullscreen, :root.is-desktop .diagram-frame) .facts.group-controls .ec-toggle-row, :root.is-ringwin .facts.group-controls .ec-toggle-row{ display:none; }
   /* The pyramid: the group's kind as one of its three corners, + at the
-     bottom left, × at the bottom right and +_E (a curve's points) at the
+     bottom left, × at the bottom right and +_EC (a curve's points) at the
      top, small enough to sit in the row's height. 𝒪, the identity, follows. */
   .op-tri{ direction:ltr; display:inline-grid; grid-template-columns:auto 28px auto; grid-template-rows:13px 13px; align-items:center; column-gap:4px; font-family:var(--font-mono); font-size:.92rem; line-height:1; color:var(--text-dim); user-select:none; -webkit-user-select:none; }
   .op-tri-name{ cursor:pointer; white-space:nowrap; transition:color var(--ease-ctl); }
   .op-tri-name:hover{ color:var(--text); }
   .op-tri-name.at-ec{ grid-column:1; grid-row:1; justify-self:end; }
-  /* +_E set as the SUBGROUP row sets it, scaled down; its E hangs past the
-     column's edge, so its + lines up over the + below it. */
+  /* +_EC set as the SUBGROUP row sets it, scaled down; its EC hangs past the
+     column's edge. */
   .op-tri-name.at-ec math.m-inline{ font-size:.7215em; font-weight:400; }
   /* The math font's + is thinner: a stroke brings its lines to the + below,
      bold with it while this corner is the one picked. */
   .op-tri-name.at-ec mo{ -webkit-text-stroke:.0464em currentColor; }
   .op-tri[data-at="ec"] .op-tri-name.at-ec mo{ -webkit-text-stroke-width:.0846em; }
-  .op-tri-name.at-ec{ position:relative; left:.815em; top:-.26em; }
+  /* Its subscript EC ends where a lone E would, clear of the top corner's
+     knob, the C's width (.334em) taken off the column so the pyramid keeps
+     its width; its + sits that much left of the + below. */
+  .op-tri-name.at-ec{ position:relative; left:.481em; top:-.26em; margin-right:-.334em; }
   .op-tri-name.at-add{ grid-column:1; grid-row:2; justify-self:end; }
   .op-tri-name.at-mul{ grid-column:3; grid-row:2; }
   .op-tri[data-at="ec"] .op-tri-name.at-ec, .op-tri[data-at="additive"] .op-tri-name.at-add, .op-tri[data-at="multiplicative"] .op-tri-name.at-mul{ color:var(--accent); font-weight:700; }
@@ -2971,7 +2974,7 @@
   .fs-menu[hidden]{ display:none; }
   .fs-menu-head{ margin:4px 8px 6px; font-size:.72rem; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--text-dim); }
   /* A name in a heading keeps the heading's look, but not its upper case
-     (a curve by its equation would read Y² = X³ …); a curve's +_E has its
+     (a curve by its equation would read Y² = X³ …); a curve's +_EC has its
      capital E set small and low. */
   .fs-menu-head > .fs-menu-head-name{ text-transform:none; }
   .fs-menu-head-name > sub{ font-size:.75em; line-height:0; }
@@ -3958,7 +3961,7 @@
           </li>
           <li class="op-toggle-row">
             <span class="op-tri" id="op-tri" role="radiogroup" aria-label="Group operation" data-i18n-aria-label="cyclicGroups.opSelectLabel" data-at="additive">
-              <label class="op-tri-name at-ec" for="op-tri-ec" aria-hidden="true"><span class="op-abbr" title="Elliptic Curve point addition" data-i18n-title="cyclicGroups.opAbbrPa"><math class="m-inline"><msub><mo lspace="0" rspace="0">+</mo><mi>E</mi></msub></math></span></label>
+              <label class="op-tri-name at-ec" for="op-tri-ec" aria-hidden="true"><span class="op-abbr" title="Elliptic Curve point addition" data-i18n-title="cyclicGroups.opAbbrPa"><math class="m-inline"><msub><mo lspace="0" rspace="0">+</mo><mi>EC</mi></msub></math></span></label>
               <label class="op-tri-name at-add" for="op-tri-add" aria-hidden="true">+</label>
               <span class="op-tri-shape">
                 <svg class="op-tri-track" viewBox="0 0 28 26" aria-hidden="true" focusable="false"><path d="M14 4 L25 22 L3 22 Z"/></svg>
@@ -6795,7 +6798,7 @@ function mlcm(a, b){ return mrow(mi('lcm'), mo('\u2061'), mo('(', true), a, comm
 
 // ⟨ℤ/nℤ, +⟩ or ⟨ℤ/nℤ, ×⟩; n is a number, a letter or a math node.
 function mGroupOf(mode, n, a, b){
-  // A curve's points under point addition, ⟨E_{a,b}(𝔽ₚ), +_E⟩, the curve
+  // A curve's points under point addition, ⟨E_{a,b}(𝔽ₚ), +_EC⟩, the curve
   // y² = x³ + ax + b named by its coefficients: over the field 𝔽ₚ, or
   // modulo a composite n over the ring ℤ/nℤ.
   // By its equation instead (ecByEquation), E(𝔽ₚ), the equation written
@@ -6807,9 +6810,9 @@ function mGroupOf(mode, n, a, b){
   if (mode === 'elliptic'){
     var over = typeof n === 'number' && !isPrime(n) ? [mi('ℤ'), mo('/', true), mn(n), mi('ℤ')] : [mEl('msub', [mi('𝔽'), typeof n === 'number' ? mn(n) : mi(n)])];
     var E = mEl('msub', [mi('E'), mrow(mn(a), mEl('mo', [','], { lspace: '0', rspace: '0' }), mn(b))]);
-    // +_E, point addition on E, named in its tooltip: a bare + would read
+    // +_EC, point addition on E, named in its tooltip: a bare + would read
     // as the addition of numbers.
-    var pa = mEl('msub', [mo('+', true), mi('E')], { 'data-title': translate('cyclicGroups.opAbbrPa') });
+    var pa = mEl('msub', [mo('+', true), mi('EC')], { 'data-title': translate('cyclicGroups.opAbbrPa') });
     return angle(mrow.apply(null, [E, mo('(', true)].concat(over, [mo(')', true), comma(), pa])));
   }
   return angle(mrow(mi('ℤ'), mo('/', true), typeof n === 'number' ? mn(n) : typeof n === 'string' ? mi(n) : n, mi('ℤ'), comma(), mo(mode === 'additive' ? '+' : '×', true)));
@@ -6818,13 +6821,13 @@ function mGroup(G){ return mGroupOf(G.mode, G.n, G.a, G.b); }
 // The same as plain text, over what (𝔽ₚ or ℤ/nℤ): ⟨E₂,₂(𝔽₁₇), +ₑ⟩, or by
 // its equation, E(𝔽₁₇) (byEq, else as the notation in use writes it).
 function ecGroupLabel(over, a, b, byEq){ return (byEq === undefined ? ecByEquation() : byEq) ? 'E(' + over + ')' : '⟨E' + subscript(a) + ',' + subscript(b) + '(' + over + '), +ₑ⟩'; }
-// A curve's group is named by its coefficients, ⟨E₂,₂(𝔽₁₇), +_E⟩, or, picked
+// A curve's group is named by its coefficients, ⟨E₂,₂(𝔽₁₇), +_EC⟩, or, picked
 // from the ring's menu, by its equation, E(𝔽₁₇): y² = x³ + 2x + 2.
 function ecByEquation(){ return state.ecName === 'eq'; }
 // A group's name in full: by its equation, the equation follows the name.
 function mGroupFull(G){ return G.pts && ecByEquation() ? mrow(mGroup(G), mEl('mo', [':'], { lspace: '0', rspace: '0.3em' }), mEcEquation(G.a, G.b)) : mGroup(G); }
 // A group's name to set in text: a curve's, named in general, as math, so
-// its +_E keeps a capital E (plain text has only +ₑ); any other as text.
+// its +_EC keeps its subscript EC (plain text has only +ₑ); any other as text.
 function groupNameNode(G){ return G.pts && !ecByEquation() ? mInline(mGroup(G), G.label) : G.label; }
 function curveName(G){ return G.pts && ecByEquation() ? G.label + ': ' + ecEquation(G.a, G.b) : G.label; }
 // The modulus' symbol in the Group panel.
@@ -7059,7 +7062,7 @@ function swapFormulas(out, swap){ return swap && out.length === 2 ? [out[1], out
 // On a curve there is no formula to work: the size and the index are
 // written as notation with their values, |⟨P⟩| = k and [E : ⟨P⟩] = |E| / k.
 // In the main view (full) the index names the curve's group in full:
-// [⟨E₂,₂(𝔽₁₇), +_E⟩ : ⟨P⟩], or [E(𝔽₁₇): y² = … : ⟨P⟩] by its equation.
+// [⟨E₂,₂(𝔽₁₇), +_EC⟩ : ⟨P⟩], or [E(𝔽₁₇): y² = … : ⟨P⟩] by its equation.
 function ecRowFormula(G, h, choice, hm, full){
   var hx = hm || function(){ return mPoint(G.pts[h]); }, ph = plainPoint(G.pts[h]);
   var k = G.orders[h], out = [];
@@ -8077,7 +8080,7 @@ function menuFormulas(G){
   // The group's name as the subgroup row writes it, copied from there.
   var name = { math: mGroupFull(G), plain: curveName(G) };
   list.push({ key: 'ggroup', cls: 'ring-math-title', math: name.math, plain: name.plain });
-  // Its cardinality: the point count on a curve (|⟨E_{a,b}(𝔽ₚ), +_E⟩| = N).
+  // Its cardinality: the point count on a curve (|⟨E_{a,b}(𝔽ₚ), +_EC⟩| = N).
   if (G.pts) list.push({ key: 'gorder', cls: 'ring-math-formula', math: mrow(abs(mGroupFull(G)), mo('='), mn(G.order)), plain: '|' + curveName(G) + '| = ' + G.order });
   else orderFormulas(G, function(k){ return k === 'gorder'; }).forEach(function(f){ list.push({ key: 'gorder', cls: 'ring-math-formula', math: f.math, plain: f.plain }); });
   var count = G.pts ? null : generatorCount(G);
@@ -8472,7 +8475,7 @@ function setRingCopy(name, from, focus){
     top = [view, sep];
   }
   // Right under the group's name, on a curve: the name kept general, by its
-  // coefficients, ⟨E₂,₂(𝔽₁₇), +_E⟩ (ticked, the default), or by its equation,
+  // coefficients, ⟨E₂,₂(𝔽₁₇), +_EC⟩ (ticked, the default), or by its equation,
   // E(𝔽₁₇): y² = x³ + 2x + 2.
   if (name === 'ggroup' && drawn && drawn.G.pts){
     top.splice(top.length ? 1 : 0, 0, menuTick('menuitemcheckbox', translate('cyclicGroups.menuEcGeneralName'), !ecByEquation(), function(){
@@ -11648,14 +11651,14 @@ document.addEventListener('contextmenu', function(e){
 // expression has no say here).
 // A name in a menu heading, as written, not upper-cased with the heading's
 // words; in the heading's own type: plain text, a curve's +ₑ written + with
-// a subscript capital E, which plain text has no character for.
+// the subscript EC, which plain text has no characters for.
 function headName(text){
   var nm = document.createElement('span');
   nm.className = 'fs-menu-head-name';
   text.split('+ₑ').forEach(function(part, i){
     if (i){
       var e = document.createElement('sub');
-      e.textContent = 'E';
+      e.textContent = 'EC';
       nm.append('+', e);
     }
     nm.append(part);
@@ -12005,7 +12008,7 @@ function readSwaps(list){
     return s && (s.mode === 'additive' || s.mode === 'multiplicative' || s.mode === 'elliptic') && Number.isInteger(s.n) && typeof s.label === 'string' && (s.curve === null || (typeof s.curve === 'string' && /^\d+,\d+,\d+$/.test(s.curve)));
   });
 }
-// A group's full name: a curve's by its coefficients, ⟨E_{a,b}(𝔽ₚ), +_E⟩, or
+// A group's full name: a curve's by its coefficients, ⟨E_{a,b}(𝔽ₚ), +_EC⟩, or
 // with its equation, E(𝔽ₚ): y² = ….
 function swapName(spec){
   var c = spec.curve ? spec.curve.split(',').map(Number) : null;
@@ -17077,7 +17080,7 @@ function placeCombineCard(G, due){
     }
     parts.forEach(function(el){ combineWinSvgEl.appendChild(el); });
   } else if (at === 'min') parts.forEach(function(el){ el.remove(); });
-  // a ∗ b's title says what ∗ is: a ∗ b, ∗ = +, ×, or on a curve +_E, as
+  // a ∗ b's title says what ∗ is: a ∗ b, ∗ = +, ×, or on a curve +_EC, as
   // its group's name writes it; in hybrid mode the operation picked, plain
   // a ∗ b until one is.
   var titleEl = $('combine-win-title');
@@ -17087,8 +17090,8 @@ function placeCombineCard(G, due){
     titleEl.setAttribute('data-key', titleKey);
     if (!abOp) setTextData(titleEl, translate(kind === 'ak' ? 'cyclicGroups.combineWinAk' : 'cyclicGroups.combineWinAb'));
     else {
-      // A curve's +_E set as its group's name sets it (mGroupOf), as math.
-      var opEl = abOp === 'ec' ? mInline(mEl('msub', [mo('+', true), mi('E')], { 'data-title': translate('cyclicGroups.opAbbrPa') }), '+ₑ') : document.createTextNode(abOp === 'mul' ? '×' : '+');
+      // A curve's +_EC set as its group's name sets it (mGroupOf), as math.
+      var opEl = abOp === 'ec' ? mInline(mEl('msub', [mo('+', true), mi('EC')], { 'data-title': translate('cyclicGroups.opAbbrPa') }), '+ₑ') : document.createTextNode(abOp === 'mul' ? '×' : '+');
       translateInto(titleEl, 'cyclicGroups.combineWinAbOp', { op: opEl });
     }
   }
@@ -17456,10 +17459,10 @@ plotViewEl.addEventListener('click', function(e){
   mirrorToUrl(drawn.G);
 });
 // The plot's title, which its task in the bar carries too, in every view:
-// the group's name as it is written now, ⟨E₀,₁(𝔽₁₁), +_E⟩ point plot, or by
+// the group's name as it is written now, ⟨E₀,₁(𝔽₁₁), +_EC⟩ point plot, or by
 // its equation, E(𝔽₁₁): y² = x³ + 1 point plot.
-// A curve named in general is set as math, so its +_E keeps a capital E
-// (plain text has only +ₑ).
+// A curve named in general is set as math, so its +_EC keeps its subscript
+// EC (plain text has only +ₑ).
 function curvePlotTitleInto(el, G, byEq){
   return translateInto(el, 'cyclicGroups.curvePlotTitleName', { curve: byEq ? titleName(G, true) : mInline(mGroup(G), titleName(G, false)) });
 }
@@ -25353,7 +25356,7 @@ function isoHref(mode, n, gen, curve){
 }
 
 // A curve's group named in full, as the notation in use writes it (byEq
-// forcing one): ⟨E₂,₂(𝔽₁₇), +_E⟩, or E(𝔽₁₇): y² = x³ + 2x + 2.
+// forcing one): ⟨E₂,₂(𝔽₁₇), +_EC⟩, or E(𝔽₁₇): y² = x³ + 2x + 2.
 function ecChipLabel(p, a, b, byEq){
   var eq = byEq === undefined ? ecByEquation() : byEq;
   var label = ecGroupLabel(isPrime(p) ? '𝔽' + subscript(p) : 'ℤ/' + p + 'ℤ', a, b, eq);
@@ -26486,7 +26489,7 @@ function subgroupName(G, g){
 // isomorphism ((⟨g⟩ ∈ G) ≅ (⟨h⟩ ∈ H), each side's subgroup on show), or,
 // once they are changed so they no longer are, both rings' names side by
 // side (⟨g⟩ ⊂ G & ⟨h⟩ ⊆ H).
-// A group's name in the tab: a curve's by its coefficients, ⟨E_{a,b}(𝔽ₚ), +_E⟩,
+// A group's name in the tab: a curve's by its coefficients, ⟨E_{a,b}(𝔽ₚ), +_EC⟩,
 // or, named by its equation, E(𝔽ₚ): y² = ….
 function titleName(G, byEq){ return G.pts ? ecChipLabel(G.n, G.a, G.b, byEq) : G.label; }
 function ringTitle(){
