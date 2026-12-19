@@ -1362,10 +1362,12 @@
   @keyframes ring-wheel-lit{ from{ opacity:0; } }
   /* The Bezout search on the wheel: the run of cells just added in blue,
      the cell reached stronger, and the destination, the cell holding the
-     gcd, in yellow from the start. */
+     gcd, in yellow from the start. When the blue cell reached comes to
+     rest on the yellow one, the meeting is green, as a and b's result is. */
   .ring-wheel-lit.is-bezout > path{ fill:color-mix(in srgb, var(--accent) 36%, transparent); }
   .ring-wheel-lit.is-bezout.is-head > path{ fill:color-mix(in srgb, var(--accent) 78%, transparent); }
   .ring-wheel-lit.is-bezout-dest > path{ fill:color-mix(in srgb, var(--role-active) 62%, transparent); }
+  .ring-wheel-lit.is-bezout-meet > path{ fill:color-mix(in srgb, var(--role-result) 70%, transparent); }
   /* Its overlay: x and y so far, and what they add up to. */
   .bezout-card{ position:absolute; left:30px; top:50%; transform:translateY(-50%); z-index:2; display:grid; grid-template-columns:auto auto; column-gap:18px; row-gap:6px; align-items:baseline; max-width:300px; padding:12px 14px; border:1px solid var(--panel-border); border-radius:10px; background:var(--surface); color:var(--text); font-size:.86rem; line-height:1.35; }
   .bezout-card[hidden]{ display:none; }
@@ -12741,9 +12743,11 @@ function bezoutFits(G){
 function syncBezoutCells(reshape){
   var g = ringWheelG(), want = {}, b = bezout;
   if (b && g && g.cells){
-    want.d = { v: b.d, cls: 'is-bezout-dest' };
+    // The cell reached at rest on the destination: one green cell, the two met.
+    var met = !b.moving && b.to === b.d;
+    want.d = { v: b.d, cls: met ? 'is-bezout-meet' : 'is-bezout-dest' };
     for (var v = b.from + 1; v < b.to; v++) want['v' + v] = { v: v, cls: 'is-bezout' };
-    if (b.to > 0) want['v' + b.to] = { v: b.to, cls: 'is-bezout is-head' };
+    if (b.to > 0 && !met) want['v' + b.to] = { v: b.to, cls: 'is-bezout is-head' };
   }
   Object.keys(bezoutLit).forEach(function(key){
     if (want[key]) return;
@@ -12813,15 +12817,17 @@ function startBezout(a){
   var G = drawn && drawn.G;
   if (!G || !bezoutFits(G) || a % G.n === 0) return;
   stopBezout();
-  var b = bezout = { n: G.n, a: a, d: gcd(a, G.n), x: 0, y: 0, from: 0, to: 0, done: false };
+  var b = bezout = { n: G.n, a: a, d: gcd(a, G.n), x: 0, y: 0, from: 0, to: 0, moving: false, done: false };
   var run = ++bezoutRun, ms = clamp(Math.round(1400 / a), 30, 160);
   var later = function(fn, t){ setTimeout(function(){ if (run === bezoutRun) fn(); }, t); };
   // a more cells, one at a time; then x counts the addition.
   var add = function(){
     var end = b.to + b.a;
     b.from = b.to;
+    b.moving = true;
     var tick = function(){
       b.to++;
+      if (b.to >= end) b.moving = false;
       syncBezoutCells();
       if (b.to < end){ later(tick, ms); return; }
       b.x++;
