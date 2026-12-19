@@ -1322,6 +1322,7 @@
       genInWhole: '∈ == ⊆ ⇔ {g} is a generator/primitive root of the group {group}',
       genInProper: '∈ != ⊆ ⇔ {g} is NOT a generator/primitive root of the group {group}',
       genSwitch: 'Show the subgroup',
+      unitsSwitch: 'Mark the units, the members of the multiplicative group, with a red halo',
       genBeads: 'Follow bead clicks',
       genBeadsTitle: 'Clicking a bead selects its row, so G is the clicked element, instead of combining it',
       genBeadsEc: 'Follow element clicks',

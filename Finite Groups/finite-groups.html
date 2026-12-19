@@ -226,7 +226,7 @@
   .group-controls.is-locked #n-input{ color:var(--text); }
   /* The pyramid's blue, its edges, its knob and the operation it names,
      keeps its full strength under the padlock; only its grays fade. */
-  .group-controls.is-locked .op-tri-shape > :is(.op-tri-track, .op-tri-knob), .group-controls.is-locked .op-tri[data-at="ec"] > .op-tri-name.at-ec, .group-controls.is-locked .op-tri[data-at="additive"] > .op-tri-name.at-add, .group-controls.is-locked .op-tri[data-at="multiplicative"] > .op-tri-name.at-mul{ opacity:1; }
+  .group-controls.is-locked .op-tri-shape > :is(.op-tri-track, .op-tri-knob, .op-tri-unit), .group-controls.is-locked .op-tri[data-at="ec"] > .op-tri-name.at-ec, .group-controls.is-locked .op-tri[data-at="additive"] > .op-tri-name.at-add, .group-controls.is-locked .op-tri[data-at="multiplicative"] > .op-tri-name.at-mul{ opacity:1; }
   .group-controls.is-locked > li:not(.fs-row-label){ user-select:none; -webkit-user-select:none; }
   .group-controls.is-locked > li:not(.fs-row-label)::after{ content:""; position:absolute; inset:0; z-index:1; cursor:not-allowed; }
   /* On the operation's row only the pyramid is covered: E = … after it is
@@ -433,6 +433,16 @@
   .op-tri:has(input:focus-visible) .op-tri-knob{ outline:2px solid var(--accent); outline-offset:2px; }
   .op-tri:has(input:disabled) :is(.op-tri-name, .op-tri-stop, .op-tri-stop input){ cursor:not-allowed; }
   @media (prefers-reduced-motion: reduce){ .op-tri-knob{ transition:none; } }
+  /* At addition, a switch between the pyramid and E = … marks the units of
+     ℤ/nℤ on the ring with red halos, as Finite Fields does; while it is on,
+     a red dot sits in the pyramid's multiplication corner. */
+  .units-switch{ margin-left:8px; margin-right:-2px; }
+  .units-switch[hidden]{ display:none; }
+  .op-tri-unit{ display:none; position:absolute; left:25px; top:22px; width:7px; height:7px; margin:-3.5px 0 0 -3.5px; border-radius:50%; background:var(--role-warn); pointer-events:none; }
+  .op-tri.is-units .op-tri-unit{ display:block; }
+  /* A unit of ℤ/nℤ, a member of the multiplicative group: a red halo round
+     its bead. */
+  .unit-halo{ fill:none; stroke:var(--role-warn); pointer-events:none; }
   /* Room at its end keeps the locked row's padlock off the text. */
   .op-id{ margin-left:10px; padding-right:10px; font-size:1.05rem; white-space:nowrap; color:var(--text); }
   .op-id i{ font-size:.92rem; }
@@ -3887,9 +3897,11 @@
                 <label class="op-tri-stop at-add" title="Addition" data-i18n-title="cyclicGroups.opKindAdd"><input type="radio" name="op-kind" id="op-tri-add" value="additive" checked aria-label="Addition" data-i18n-aria-label="cyclicGroups.opKindAdd"></label>
                 <label class="op-tri-stop at-mul" title="Multiplication" data-i18n-title="cyclicGroups.opKindMul"><input type="radio" name="op-kind" id="op-tri-mul" value="multiplicative" aria-label="Multiplication" data-i18n-aria-label="cyclicGroups.opKindMul"></label>
                 <span class="op-tri-knob" aria-hidden="true"></span>
+                <span class="op-tri-unit" aria-hidden="true"></span>
               </span>
               <label class="op-tri-name at-mul" for="op-tri-mul" aria-hidden="true">×</label>
             </span>
+            <button type="button" class="gen-switch units-switch" id="units-switch" role="switch" aria-checked="false" title="Mark the units, the members of the multiplicative group, with a red halo" aria-label="Mark the units, the members of the multiplicative group, with a red halo" data-i18n-title="cyclicGroups.unitsSwitch" data-i18n-aria-label="cyclicGroups.unitsSwitch"><span class="gen-switch-track" aria-hidden="true"></span></button>
             <span class="op-id" id="op-id"></span>
           </li>
         </ul>
@@ -4351,7 +4363,7 @@ var FLAG_SWITCHES = FLAGS.filter(function(name){ return name !== 'bygen' && name
 var COLOR_BY = ['order', 'inverse', 'theme', 'distinct'];
 var SIDES = ['inside', 'outside'];
 var DIRS = ['cw', 'ccw'];
-var state = { plotView: 'mod', realPlot: false, plotDock: false, cayleyDock: false, subDock: false, cayleyMerged: false, cayleyReveal: false, plotHalos: 'path', mode: 'additive', n: 12, signed: false, signedExp: false, ecMult: false, natExpOff: true, ec: false, ecP: 17, ecA: 2, ecB: 2, gen: 5, cord: true, guide: false, colors: true, colorBy: 'order', elSide: 'inside', backward: false, dir: 'cw', akey: true, bygen: false, gname: true, sname: false, gorder: false, sorder: false, cindex: false, top: 'id', autoShift: false, swapColors: false, oneLine: false, oneLinePair: false, oneLineSquare: false, oneLineCube: false, oneLineFourth: false, oneLineFifth: false, oneLineSixth: false, powerSides: {}, powerExps: {}, powerLayers: 0, customColors: false, inColor: null, outColor: null, rot: 0, autoRotate: 'off', autoSpeed: 1, arrangeGen: null, expr: null, genFollow: false, subLeft: null, subRight: null, subSort: null, subSortR: false, subGcd: false, subGcdDividers: true, subGcdFolded: {}, subSimplify: false, subBare: false, subPaths: true, subPowers: true, revealOff: false, revealAs: null, revealSigned: false, revealSignedExp: false, enterInverse: true, fmap: { order: 'gcd-full', index: 'gcd-full' }, fmapR: { order: 'gcd-full', index: 'gcd-full' }, chosenBase: null, chosenBaseR: null, logBaseFollow: false, logBaseLock: false, logBaseLockR: false, fsetOpen: [false, false], solidWins: [], rowsLook: null, cardLooks: {}, fSwap: false, fSwapR: false, skipLog: false, skipLogR: false, subFormulaRowR: 'none', subFormulaRingR: 'none', subPad: true, subAlign: false, subColor: 'full', subFormulaRow: 'none', subFormulaRing: 'none', legendExpr: null, legendBy: 'order', idxGeneral: true, lagrangeOff: false, sizeName: 'card', combineGen: true, picks: { order: {}, inverse: {}, theme: {}, distinct: {} }, noSub: false, genBeads: false, combineMode: 'element', combineK: 2, combineSqm: false, combineSqmWay: 'ltr', combineSlow: false, combineSlowAb: false, exprAdv: false, dirPrefAdv: false, lock: 'dir', simplifyOff: false, simplifyHint: false, prefDir: 'cw', ecName: 'sub' };
+var state = { plotView: 'mod', realPlot: false, plotDock: false, cayleyDock: false, subDock: false, cayleyMerged: false, cayleyReveal: false, plotHalos: 'path', mode: 'additive', n: 12, signed: false, signedExp: false, ecMult: false, natExpOff: true, ec: false, ecP: 17, ecA: 2, ecB: 2, gen: 5, cord: true, guide: false, colors: true, colorBy: 'order', elSide: 'inside', backward: false, dir: 'cw', akey: true, bygen: false, gname: true, sname: false, gorder: false, sorder: false, cindex: false, top: 'id', autoShift: false, swapColors: false, oneLine: false, oneLinePair: false, oneLineSquare: false, oneLineCube: false, oneLineFourth: false, oneLineFifth: false, oneLineSixth: false, powerSides: {}, powerExps: {}, powerLayers: 0, unitHalos: false, customColors: false, inColor: null, outColor: null, rot: 0, autoRotate: 'off', autoSpeed: 1, arrangeGen: null, expr: null, genFollow: false, subLeft: null, subRight: null, subSort: null, subSortR: false, subGcd: false, subGcdDividers: true, subGcdFolded: {}, subSimplify: false, subBare: false, subPaths: true, subPowers: true, revealOff: false, revealAs: null, revealSigned: false, revealSignedExp: false, enterInverse: true, fmap: { order: 'gcd-full', index: 'gcd-full' }, fmapR: { order: 'gcd-full', index: 'gcd-full' }, chosenBase: null, chosenBaseR: null, logBaseFollow: false, logBaseLock: false, logBaseLockR: false, fsetOpen: [false, false], solidWins: [], rowsLook: null, cardLooks: {}, fSwap: false, fSwapR: false, skipLog: false, skipLogR: false, subFormulaRowR: 'none', subFormulaRingR: 'none', subPad: true, subAlign: false, subColor: 'full', subFormulaRow: 'none', subFormulaRing: 'none', legendExpr: null, legendBy: 'order', idxGeneral: true, lagrangeOff: false, sizeName: 'card', combineGen: true, picks: { order: {}, inverse: {}, theme: {}, distinct: {} }, noSub: false, genBeads: false, combineMode: 'element', combineK: 2, combineSqm: false, combineSqmWay: 'ltr', combineSlow: false, combineSlowAb: false, exprAdv: false, dirPrefAdv: false, lock: 'dir', simplifyOff: false, simplifyHint: false, prefDir: 'cw', ecName: 'sub' };
 
 // rot is how many beads the necklace is turned: the bead at the top is the
 // rot-th one of the arrangement.
@@ -4380,6 +4392,7 @@ var opLabelEl = $('op-label');
 // Full screen's stand-in for both selects: thrown left (+, 0), right (×, 1).
 var opTriEl = $('op-tri'), opIdEl = $('op-id');
 var opTriInputs = Array.prototype.slice.call(opTriEl.querySelectorAll('input'));
+var unitsSwitchEl = $('units-switch');
 // The identity, 0 or 1, picks the operation too: each names its group.
 var identitySelectEl = $('identity-select');
 var genSwitchEl = $('gen-switch');
@@ -6288,6 +6301,19 @@ function drawRing(parent, G, beads, box, paint){
     }
     drawRingCombo(comboAt, G, beads, place, box, beadR, m, at);
     comboTurnEl.drawnAt = place[G.identity];
+  }
+
+  // With the units switch on, at addition, the units of ℤ/nℤ, the residues
+  // with an inverse under multiplication (those sharing no factor with n),
+  // each wear a red halo, as in Finite Fields: together they are the
+  // multiplicative group, marked on the additive group's ring.
+  if (state.unitHalos && !state.ec && G.mode === 'additive'){
+    var haloW = Math.min(2.5, Math.max(1, beadR / 5));
+    beads.forEach(function(a, i){
+      if (gcd(a, G.n) !== 1) return;
+      var p = at(i);
+      ring.appendChild(svgEl('circle', { 'class': 'unit-halo', cx: num(p[0]), cy: num(p[1]), r: num(beadR + haloW), 'stroke-width': num(haloW), 'data-unit': a }));
+    });
   }
 
   beads.forEach(function(a, i){
@@ -27522,6 +27548,8 @@ function stateQuery(){
   else q.delete('top');
   if (state.autoShift) q.set('autoshift', '1');
   else q.delete('autoshift');
+  if (state.unitHalos) q.set('units', '1');
+  else q.delete('units');
   // The list's numbers are padded with leading zeros and coloured like their
   // beads unless the address says otherwise: subpad=0 for no lining up,
   // subalign=1 for blank space, subcolor=off for plain members.
@@ -28949,6 +28977,11 @@ if (isoBlank){
 opSelectEl.addEventListener('change', function(){ setMode(opSelectEl.value); });
 identitySelectEl.addEventListener('change', function(){ setMode(identitySelectEl.value); });
 opTriEl.addEventListener('change', function(e){ setOpKind(e.target.value); });
+unitsSwitchEl.addEventListener('click', function(){
+  state.unitHalos = !state.unitHalos;
+  syncOpTri();
+  render();
+});
 // The pyramid's corners: addition, multiplication, or a curve's points,
 // which keep the operation last chosen for when the curve is left.
 function opKind(){ return state.ec ? 'ec' : state.mode; }
@@ -28970,6 +29003,9 @@ function setOpKind(k){
 function syncOpTri(){
   var k = opKind();
   opTriEl.setAttribute('data-at', k);
+  unitsSwitchEl.hidden = k !== 'additive';
+  unitsSwitchEl.setAttribute('aria-checked', state.unitHalos ? 'true' : 'false');
+  opTriEl.classList.toggle('is-units', k === 'additive' && state.unitHalos);
   opTriInputs.forEach(function(r){ r.checked = r.value === k; });
   opIdHeadEl.replaceChildren(mInline(mrow(mEl('mi', ['E'], { 'data-tip': 'e' }), mo('=')), 'E ='));
   idKindSelEl.value = k;
@@ -30829,6 +30865,7 @@ function loadState(query, link){
   else if (query.get('back') === '1') state.backward = true;
   if (DIRS.indexOf(query.get('dir')) !== -1) state.dir = query.get('dir');
   state.autoShift = query.get('autoshift') === '1';
+  state.unitHalos = query.get('units') === '1';
   state.subAlign = query.get('subalign') === '1' && query.get('subpad') !== '1';
   state.subPad = !state.subAlign && query.get('subpad') !== '0';
   state.subColor = query.has('subcolor') ? subColorOf(query.get('subcolor')) : 'full';
