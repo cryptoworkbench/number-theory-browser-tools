@@ -25989,11 +25989,21 @@ function fitPaneBtns(){
   var inRing = !IS_RINGWIN && !!isoPane && !isoPaneEl.hidden && !!isoPaneEl.closest('.fs-win-body.is-ring');
   if (!inRing){ resetBtnFit(leftBox); resetBtnFit(paneBox); return; }
   fitBtns(leftBox, rowCtlRects(document, function(r){ return r; }));
-  var f = isoPaneFrame, pd = null;
-  try { pd = f && f.contentDocument; } catch (e) { pd = null; }
-  if (!pd || !f.contentWindow.innerWidth){ resetBtnFit(paneBox); return; }
+  var f = isoPaneFrame, pd = null, pw = 0;
+  try { pd = f && f.contentDocument; pw = pd ? f.contentWindow.innerWidth : 0; } catch (e) { pd = null; }
+  // Out of reach (a page opened from a file is its own origin, the pane's
+  // frame too), the pane's own report of its rows (paneBtnRows) stands in.
+  if (!pd || !pw){
+    var rep = paneBtnRows;
+    if (!f || !rep || !rep.w){ resetBtnFit(paneBox); return; }
+    var rb = f.getBoundingClientRect(), rk = rb.width / rep.w;
+    fitBtns(paneBox, rep.rects.map(function(r){
+      return { left: rb.left + r[0] * rk, top: rb.top + r[1] * rk, right: rb.left + r[2] * rk, bottom: rb.top + r[3] * rk };
+    }));
+    return;
+  }
   watchPaneBtnRows(pd);
-  var fr = f.getBoundingClientRect(), k = fr.width / f.contentWindow.innerWidth;
+  var fr = f.getBoundingClientRect(), k = fr.width / pw;
   fitBtns(paneBox, rowCtlRects(pd, function(r){
     return { left: fr.left + r.left * k, right: fr.left + r.right * k, top: fr.top + r.top * k, bottom: fr.top + r.bottom * k };
   }));
@@ -26011,6 +26021,28 @@ var PANE_BTN_ROWS = ['group-controls', 'keep-top-row', 'gen-field', 'subgroup-op
 var paneBtnRowWatch = window.ResizeObserver && !IS_RINGWIN ? new ResizeObserver(fitPaneBtnsSoon) : null;
 if (paneBtnRowWatch) PANE_BTN_ROWS.forEach(function(id){ var el = $(id); if (el) paneBtnRowWatch.observe(el); });
 var paneBtnDocs = typeof WeakSet === 'function' ? new WeakSet() : null;
+// The pane's rows as it last told them (in its own pixels, w its width).
+var paneBtnRows = null;
+// In a pane, its rows are told to the ring holding it, which may not reach
+// into this frame, each time they change size.
+if (IS_ISOPANE && window.ResizeObserver){
+  var paneRowsSent = '';
+  var tellPaneRows = function(){
+    var rects = rowCtlRects(document, function(r){ return [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)]; });
+    var msg = { isopane: 'btnrows', w: window.innerWidth, rects: rects }, sent = JSON.stringify(msg);
+    if (sent === paneRowsSent) return;
+    paneRowsSent = sent;
+    tellHost(msg);
+  };
+  var paneRowsDue = 0;
+  var tellPaneRowsSoon = function(){
+    if (paneRowsDue) return;
+    paneRowsDue = requestAnimationFrame(function(){ paneRowsDue = 0; tellPaneRows(); });
+  };
+  var paneRowsWatch = new ResizeObserver(tellPaneRowsSoon);
+  PANE_BTN_ROWS.forEach(function(id){ var el = $(id); if (el) paneRowsWatch.observe(el); });
+  window.addEventListener('resize', tellPaneRowsSoon);
+}
 function watchPaneBtnRows(pd){
   if (!paneBtnRowWatch || !paneBtnDocs || paneBtnDocs.has(pd) || !pd.getElementById('group-controls')) return;
   paneBtnDocs.add(pd);
@@ -27457,6 +27489,8 @@ window.addEventListener('message', function(e){
     // The pane reloaded (full screen in or out) keeps its plot as it was.
     if (isoPane) isoPane.plotMin = isoPanePlotMin;
     syncBarFormulas();
+  } else if (d.isopane === 'btnrows'){
+    if (Number.isFinite(d.w) && Array.isArray(d.rects)){ paneBtnRows = { w: d.w, rects: d.rects }; fitPaneBtnsSoon(); }
   } else if (d.isopane === 'over'){
     if (Number.isFinite(d.line) && Array.isArray(d.rects)) liftPaneOver(d.line, d.rects);
   } else if (d.isopane === 'polymin'){
