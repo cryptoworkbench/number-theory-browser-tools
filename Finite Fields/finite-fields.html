@@ -10822,7 +10822,7 @@ function syncWheelCtx(on){
     ringCopyEl.setAttribute('aria-label', item.children[1].textContent);
     // keys: its keyboard shortcut's key, shown at the right edge, before the tick.
     var tick = function(key, now, run, keys){
-      var t = menuTick('menuitemcheckbox', translate(key), now, function(){ setRingCtx(false); run(); });
+      var t = menuTick('menuitemcheckbox', translate(key, { n: drawn.G.n }), now, function(){ setRingCtx(false); run(); });
       t.classList.add('is-tick-end');
       if (keys){
         var hint = t.appendChild(document.createElement('span'));
@@ -10842,7 +10842,7 @@ function syncWheelCtx(on){
     };
     var rows = [tick('finiteFields.ringWheelShow', ringWheelOn, toggleRingWheel, 'finiteFields.ringWheelKeys')];
     if (ringWheelShown(drawn.G)){
-      rows.push(tick('finiteFields.ringWheelUpright', ringWheelUpright, toggleRingWheelUpright), rule(), wheelThickRow());
+      rows.push(tick('finiteFields.ringWheelUpright', ringWheelUpright, toggleRingWheelUpright), tick('finiteFields.ringWheelModUpright', ringWheelModUpright, toggleRingWheelModUpright), rule(), wheelThickRow());
     }
     ringCopyEl.replaceChildren.apply(ringCopyEl, rows);
     placeRingSub(item, focus);
@@ -12127,6 +12127,60 @@ function toggleRingWheelUpright(){
   ringWheelUpright = !ringWheelUpright;
   try { localStorage.setItem(RING_WHEEL_UPRIGHT_KEY, ringWheelUpright ? '1' : '0'); } catch (e) { /* storage unavailable */ }
   if (drawn){ redrawRing(); mirrorToUrl(drawn.G); }
+}
+// Keep the % n in the centre readable at every turn: on (the default), the
+// wheel's % n, and the card's blurred copy of it, is turned back upright
+// each time the ring comes to rest; off, it turns with the wheel. It is set
+// at rest only, not on every frame of a turn, which would paint the
+// wheel's layer again at every frame (syncWheelMod, scheduled by
+// spinAngle). A link's wheelmodupright=1 or 0 says it for this load, ahead
+// of storage.
+var RING_WHEEL_MOD_UPRIGHT_KEY = 'finite-fields-ring-wheel-mod-upright';
+var ringWheelModUpright = (function(){
+  var w = new URLSearchParams(location.search).get('wheelmodupright');
+  if (w === '1' || w === '0') return w === '1';
+  try { return localStorage.getItem(RING_WHEEL_MOD_UPRIGHT_KEY) !== '0'; } catch (e) { return true; }
+})();
+function toggleRingWheelModUpright(){
+  ringWheelModUpright = !ringWheelModUpright;
+  try { localStorage.setItem(RING_WHEEL_MOD_UPRIGHT_KEY, ringWheelModUpright ? '1' : '0'); } catch (e) { /* storage unavailable */ }
+  syncWheelMod();
+  if (drawn) mirrorToUrl(drawn.G);
+}
+// How far el is turned on screen: the rotations of its ancestors up to its
+// svg, and that svg's own turn (the wheel's layer, see turnWheelLayer).
+function screenTurn(el){
+  var turn = 0, p = el.parentNode, re = /rotate\((-?[\d.]+)/g, m;
+  for (; p && p.nodeType === 1; p = p.parentNode){
+    var svg = p.tagName.toLowerCase() === 'svg';
+    var tf = svg ? (p.style.transform || '') : (p.getAttribute('transform') || '');
+    while ((m = re.exec(tf))) turn += +m[1];
+    if (svg) break;
+  }
+  return turn;
+}
+// The wheel's % n (and its blurred copies) turned back by its screen turn,
+// or left to turn with the wheel.
+var wheelModTimer = 0;
+function syncWheelMod(){
+  clearTimeout(wheelModTimer);
+  wheelModTimer = 0;
+  var g = ringWheelG();
+  if (!g) return;
+  var mods = Array.prototype.slice.call(g.querySelectorAll(':scope > .dhc-wheel-mod'));
+  document.querySelectorAll('.ring-frost-wheel > .dhc-wheel-mod').forEach(function(mod){ mods.push(mod); });
+  mods.forEach(function(mod){
+    var back = ringWheelModUpright ? (((-screenTurn(mod) % 360) + 540) % 360) - 180 : 0;
+    var tf = Math.abs(back) > 0.01 ? 'rotate(' + num(back) + ' ' + mod.getAttribute('x') + ' ' + mod.getAttribute('y') + ')' : null;
+    if (mod.getAttribute('transform') === tf) return;
+    if (tf) mod.setAttribute('transform', tf);
+    else mod.removeAttribute('transform');
+  });
+}
+// Once a turn has stopped for a moment.
+function scheduleWheelMod(){
+  clearTimeout(wheelModTimer);
+  wheelModTimer = setTimeout(syncWheelMod, 150);
 }
 // Ctrl + W (Cmd + W on a Mac) turns the wheel on and off, once the ring is
 // up and where the browser hands the keys over: in full screen, the page
@@ -14920,6 +14974,7 @@ function redrawRing(){
   else if (turning) spinAngle(turning.swept);
   else if (autoAngle) spinAngle(autoAngle);
   else syncDirAxis();
+  if (!spin && !turning) syncWheelMod();
 }
 function setPreview(g){
   if (g === preview || !drawn || coset) return;
@@ -19867,6 +19922,7 @@ function spinAngle(angle){
   placeFlog();
   syncDirAxis();
   isoTellTop(false);
+  scheduleWheelMod();
 }
 
 function spinFrame(ts){
@@ -22795,6 +22851,7 @@ function stateQuery(){
   Object.keys(RING_RAW).forEach(function(path){ q.set(RING_RAW[path].param, ringRawOn[path] ? '1' : '0'); });
   if (ringWheelThick !== 1) q.set('wheelthick', String(ringWheelThick)); else q.delete('wheelthick');
   if (ringWheelUpright) q.set('wheelupright', '1'); else q.delete('wheelupright');
+  if (!ringWheelModUpright) q.set('wheelmodupright', '0'); else q.delete('wheelmodupright');
   q.set('prefdir', state.prefDir);
   if (ringZoom !== RING_ZOOM_FIT) q.set('zoom', String(RING_ZOOMS[ringZoom])); else q.delete('zoom');
   if (ringLift) q.set('lift', num(ringLift)); else q.delete('lift');

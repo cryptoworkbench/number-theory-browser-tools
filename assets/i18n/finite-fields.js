@@ -543,6 +543,7 @@
       ringWheelShow: 'Show the congruence wheel',
       ringWheelKeys: 'Ctrl + w',
       ringWheelUpright: 'Keep the numbers readable at every turn',
+      ringWheelModUpright: 'Keep the % {n} in the centre readable at every turn',
       combineCardDetach: 'Detach into a window',
       combineCardDock: 'Put it back in its place under the ring',
       combineWinAb: 'a ∗ b',
