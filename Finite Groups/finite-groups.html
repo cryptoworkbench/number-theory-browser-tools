@@ -25992,6 +25992,7 @@ function fitPaneBtns(){
   var f = isoPaneFrame, pd = null;
   try { pd = f && f.contentDocument; } catch (e) { pd = null; }
   if (!pd || !f.contentWindow.innerWidth){ resetBtnFit(paneBox); return; }
+  watchPaneBtnRows(pd);
   var fr = f.getBoundingClientRect(), k = fr.width / f.contentWindow.innerWidth;
   fitBtns(paneBox, rowCtlRects(pd, function(r){
     return { left: fr.left + r.left * k, right: fr.left + r.right * k, top: fr.top + r.top * k, bottom: fr.top + r.bottom * k };
@@ -26003,9 +26004,17 @@ function fitPaneBtnsSoon(){
   paneBtnFitDue = requestAnimationFrame(function(){ paneBtnFitDue = 0; fitPaneBtns(); });
 }
 window.addEventListener('resize', fitPaneBtnsSoon);
-if (window.ResizeObserver && !IS_RINGWIN){
-  var paneBtnRowWatch = new ResizeObserver(fitPaneBtnsSoon);
-  ['group-controls', 'keep-top-row', 'gen-field', 'subgroup-options', 'ring-head'].forEach(function(id){ var el = $(id); if (el) paneBtnRowWatch.observe(el); });
+// The rows the buttons keep off, here and in the pane: a row that grows or
+// shrinks (a curve's, once its picker and a and b are laid out, which may
+// be well after the pane's first fit) fits them again.
+var PANE_BTN_ROWS = ['group-controls', 'keep-top-row', 'gen-field', 'subgroup-options', 'ring-head'];
+var paneBtnRowWatch = window.ResizeObserver && !IS_RINGWIN ? new ResizeObserver(fitPaneBtnsSoon) : null;
+if (paneBtnRowWatch) PANE_BTN_ROWS.forEach(function(id){ var el = $(id); if (el) paneBtnRowWatch.observe(el); });
+var paneBtnDocs = typeof WeakSet === 'function' ? new WeakSet() : null;
+function watchPaneBtnRows(pd){
+  if (!paneBtnRowWatch || !paneBtnDocs || paneBtnDocs.has(pd) || !pd.getElementById('group-controls')) return;
+  paneBtnDocs.add(pd);
+  PANE_BTN_ROWS.forEach(function(id){ var el = pd.getElementById(id); if (el) paneBtnRowWatch.observe(el); });
 }
 // A pane's close button's tip with a curve's name, named in general, set as math;
 // null for any other group, whose name is plain text.
