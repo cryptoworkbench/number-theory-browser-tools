@@ -29433,8 +29433,9 @@ function syncOpTri(){
   opIdHeadEl.hidden = idKindPickEl.hidden = hybrid;
   opIdHybridEl.hidden = !hybrid;
   if (hybrid){
-    var eOf = function(op){ return mEl('msub', [mEl('mi', ['E'], { 'data-tip': 'e' }), mo(op, true)]); };
-    opIdHybridEl.replaceChildren(mInline(mrow(eOf('+'), mo('='), mEl('mn', ['0'], { 'data-tip': 'add' }), mEl('mo', ['&'], { lspace: '0.45em', rspace: '0.45em' }), eOf('×'), mo('='), mEl('mn', ['1'], { 'data-tip': 'mul' })), 'E₊ = 0 & E× = 1'));
+    // Each side, E₊ = 0 and E× = 1, names its identity under the pointer.
+    var side = function(op, v, tip){ return mEl('mrow', [mEl('msub', [mi('E'), mo(op, true)]), mo('='), mn(v)], { 'data-tip': tip }); };
+    opIdHybridEl.replaceChildren(mInline(mrow(side('+', '0', 'hadd'), mEl('mo', ['&'], { lspace: '0.45em', rspace: '0.45em' }), side('×', '1', 'hmul')), 'E₊ = 0 & E× = 1'));
   }
   idKindSelEl.value = k;
   // Locked with the pyramid, never on its own: no padlock of its own.
@@ -29492,6 +29493,15 @@ function showIdTip(el){
     var e = document.createElement('i');
     e.textContent = 'E';
     translateInto(idTipEl, 'cyclicGroups.identityE', { e: e, einheit: word });
+  } else if (tip === 'hadd' || tip === 'hmul'){
+    // E₊ or E× set as E with its operation below it, as in the row.
+    var sub = document.createElement('span');
+    var eIt = document.createElement('i');
+    eIt.textContent = 'E';
+    var op = document.createElement('sub');
+    op.textContent = tip === 'hadd' ? '+' : '×';
+    sub.append(eIt, op);
+    translateInto(idTipEl, tip === 'hadd' ? 'cyclicGroups.identityHybridAdd' : 'cyclicGroups.identityHybridMul', { e: sub });
   } else idTipEl.textContent = translate(tip === 'add' ? 'cyclicGroups.identityAdd' : tip === 'mul' ? 'cyclicGroups.identityMul' : 'cyclicGroups.pointAtInfinity');
   // In full screen only the full-screen element is drawn: the tip goes
   // inside it.
