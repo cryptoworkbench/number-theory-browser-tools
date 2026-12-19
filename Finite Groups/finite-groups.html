@@ -6544,9 +6544,9 @@ function drawRingCombo(ring, G, beads, place, box, beadR, m, at){
   var haloBand = beads.length > 1 ? Math.max(10, Math.hypot(at(1)[0] - at(0)[0], at(1)[1] - at(0)[1]) / 2 - beadR - 4) : HALO_BAND;
   // a∘b's raw result, under the halos it runs between.
   if (ringRawShown(G, 'ab') && comboLive(G) && !comboBOnly(G) && combo.k === null && combo.b !== null && G.els.indexOf(combo.b) !== -1){
-    var abRaw = G.mode === 'multiplicative' ? combo.a * combo.b : combo.a + combo.b, abQ = Math.floor(abRaw / G.n);
+    var abRaw = G.mode === 'multiplicative' || comboMul(G) ? combo.a * combo.b : combo.a + combo.b, abQ = Math.floor(abRaw / G.n);
     rawReach.combo.push({ q: abQ, el: abRaw - abQ * G.n });
-    if (abQ < ringWheelDepth) drawRawCombine(ring, G, place, m, box, beadR, { raw: abRaw, q: abQ, c: G.combine(combo.a, combo.b), font: ringWheelNumSize(G, m, box.R + beadR + 4, ringWheelRing(box.R), ringWheelDepth), turn: comboNumTurn(G, place, m), mix: ringRawMix('ab') });
+    if (abQ < ringWheelDepth) drawRawCombine(ring, G, place, m, box, beadR, { raw: abRaw, q: abQ, c: comboResult(G), font: ringWheelNumSize(G, m, box.R + beadR + 4, ringWheelRing(box.R), ringWheelDepth), turn: comboNumTurn(G, place, m), mix: ringRawMix('ab') });
   }
   // With aᵏ only the last visit's halo shows, in its lap's colour.
   var lastOnly = combo.k !== null && !!scalarWalk(G);
@@ -16815,6 +16815,14 @@ var HALO_MAX = 200, HALO_BAND = 40;
 function comboKey(G){ return G.key; }
 function comboLive(G){ return combo.key === comboKey(G) && G.els.indexOf(combo.a) !== -1; }
 // b picked before a (a Cayley table's column head): b alone, waiting for a.
+// Hybrid mode: addition with the units marked, ℤ/nℤ's multiplication
+// worked on the same ring. Its a ∗ b asks which operation ∗ is (combo.op,
+// 'mul' for ×, + otherwise), and the green halo marks that one's result.
+function hybridOn(G){ return !!G && !G.pts && !state.ec && G.mode === 'additive' && state.unitHalos; }
+function comboMul(G){ return hybridOn(G) && combo.op === 'mul'; }
+function comboResult(G){ return comboMul(G) ? (combo.a * combo.b) % G.n : G.combine(combo.a, combo.b); }
+// Its lines write a ∗ b both ways, + over ×.
+function hybridAb(G){ return hybridOn(G) && comboLive(G) && combo.k === null && combo.b !== null && G.els.indexOf(combo.b) !== -1 && !sqmOn(G); }
 function comboBOnly(G){ return combo.a === null && combo.b !== null && combo.key === comboKey(G) && G.els.indexOf(combo.b) !== -1; }
 // a combined with itself k times.
 function scalarOf(G, a, k){
@@ -20976,7 +20984,7 @@ function combineRoles(G){
     add(c, 'c');
   } else if (combo.b !== null && G.els.indexOf(combo.b) !== -1){
     add(combo.b, 'b');
-    add(G.combine(combo.a, combo.b), 'c');
+    add(comboResult(G), 'c');
   }
   return roles;
 }
@@ -20991,14 +20999,43 @@ function combinePick(x){
     combo.a = x;
   } else if (combo.a === null || combo.b !== null || combo.key !== comboKey(drawn.G)){
     combo = { a: x, b: null, k: null, key: comboKey(drawn.G) };
+  } else if (hybridOn(drawn.G) && state.combineMode === 'element'){
+    askComboOp(x);
+    return;
   } else {
     combo.b = x;
     combo.k = null;
   }
+  comboPicked();
+}
+function comboPicked(){
   abSlowStart();
   redrawRing();
   tellCombine();
   syncComboUi();
+}
+// In hybrid mode b's pick asks, at the pointer, which operation a ∗ b is:
+// addition or multiplication. Dismissed, a stays picked alone.
+var lastPt = { x: 0, y: 0 };
+document.addEventListener('pointerdown', function(e){ lastPt = { x: ptX(e), y: ptY(e) }; }, true);
+function askComboOp(x){
+  var G = drawn.G, key = combo.key;
+  var item = function(op, name){
+    var it = menuItem('menuitem');
+    it.textContent = translate(name, { a: elText(G, combo.a), b: elText(G, x) });
+    it.addEventListener('click', function(){
+      closeWinCtx();
+      if (!drawn || combo.key !== key || combo.a === null || combo.b !== null) return;
+      combo.b = x;
+      combo.k = null;
+      combo.op = op;
+      comboPicked();
+    });
+    return it;
+  };
+  winCtxEl.replaceChildren(item('add', 'cyclicGroups.hybridOpAdd'), item('mul', 'cyclicGroups.hybridOpMul'));
+  if (winCtxEl.hidden) winCtxReturn = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+  showCtxAt(winCtxEl, lastPt.x, lastPt.y);
 }
 // Combines a (the picked one, or x picked anew) with itself k times.
 function combineScalar(k, x){
@@ -21070,7 +21107,7 @@ function combineExtraLines(G){
     var kind = curveSumKind(G, combo.a, combo.b);
     return ex + ({ vertical: 1, chord: 3, stuck: 3, split: 2 }[kind] || 0);
   }
-  return ((G.cyclic && exprBy(G) !== null) || (combo.k !== null && comboLive(G)) ? 1 : 0) + unfoldLines(G);
+  return ((G.cyclic && exprBy(G) !== null) || (combo.k !== null && comboLive(G)) ? 1 : 0) + unfoldLines(G) + (hybridAb(G) ? 1 : 0);
 }
 // The lines the ring's view makes room for under it: aᵏ's hang below the
 // view as it was before a was picked, so picking a never shrinks the ring.
@@ -21721,6 +21758,17 @@ function drawCombineLine(G, y){
         { g: E(g), i: signed(i), j: R(j), sum: signed(sum), n: n, k: signed(kc), gn: pow(n), gsum: pow(sum), gk: pow(kc) });
     }
     r0.push(['c', E(c)], [null, mod]);
+    // In hybrid mode the same, ∗ read as ×, on a line under the + ones,
+    // every line padded to the columns of the longest.
+    if (hybridAb(G)){
+      var cx = (a * b) % G.n, rawx = V(a) * V(b);
+      var rx = [['a', E(a)], [null, '∗'], ['b', R(V(b))], [null, '≡'], ['a', E(a)], [null, '×'], ['b', R(V(b))], [null, '≡']];
+      if (rawx !== V(cx)) rx.push(['c', signed(rawx)], [null, '≡']);
+      rx.push(['c', E(cx)], [null, mod]);
+      rows.push(rx);
+      var longest = Math.max.apply(null, rows.map(function(row){ return row.length; }));
+      rows.forEach(function(row){ while (row.length < longest) row.splice(row.length - 2, 0, [null, '']); });
+    }
   }
   var box = svgEl('g', { 'class': 'ring-combine-box' });
   addCombineRoot(box);

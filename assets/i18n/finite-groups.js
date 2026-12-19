@@ -837,6 +837,8 @@
       exprIdEOff: 'Write the identity element as itself again',
       exprHoverIdEOn: 'Reveal the identity element as E (in hybrid mode, 0 as E₊ and 1 as E×)',
       exprHoverIdEOff: 'Reveal the identity element as itself again',
+      hybridOpAdd: 'Addition: {a} + {b}',
+      hybridOpMul: 'Multiplication: {a} × {b}',
       exprSignExpOff: 'Write the exponents as 0 … |G| − 1',
       exprHoverSignOn: 'Under the pointer, write the numbers in their signed form, nearest 0',
       exprHoverSignOff: 'Under the pointer, write the numbers as 0 … n − 1',
