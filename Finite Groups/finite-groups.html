@@ -8042,7 +8042,9 @@ function syncRingBodyHas(){
   document.querySelectorAll('.fs-win-body.is-ring').forEach(function(b){
     b.classList.toggle('has-zoomed-ring', !!b.querySelector(':scope > svg.ring-svg.is-zoomed'));
     b.classList.toggle('has-wheel-ring', !!b.querySelector(':scope > svg.ring-svg.has-wheel'));
+    var hadPane = b.classList.contains('has-iso-pane');
     b.classList.toggle('has-iso-pane', !!b.querySelector(':scope > .iso-pane:not([hidden])'));
+    if (hadPane !== b.classList.contains('has-iso-pane')) replaceWinsSoon();
     if (bodyHasMo && bodyHasSeen.indexOf(b) === -1){
       bodyHasSeen.push(b);
       bodyHasMo.observe(b, { childList: true });
@@ -19883,7 +19885,8 @@ function plotFloor(body){
 // default, or less when its contents need less).
 var CURVE_BASE_W = 300;
 function plotWindow(el, gripEl, acrossLocked, fitW, free){
-  var win = { at: { x: 0, y: 0 }, max: null }, moving = null, sizing = null;
+  var win = { el: el, at: { x: 0, y: 0 }, max: null }, moving = null, sizing = null;
+  (plotWindow.all || (plotWindow.all = [])).push(win);
   var roomLeft = function(body){ return win.lo ? win.lo(body) : boxOf(body).left; };
   var roomRight = function(body){ return win.hi ? win.hi(body) : acrossLocked && isoLinked() ? boxOf(body).right : workRight(body); };
   // Where a double click puts it back, and its room's left and right
@@ -20105,6 +20108,19 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
   });
   return win;
 }
+// Its room changed (a pane opened or closed beside the ring, the list
+// merged across both rings or split again), every floating window is put
+// back inside it: where it was dragged to, kept within the room, or filled
+// or maximized anew. The time cylinder's own fill places itself.
+function replaceWins(){
+  (plotWindow.all || []).forEach(function(win){
+    var el = win.el;
+    if (el.hidden || el.classList.contains('is-filled')) return;
+    if (win.max){ if (win.max.kind) win.fill(win.max.kind); else win.maximize(); }
+    else win.place(win.at.x, win.at.y);
+  });
+}
+function replaceWinsSoon(){ requestAnimationFrame(function(){ requestAnimationFrame(replaceWins); }); }
 // A window that comes up over another one open on the same side moves
 // clear of it: below it, else above it, else beside it, as the room left
 // under the rows and above the bottom bar allows.
@@ -26503,6 +26519,7 @@ function syncInterlock(){
       }
       isoTell({ iso: 'interlock', on: on });
       document.documentElement.classList.toggle('is-sub-merged', on);
+      replaceWinsSoon();
       // The pane hears the wrap anew, and says anew whether its G is cramped.
       genWrapSent = null;
       if (!on) paneGLeft = null;
