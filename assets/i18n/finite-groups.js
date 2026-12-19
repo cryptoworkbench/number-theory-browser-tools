@@ -1337,6 +1337,8 @@
       bezoutNoArrange: 'Only with the beads in sequence: arranged by the generator 1 or by {last}',
       bezoutZero: 'Adding 0 never leaves 0, so there is nothing to search for',
       bezoutHead: 'Bezout identity: x · {a} + y · {n} = gcd({a}, {n})',
+      bezoutHeadInv: 'Bezout identity: x · {a} + y · {n} = gcd({a}, {n}) (for multiplicative inverse)',
+      bezoutInvItem: 'Find multiplicative inverse',
       bezoutX: 'x = {x}',
       bezoutY: 'y = {y}',
       bezoutSum: '{x} · {a} + {y} · {n} = {v}',

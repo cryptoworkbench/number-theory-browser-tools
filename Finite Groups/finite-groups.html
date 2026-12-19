@@ -1460,6 +1460,8 @@
   .bezout-card[hidden]{ display:none; }
   .bezout-card > p{ margin:0; grid-column:1 / -1; }
   .bezout-card > .bezout-head{ color:var(--text-dim); }
+  /* Found for the inverse, x circled. */
+  .bezout-card .bezout-inv{ display:inline-grid; place-items:center; min-width:1.6em; height:1.6em; padding:0 .2em; box-sizing:border-box; border:2px solid var(--role-result); border-radius:999px; }
   .bezout-card > .bezout-x, .bezout-card > .bezout-y{ grid-column:auto; font-size:1.5rem; font-variant-numeric:tabular-nums; color:var(--accent); }
   .bezout-card > .bezout-sum{ font-size:1.05rem; font-variant-numeric:tabular-nums; }
   .bezout-card > .bezout-goal{ padding-left:8px; border-left:4px solid var(--role-active); color:var(--text-dim); }
@@ -2960,6 +2962,11 @@
   .fs-icon.is-g{ font-family:var(--font-math); font-style:italic; font-size:1rem; }
   /* Copy to clipboard: two sheets, the front one over the back one. */
   .fs-icon.is-copy{ display:grid; place-items:center; }
+  .fs-icon.is-inv{ display:grid; place-items:center; }
+  .fs-icon.is-inv rect{ fill:currentColor; }
+  .fs-icon.is-inv path{ fill:none; stroke:currentColor; stroke-linecap:round; }
+  /* Lit as if clicked (Find multiplicative inverse runs the entry above). */
+  .ring-ctx .fs-menu-item.is-press{ background:color-mix(in srgb, var(--accent) 34%, transparent); }
   .fs-icon.is-copy svg{ fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; }
   .fs-icon.is-copy svg .pizza-icon-on{ fill:currentColor; stroke:none; }
   /* Congruence wheel: the Equivalence Wheel's own mark from the
@@ -12379,6 +12386,27 @@ function syncDhCtx(on, bead){
       if (drawn && drawn.G.els.indexOf(bead) !== -1) startBezout(bead);
     });
     ringCtxEl.insertBefore(bz.item, head);
+    // In hybrid mode, under it for a unit: Find multiplicative inverse, the
+    // same search, its x the inverse. The entry above lights as if clicked,
+    // then the search opens (startBezout's inverse).
+    if (hybridOn(G) && G.n > 1 && gcd(bead % G.n, G.n) === 1){
+      var inv = ctxItem('menuitem', translate('cyclicGroups.bezoutInvItem'));
+      inv.mark.classList.add('is-inv');
+      inv.mark.appendChild(modInvIcon());
+      inv.item.classList.add('ring-ctx-dh');
+      if (bz.item.disabled){ inv.item.disabled = true; inv.item.title = bz.item.title; }
+      inv.item.addEventListener('pointerenter', function(){ setRingCopy(null); });
+      inv.item.addEventListener('click', function(){
+        if (inv.item.dataset.pressing) return;
+        inv.item.dataset.pressing = '1';
+        bz.item.classList.add('is-press');
+        setTimeout(function(){
+          setRingCtx(false);
+          if (drawn && drawn.G.els.indexOf(bead) !== -1) startBezout(bead, true);
+        }, 280);
+      });
+      ringCtxEl.insertBefore(inv.item, head);
+    }
   }
   // Export subgroup ⟨x⟩: the bead's own line of the group's subgroup list
   // (subExports), copied or downloaded alone.
@@ -14497,6 +14525,17 @@ function walkWheelCell(x, j, at){
 
 /* ---------- the Bezout identity, searched on the congruence wheel ---------- */
 
+// Find multiplicative inverse's mark, after the WSHTF firmware's Mod inverse
+// app (its 36 × 36 design): a big × with a small −1 raised.
+function modInvIcon(){
+  var svg = svgEl('svg', { viewBox: '0 0 36 36', width: 18, height: 18, focusable: 'false' });
+  svg.appendChild(svgEl('path', { d: 'M4 13 L20 31 M20 13 L4 31', 'stroke-width': 3.6 }));
+  svg.appendChild(svgEl('rect', { x: 21, y: 8.5, width: 6, height: 2 }));
+  svg.appendChild(svgEl('rect', { x: 30, y: 4, width: 2, height: 12 }));
+  svg.appendChild(svgEl('path', { d: 'M27.5 7 L30.5 4.5', 'stroke-width': 2 }));
+  return svg;
+}
+
 // Calculate Bezout identity, in a bead's menu: x · a + y · n = gcd(a, n),
 // found by walking the wheel. From 0, a cells light one after another
 // along the ring (x goes up by one); a run that passes n − 1 goes on in the
@@ -14574,8 +14613,14 @@ function renderBezoutCard(){
   if (!bezout) return;
   var b = bezout, minus = function(v){ return v < 0 ? '\u2212' + (-v) : String(v); };
   var p = bezoutEl.children, named = { a: String(b.a), n: String(b.n), d: String(b.d) };
-  p[0].textContent = translate('cyclicGroups.bezoutHead', named);
-  p[1].textContent = translate('cyclicGroups.bezoutX', { x: String(b.x) });
+  p[0].textContent = translate(b.inv ? 'cyclicGroups.bezoutHeadInv' : 'cyclicGroups.bezoutHead', named);
+  // For the inverse, found, x is it: circled.
+  if (b.inv && b.done){
+    var xs = document.createElement('span');
+    xs.className = 'bezout-inv';
+    xs.textContent = String(b.x);
+    translateInto(p[1], 'cyclicGroups.bezoutX', { x: xs });
+  } else p[1].textContent = translate('cyclicGroups.bezoutX', { x: String(b.x) });
   p[2].textContent = translate('cyclicGroups.bezoutY', { y: minus(b.y) });
   p[3].textContent = translate('cyclicGroups.bezoutSum', { x: String(b.x), a: named.a, y: b.y < 0 ? '(' + minus(b.y) + ')' : String(b.y), n: named.n, v: String(b.x * b.a + b.y * b.n) });
   p[4].textContent = translate(b.done ? 'cyclicGroups.bezoutDone' : 'cyclicGroups.bezoutGoal', named);
@@ -14589,11 +14634,12 @@ function stopBezout(){
   syncBezoutCells();
   renderBezoutCard();
 }
-function startBezout(a){
+// inv: asked as Find multiplicative inverse (a a unit), x the inverse.
+function startBezout(a, inv){
   var G = drawn && drawn.G;
   if (!G || !bezoutFits(G) || a % G.n === 0) return;
   stopBezout();
-  var b = bezout = { n: G.n, a: a, d: gcd(a, G.n), x: 0, y: 0, from: 0, to: 0, moving: false, done: false };
+  var b = bezout = { n: G.n, a: a, d: gcd(a, G.n), x: 0, y: 0, from: 0, to: 0, moving: false, done: false, inv: !!inv && gcd(a, G.n) === 1 };
   var run = ++bezoutRun, ms = clamp(Math.round(1400 / a), 30, 160);
   var later = function(fn, t){ setTimeout(function(){ if (run === bezoutRun) fn(); }, t); };
   // a more cells, one at a time; then x counts the addition.
