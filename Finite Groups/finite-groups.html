@@ -1471,7 +1471,7 @@
   /* The reduced bead's halo flashes three times, then is gone. */
   .bead-reduced{ fill:none; stroke:var(--pointer-edge); pointer-events:none; opacity:0; animation:bead-reduced 1.5s linear; }
   @keyframes bead-reduced{ 0%, 33%, 66%, 100%{ opacity:0; } 8%, 22%, 41%, 55%, 74%, 88%{ opacity:1; } }
-  .ring-wheel .dhc-wheel-mod{ fill:var(--text-dim); }
+  .ring-wheel .dhc-wheel-mod, .ring-mod-svg .dhc-wheel-mod{ fill:var(--text-dim); }
   .dhc-wheel-dots{ fill:var(--text-dim); text-anchor:middle; dominant-baseline:central; opacity:.55; pointer-events:none; }
   .dhc-rib.is-back{ stroke-dasharray:3 3; opacity:.2; }
   .dhc-rim.is-now{ stroke:var(--text); stroke-width:1.8; opacity:1; }
@@ -3003,9 +3003,12 @@
   .sub-ctx-tick{ flex:none; width:14px; height:14px; fill:none; stroke:var(--accent); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .fs-menu-item[aria-checked="false"] .sub-ctx-tick{ visibility:hidden; }
   .fs-menu-item.is-tick-end > .sub-ctx-tick{ margin-inline-start:auto; }
-  /* A ring menu item's shortcut (Ctrl + h, Ctrl + w), at the right edge, before its tick. */
-  .ring-ctx-keys{ margin-inline-start:auto; padding-inline-start:24px; color:var(--text-dim); font-size:.85em; white-space:nowrap; }
+  /* A ring menu item's shortcut (Ctrl + h, Ctrl + w, …), at the right edge, before its tick (an
+     unseen one where the item has none), in a box of one width, its text at the box's start, so
+     the shortcuts all start at one place. */
+  .ring-ctx-keys{ margin-inline-start:auto; padding-inline-start:24px; box-sizing:content-box; min-width:4.2em; text-align:start; color:var(--text-dim); font-size:.85em; white-space:nowrap; }
   .fs-menu-item.is-tick-end > .ring-ctx-keys + .sub-ctx-tick{ margin-inline-start:8px; }
+  .sub-ctx-tick.is-spacer{ visibility:hidden; }
   /* On a desktop those switches live in that menu, not among the panel's
      controls. */
   :root:not(.is-mobile) #subgroups-list-panel .sub-ctls .check{ display:none; }
@@ -3702,7 +3705,7 @@
           <div class="check"><input type="checkbox" role="switch" id="layer-cindex"><label for="layer-cindex" data-i18n="cyclicGroups.formulaToggleCosetsShort">Subgroup-coset amount</label></div>
         </div>
         <div class="ring-head" id="ring-head"></div>
-        <div class="ring-wheel-host" id="ring-wheel-host" aria-hidden="true"><div class="ring-wheel-window" id="ring-wheel-window"><svg class="ring-wheel-svg" id="ring-wheel-svg" viewBox="0 0 760 760" focusable="false"><g id="ring-wheel-turn"></g></svg><svg class="ring-wheel-svg" id="ring-lit-svg" viewBox="0 0 760 760" focusable="false"><g id="ring-lit-turn"></g></svg></div></div>
+        <div class="ring-wheel-host" id="ring-wheel-host" aria-hidden="true"><div class="ring-wheel-window" id="ring-wheel-window"><svg class="ring-wheel-svg" id="ring-wheel-svg" viewBox="0 0 760 760" focusable="false"><g id="ring-wheel-turn"></g></svg><svg class="ring-wheel-svg" id="ring-lit-svg" viewBox="0 0 760 760" focusable="false"><g id="ring-lit-turn"></g></svg><svg class="ring-wheel-svg ring-mod-svg" id="ring-mod-svg" viewBox="0 0 760 760" focusable="false"><g id="ring-mod-turn"></g></svg></div></div>
         <div class="ring-frost-host" id="ring-frost-host" aria-hidden="true"><div class="ring-frost-window" id="ring-frost-window"><svg class="ring-frost-svg" id="ring-frost-svg" viewBox="0 0 760 760" focusable="false"><g id="ring-frost-turn"></g></svg></div></div>
         <div class="ring-paths-host" id="ring-paths-host" aria-hidden="true"><svg class="ring-paths-svg" id="ring-paths-svg" viewBox="0 0 760 760" focusable="false"><g id="ring-paths-turn" class="ring-paths"></g></svg></div>
         <div class="ring-paths-host" id="ring-combo-host" aria-hidden="true"><svg class="ring-paths-svg" id="ring-combo-svg" viewBox="0 0 760 760" focusable="false"><g id="ring-combo-turn" class="ring-combo"></g></svg></div>
@@ -4489,6 +4492,9 @@ var wheelHostEl = $('ring-wheel-host'), wheelWindowEl = $('ring-wheel-window'), 
 // Over it, in the same window, the cells a tap or a walk down lights
 // (putLitCell), in a layer of their own.
 var litLayerEl = $('ring-lit-svg'), litTurnEl = $('ring-lit-turn');
+// Over those, the wheel's % n while it is kept upright (placeWheelMod), in
+// a layer that never turns.
+var modLayerEl = $('ring-mod-svg'), modTurnEl = $('ring-mod-turn');
 var frostHostEl = $('ring-frost-host'), frostWindowEl = $('ring-frost-window'), frostLayerEl = $('ring-frost-svg'), frostTurnEl = $('ring-frost-turn'), wheelInRing = false;
 // The ring svg's view box mapped into its box in px (see syncWheelLayer),
 // and the card the blur's window lies on, in the ring's units.
@@ -8346,10 +8352,10 @@ function svgIcon(parts){
 // isomorphisms, nor has the ring's while a pane is open.
 var RING_CTX_ITEMS = [
   // The group's formula settings window (the pane's in the ring holding it).
-  { key: 'cyclicGroups.fsetMenu', icon: '\u2699', run: function(){ openFset(IS_ISOPANE ? 1 : 0); } },
+  { key: 'cyclicGroups.fsetMenu', icon: '\u2699', keys: 'cyclicGroups.fsetKeys', run: function(){ openFset(IS_ISOPANE ? 1 : 0); } },
   // The fixed logarithm's window, on either ring, ticked while it
   // is on (open, or minimized to the taskbar).
-  { key: 'cyclicGroups.flogMenu', icon: '\u33d2', on: function(){ return flogOn; }, run: function(){ openFlog(); } },
+  { key: 'cyclicGroups.flogMenu', icon: '\u33d2', keys: 'cyclicGroups.flogKeys', on: function(){ return flogOn; }, run: function(){ openFlog(); } },
   // The height mode (see setLiftMode), ticked while it is on.
   { key: 'cyclicGroups.liftMenu', icon: '\u21d5', keys: 'cyclicGroups.liftKeys', on: function(){ return liftMode; }, run: function(){ setLiftMode(!liftMode); } },
   { head: 'cyclicGroups.fsExport', key: 'cyclicGroups.exportPng', icon: '⤓', run: function(){ exportBtnEl.click(); } }
@@ -8397,6 +8403,11 @@ var ringCtxItems = RING_CTX_ITEMS.map(function(l){
     keys.setAttribute('data-i18n', l.keys);
     keys.textContent = translate(l.keys);
     item.appendChild(keys);
+    // Room for a tick where it has none, so its shortcut lines up with theirs.
+    if (!l.on){
+      item.classList.add('is-tick-end');
+      item.appendChild(svgEl('svg', { viewBox: '0 0 16 16', 'class': 'sub-ctx-tick is-spacer', 'aria-hidden': 'true', focusable: 'false' }));
+    }
   }
   if (l.on){
     item.setAttribute('role', 'menuitemcheckbox');
@@ -13562,12 +13573,12 @@ function syncWheelLayer(){
   var box = ringBox();
   wheelOrigin = [ox + box.cx * k, oy + box.cy * k];
   ss.transformOrigin = num(wheelOrigin[0]) + 'px ' + num(wheelOrigin[1]) + 'px';
-  ['left', 'top', 'width', 'height', 'transformOrigin'].forEach(function(k){ litLayerEl.style[k] = ss[k]; });
+  ['left', 'top', 'width', 'height', 'transformOrigin'].forEach(function(k){ litLayerEl.style[k] = ss[k]; modLayerEl.style[k] = ss[k]; });
   pathsLayerEl.style.transformOrigin = ss.transformOrigin;
   comboLayerEl.style.transformOrigin = ss.transformOrigin;
   frostLayerEl.style.transformOrigin = ss.transformOrigin;
   placeFrostWindow();
-  [wheelLayerEl, litLayerEl, frostLayerEl, pathsLayerEl, comboLayerEl].forEach(function(el){ if (el.getAttribute('viewBox') !== vbText) el.setAttribute('viewBox', vbText); });
+  [wheelLayerEl, litLayerEl, modLayerEl, frostLayerEl, pathsLayerEl, comboLayerEl].forEach(function(el){ if (el.getAttribute('viewBox') !== vbText) el.setAttribute('viewBox', vbText); });
 }
 // The wheel turned with the ring, by the compositor alone.
 function turnWheelLayer(angle){
@@ -13660,6 +13671,7 @@ function wheelIntoRing(ring){
   turnWheelLayer(0);
   if (parts.length) ring.insertBefore(parts.reduce(function(f, el){ f.appendChild(el); return f; }, document.createDocumentFragment()), ring.firstChild);
   wheelInRing = true;
+  placeWheelMod();
   placeFrostWindow();
 }
 function wheelOutOfRing(){
@@ -13676,6 +13688,7 @@ function wheelOutOfRing(){
   }
   var at = /rotate\((-?[\d.]+)/.exec(ring.getAttribute('transform') || '');
   turnWheelLayer(at ? +at[1] : 0);
+  placeWheelMod();
   placeFrostWindow();
 }
 // A copy of the ring svg for a picture of it (the PNG, the swap): the
@@ -13925,12 +13938,13 @@ function toggleRingWheelUpright(){
   if (drawn){ redrawRing(); mirrorToUrl(drawn.G); }
 }
 // Keep the % n in the centre readable at every turn: on (the default), the
-// wheel's % n, and the card's blurred copy of it, is turned back upright
-// each time the ring comes to rest; off, it turns with the wheel. It is set
-// at rest only, not on every frame of a turn, which would paint the
-// wheel's layer again at every frame (syncWheelMod, scheduled by
-// spinAngle). A link's wheelmodupright=1 or 0 says it for this load, ahead
-// of storage.
+// wheel's % n stays upright through every frame of every turn, taken out
+// of the wheel into a layer of its own that never turns (placeWheelMod), so
+// the wheel's layer still turns by the compositor alone; off, it turns with
+// the wheel. While a flip carries the wheel in the ring, and in the card's
+// blurred copy, it is turned back upright whenever the ring comes to rest
+// (syncWheelMod). A link's wheelmodupright=1 or 0 says it for this load,
+// ahead of storage.
 var RING_WHEEL_MOD_UPRIGHT_KEY = 'cyclic-groups-ring-wheel-mod-upright';
 var ringWheelModUpright = (function(){
   var w = new URLSearchParams(location.search).get('wheelmodupright');
@@ -13940,7 +13954,7 @@ var ringWheelModUpright = (function(){
 function toggleRingWheelModUpright(){
   ringWheelModUpright = !ringWheelModUpright;
   try { localStorage.setItem(RING_WHEEL_MOD_UPRIGHT_KEY, ringWheelModUpright ? '1' : '0'); } catch (e) { /* storage unavailable */ }
-  syncWheelMod();
+  placeWheelMod();
   if (drawn) mirrorToUrl(drawn.G);
 }
 // How far el is turned on screen: the rotations of its ancestors up to its
@@ -13972,6 +13986,23 @@ function syncWheelMod(){
     if (tf) mod.setAttribute('transform', tf);
     else mod.removeAttribute('transform');
   });
+}
+// The wheel's % n into the layer that never turns, while it is kept
+// upright and the wheel is in its own layer; else back in the wheel. A
+// wheel drawn afresh brings its own, which takes the held one's place; a
+// wheel kept through a turn has none, and the held one stays.
+function placeWheelMod(wheel){
+  var g = wheel || ringWheelG(), held = modTurnEl.firstChild, own = g && g.querySelector(':scope > .dhc-wheel-mod');
+  if (ringWheelModUpright && g && !wheelInRing && g.parentNode === wheelTurnEl){
+    if (own){
+      own.removeAttribute('transform');
+      modTurnEl.replaceChildren(own);
+    } else if (!held) modTurnEl.replaceChildren();
+  } else {
+    if (held && g && !own) g.appendChild(held);
+    modTurnEl.replaceChildren();
+  }
+  syncWheelMod();
 }
 // Once a turn has stopped for a moment.
 function scheduleWheelMod(){
@@ -14390,6 +14421,7 @@ function drawRingWheel(g, G, place, m, box, beadR){
   mod.textContent = translate('cyclicGroups.ringWheelMod', { n: N });
   g.appendChild(mod);
   refreshFrostWheel(g);
+  placeWheelMod(g);
 }
 // The wheel's bands, rings, wedge edges and numbers, each number turned
 // upright where it stands in g.
@@ -14958,6 +14990,18 @@ window.addEventListener('keydown', function(e){
   if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
   e.preventDefault();
   setLiftMode(!liftMode);
+});
+// Ctrl + S opens and closes the formula settings window (the pane's in the
+// ring holding it), and Ctrl + L the fixed logarithm's (a minimized one
+// opens again), once the ring is up, in place of the browser's Save and
+// address bar.
+window.addEventListener('keydown', function(e){
+  if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || (e.code !== 'KeyS' && e.code !== 'KeyL')) return;
+  if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
+  e.preventDefault();
+  if (e.code === 'KeyS') toggleFset(IS_ISOPANE ? 1 : 0);
+  else if (flogOn && flogOpen) closeFlog();
+  else openFlog();
 });
 function setLiftMode(on){
   liftMode = on;
@@ -16965,7 +17009,7 @@ function redrawRing(){
   else if (turning) spinAngle(turning.swept);
   else if (autoAngle) spinAngle(autoAngle);
   else syncDirAxis();
-  if (!spin && !turning) syncWheelMod();
+  placeWheelMod();
 }
 function setPreview(g){
   if (g === preview || !drawn || coset) return;
@@ -28843,9 +28887,9 @@ function portableFont(resolved){
 // an opaque background in the page's own background color.
 function snapshotRing(){
   // The wheel's layer is baked as the ring is, then put back in the copy.
-  var clone = ringSvgEl.cloneNode(true), wheelCopy = wheelTurnEl.cloneNode(true), frostCopy = frostTurnEl.cloneNode(true), pathsCopy = pathsTurnEl.cloneNode(true), comboCopy = comboTurnEl.cloneNode(true);
-  var liveNodes = Array.prototype.slice.call(ringSvgEl.querySelectorAll('*')).concat(Array.prototype.slice.call(wheelTurnEl.querySelectorAll('*')), Array.prototype.slice.call(frostTurnEl.querySelectorAll('*')), Array.prototype.slice.call(pathsTurnEl.querySelectorAll('*')), Array.prototype.slice.call(comboTurnEl.querySelectorAll('*')));
-  var cloneNodes = Array.prototype.slice.call(clone.querySelectorAll('*')).concat(Array.prototype.slice.call(wheelCopy.querySelectorAll('*')), Array.prototype.slice.call(frostCopy.querySelectorAll('*')), Array.prototype.slice.call(pathsCopy.querySelectorAll('*')), Array.prototype.slice.call(comboCopy.querySelectorAll('*')));
+  var clone = ringSvgEl.cloneNode(true), wheelCopy = wheelTurnEl.cloneNode(true), modCopy = modTurnEl.cloneNode(true), frostCopy = frostTurnEl.cloneNode(true), pathsCopy = pathsTurnEl.cloneNode(true), comboCopy = comboTurnEl.cloneNode(true);
+  var liveNodes = Array.prototype.slice.call(ringSvgEl.querySelectorAll('*')).concat(Array.prototype.slice.call(wheelTurnEl.querySelectorAll('*')), Array.prototype.slice.call(frostTurnEl.querySelectorAll('*')), Array.prototype.slice.call(pathsTurnEl.querySelectorAll('*')), Array.prototype.slice.call(comboTurnEl.querySelectorAll('*')), Array.prototype.slice.call(modTurnEl.querySelectorAll('*')));
+  var cloneNodes = Array.prototype.slice.call(clone.querySelectorAll('*')).concat(Array.prototype.slice.call(wheelCopy.querySelectorAll('*')), Array.prototype.slice.call(frostCopy.querySelectorAll('*')), Array.prototype.slice.call(pathsCopy.querySelectorAll('*')), Array.prototype.slice.call(comboCopy.querySelectorAll('*')), Array.prototype.slice.call(modCopy.querySelectorAll('*')));
   for (var i = 0; i < liveNodes.length; i++){
     var resolved = getComputedStyle(liveNodes[i]);
     for (var p = 0; p < PAINT_PROPS.length; p++){
@@ -28865,6 +28909,12 @@ function snapshotRing(){
     while (comboCopy.lastChild) cloneRing.insertBefore(comboCopy.lastChild, cloneRing.firstChild);
     while (pathsCopy.lastChild) cloneRing.insertBefore(pathsCopy.lastChild, cloneRing.firstChild);
     while (frostCopy.lastChild) cloneRing.insertBefore(frostCopy.lastChild, cloneRing.firstChild);
+    // The upright % n just over the wheel, turned back by the ring's turn.
+    var ringTurn = /rotate\((-?[\d.]+)/.exec(cloneRing.getAttribute('transform') || '');
+    while (modCopy.lastChild){
+      var modEl = cloneRing.insertBefore(modCopy.lastChild, cloneRing.firstChild);
+      if (ringTurn && +ringTurn[1]) modEl.setAttribute('transform', 'rotate(' + num(-ringTurn[1]) + ' ' + modEl.getAttribute('x') + ' ' + modEl.getAttribute('y') + ')');
+    }
     while (wheelCopy.lastChild) cloneRing.insertBefore(wheelCopy.lastChild, cloneRing.firstChild);
   }
   // The image holds the whole square with the captions' plain-text twins,
