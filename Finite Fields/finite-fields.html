@@ -9553,7 +9553,7 @@ fsetCtxEl.addEventListener('keydown', function(e){
 // the window staying opaque even where it lies over the ring.
 var winCtxEl = $('win-ctx'), winCtxReturn = null;
 // The bottom panel keeps its card solid the same way, from its own menu.
-function solidables(){ return ringWins().concat([subgroupsPanelEl]); }
+function solidables(){ return ringWins().filter(function(el){ return el !== subgroupsPanelEl; }).concat([subgroupsPanelEl]); }
 function syncSolidWins(){
   solidables().forEach(function(el){ el.classList.toggle('is-solid', state.solidWins.indexOf(el.id) !== -1); });
 }
@@ -9585,8 +9585,10 @@ winCtxEl.addEventListener('keydown', function(e){
 // Heard before the windows' own menus, which their bodies keep.
 document.addEventListener('contextmenu', function(e){
   if (IS_MOBILE) return;
-  var head = e.target.closest && e.target.closest('.lap-key-head'), win = head && head.parentElement;
-  if (!win || ringWins().indexOf(win) === -1) return;
+  // The subgroups window's head is its panel's, and its frame, the edge
+  // round its list, opens the menu too.
+  var head = e.target.closest && e.target.closest('.lap-key-head, .sub-win > .panel-head'), win = head ? head.parentElement : e.target === subgroupsPanelEl ? subgroupsPanelEl : null;
+  if (!win || ringWins().indexOf(win) === -1 || (e.target.closest && e.target.closest('button'))) return;
   e.preventDefault();
   e.stopPropagation();
   openWinCtx(win, ptX(e), ptY(e));
@@ -11316,7 +11318,7 @@ function syncSplit(){
     if (!floating){
       if (subWin) subWin.sized = subgroupsPanelEl.style.width ? { w: parseFloat(subgroupsPanelEl.style.width), h: parseFloat(subgroupsPanelEl.style.height) } : null;
       ['translate', 'width', 'height', 'max-height'].forEach(function(p){ subgroupsPanelEl.style.removeProperty(p); });
-      subgroupsPanelEl.classList.remove('is-sized');
+      subgroupsPanelEl.classList.remove('is-sized', 'is-on-ring');
     }
     else if (subWin){
       if (subWin.sized) subWin.size(subWin.sized.w, subWin.sized.h);
@@ -11324,6 +11326,7 @@ function syncSplit(){
     }
   }
   subgroupsPanelEl.hidden = floating && !subWinOpen;
+  if (floating) syncRingOverlapSoon();
   // The strip opens for a docked Cayley table too, the list closed or not.
   var cayleyIn = syncCayleyDock();
   splitPaneSlotEl.hidden = true;
@@ -13705,7 +13708,9 @@ function syncRingOverlap(){
 // there as the main area's controls are, frosted while the pointer or the
 // focus is in it; off the ring, it is as ever.
 var winHeld = null;
-function ringWins(){ return [polyPlotEl, cayleyEl, $('dh-plot'), $('dhc-plot'), $('pizza-plot'), $('fset-win-0'), $('fset-win-1'), $('flog-win'), $('combine-win')].filter(Boolean); }
+// The subgroups list is one of them while it floats (sub-win), not under
+// the ring or on the page.
+function ringWins(){ return [polyPlotEl, cayleyEl, $('dh-plot'), $('dhc-plot'), $('pizza-plot'), $('fset-win-0'), $('fset-win-1'), $('flog-win'), $('combine-win'), subgroupsPanelEl.classList.contains('sub-win') ? subgroupsPanelEl : null].filter(Boolean); }
 function syncWinsOnRing(over){
   ringWins().forEach(function(w){
     w.classList.toggle('is-on-ring', !w.hidden && !w.classList.contains('is-docked') && !w.classList.contains('is-docked-foot') && over(boxOf(w)));
