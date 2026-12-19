@@ -1132,6 +1132,7 @@
       fsExport: 'Export',
       fsNotice: 'Notice',
       fsClose: 'Close {name}',
+      fsClosePane: 'Close Finite Group {group}',
       genExpTitle: 'Element expression reference table',
       genExpOpenTitle: 'Show the element expressions',
       subMoreBelow: { one: '+{count} more row', other: '+{count} more rows' },
