@@ -3003,7 +3003,7 @@
   .sub-ctx-tick{ flex:none; width:14px; height:14px; fill:none; stroke:var(--accent); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .fs-menu-item[aria-checked="false"] .sub-ctx-tick{ visibility:hidden; }
   .fs-menu-item.is-tick-end > .sub-ctx-tick{ margin-inline-start:auto; }
-  /* A ring menu item's shortcut (Ctrl + h), at the right edge, before its tick. */
+  /* A ring menu item's shortcut (Ctrl + h, Ctrl + w), at the right edge, before its tick. */
   .ring-ctx-keys{ margin-inline-start:auto; padding-inline-start:24px; color:var(--text-dim); font-size:.85em; white-space:nowrap; }
   .fs-menu-item.is-tick-end > .ring-ctx-keys + .sub-ctx-tick{ margin-inline-start:8px; }
   /* On a desktop those switches live in that menu, not among the panel's
@@ -11866,9 +11866,17 @@ function syncWheelCtx(on){
     item.setAttribute('aria-expanded', 'true');
     ringCopyEl.hidden = false;
     ringCopyEl.setAttribute('aria-label', item.children[1].textContent);
-    var tick = function(key, now, run){
+    // keys: its keyboard shortcut's key, shown at the right edge, before the tick.
+    var tick = function(key, now, run, keys){
       var t = menuTick('menuitemcheckbox', translate(key), now, function(){ setRingCtx(false); run(); });
       t.classList.add('is-tick-end');
+      if (keys){
+        var hint = t.appendChild(document.createElement('span'));
+        hint.className = 'ring-ctx-keys';
+        hint.setAttribute('aria-hidden', 'true');
+        hint.setAttribute('data-i18n', keys);
+        hint.textContent = translate(keys);
+      }
       t.appendChild(t.firstChild);
       return t;
     };
@@ -11878,7 +11886,7 @@ function syncWheelCtx(on){
       sep.setAttribute('role', 'separator');
       return sep;
     };
-    var rows = [tick('cyclicGroups.ringWheelShow', ringWheelOn, toggleRingWheel)];
+    var rows = [tick('cyclicGroups.ringWheelShow', ringWheelOn, toggleRingWheel, 'cyclicGroups.ringWheelKeys')];
     if (ringWheelShown(drawn.G)){
       rows.push(tick('cyclicGroups.ringWheelUpright', ringWheelUpright, toggleRingWheelUpright), rule(), wheelThickRow());
     }

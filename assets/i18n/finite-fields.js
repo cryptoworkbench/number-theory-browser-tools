@@ -541,6 +541,7 @@
       dhCylWheelMod: '% {n}',
       dhCylWheelRaw: 'Show raw results before reduction',
       ringWheelShow: 'Show the congruence wheel',
+      ringWheelKeys: 'Ctrl + w',
       ringWheelUpright: 'Keep the numbers readable at every turn',
       combineCardDetach: 'Detach into a window',
       combineCardDock: 'Put it back in its place under the ring',
