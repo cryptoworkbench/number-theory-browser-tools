@@ -811,6 +811,7 @@
       layerBackward: 'Disable backwards path',
       layerPaths: 'Subgroup paths',
       resizeTitle: 'Drag to resize; double-click to reset',
+      splitGripTitle: 'Drag to resize, double-click to maximize',
       dirLabel: 'Forward direction',
       dirToggleCw: 'Forward direction: clockwise. Click for counterclockwise',
       dirToggleCcw: 'Forward direction: counterclockwise. Click for clockwise',
