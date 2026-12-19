@@ -304,8 +304,6 @@
       subExprFollow: 'Follow expression slider',
       subExprFollowTitle: "Select the row of the expression slider's generator, so G follows the slider",
       subExprSort: 'Follow the Sort dropdown',
-      splitOpen: 'Open bottom-panel',
-      splitClose: 'Close bottom-panel',
       subRowGcd: { one: 'The GCD of {e} with {n} is {gcd}. So the subgroup has {count} element. {n} / GCD({n}, {e}) = {count}', other: 'The GCD of {e} with {n} is {gcd}. So the subgroup has {count} elements. {n} / GCD({n}, {e}) = {count}' },
       isoAskYes: 'Yes',
       isoAskNo: 'No',
