@@ -1322,7 +1322,7 @@
       genInWhole: '∈ == ⊆ ⇔ {g} is a generator/primitive root of the group {group}',
       genInProper: '∈ != ⊆ ⇔ {g} is NOT a generator/primitive root of the group {group}',
       genSwitch: 'Show the subgroup',
-      unitsSwitch: 'Mark the units, the members of the multiplicative group, with a red halo',
+      unitsSwitch: 'Hybrid mode: study the additive and multiplicative group with this modulus at the same time. The units (members of the multiplicative group) get marked by a red halo.',
       bezoutItem: 'Calculate Bezout identity',
       bezoutNoArrange: 'Only with the beads in sequence: arranged by the generator 1 or by {last}',
       bezoutZero: 'Adding 0 never leaves 0, so there is nothing to search for',
