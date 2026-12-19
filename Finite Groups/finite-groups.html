@@ -1431,6 +1431,25 @@
   .ring-wheel-lit.is-out{ opacity:0; }
   .ring-wheel-lit.is-passed{ opacity:0; transition-duration:.15s; }
   @keyframes ring-wheel-lit{ from{ opacity:0; } }
+  /* The Bezout search on the wheel: the run of cells just added in blue,
+     the cell reached stronger, and the destination, the cell holding the
+     gcd, in yellow from the start. When the blue cell reached comes to
+     rest on the yellow one, the meeting is green, as a and b's result is. */
+  .ring-wheel-lit.is-bezout > path{ fill:color-mix(in srgb, var(--accent) 36%, transparent); }
+  .ring-wheel-lit.is-bezout.is-head > path{ fill:color-mix(in srgb, var(--accent) 78%, transparent); }
+  .ring-wheel-lit.is-bezout-dest > path{ fill:color-mix(in srgb, var(--role-active) 62%, transparent); }
+  .ring-wheel-lit.is-bezout-meet > path{ fill:color-mix(in srgb, var(--role-result) 70%, transparent); }
+  /* Its overlay: x and y so far, and what they add up to. */
+  .bezout-card{ position:absolute; left:30px; top:50%; transform:translateY(-50%); z-index:2; display:grid; grid-template-columns:auto auto; column-gap:18px; row-gap:6px; align-items:baseline; max-width:300px; padding:12px 14px; border:1px solid var(--panel-border); border-radius:10px; background:var(--surface); color:var(--text); font-size:.86rem; line-height:1.35; }
+  .bezout-card[hidden]{ display:none; }
+  .bezout-card > p{ margin:0; grid-column:1 / -1; }
+  .bezout-card > .bezout-head{ color:var(--text-dim); }
+  .bezout-card > .bezout-x, .bezout-card > .bezout-y{ grid-column:auto; font-size:1.5rem; font-variant-numeric:tabular-nums; color:var(--accent); }
+  .bezout-card > .bezout-sum{ font-size:1.05rem; font-variant-numeric:tabular-nums; }
+  .bezout-card > .bezout-goal{ padding-left:8px; border-left:4px solid var(--role-active); color:var(--text-dim); }
+  .bezout-card.is-done > .bezout-goal{ color:var(--text); }
+  .bezout-card > .bezout-close{ grid-column:1 / -1; justify-self:end; padding:3px 10px; border:1px solid var(--panel-border); border-radius:6px; background:transparent; color:var(--text-dim); font:inherit; cursor:pointer; }
+  .bezout-card > .bezout-close:hover{ color:var(--text); }
   /* The reduced bead's halo flashes three times, then is gone. */
   .bead-reduced{ fill:none; stroke:var(--pointer-edge); pointer-events:none; opacity:0; animation:bead-reduced 1.5s linear; }
   @keyframes bead-reduced{ 0%, 33%, 66%, 100%{ opacity:0; } 8%, 22%, 41%, 55%, 74%, 88%{ opacity:1; } }
@@ -12187,6 +12206,24 @@ function syncDhCtx(on, bead){
     if (drawn && drawn.G.els.indexOf(bead) !== -1) pickGen(bead);
   });
   ringCtxEl.insertBefore(set.item, head);
+  // Calculate Bezout identity: the search for gcd(bead, n) on the wheel
+  // (startBezout), with the beads in sequence and for a bead other than 0;
+  // in ℤ/nℤ under addition only.
+  if (G.mode === 'additive' && !state.ec){
+    var bz = ctxItem('menuitem', translate('cyclicGroups.bezoutItem'));
+    bz.mark.textContent = '\u2261';
+    bz.item.classList.add('ring-ctx-dh');
+    if (!bezoutFits(G) || bead % G.n === 0){
+      bz.item.disabled = true;
+      bz.item.title = bezoutFits(G) ? translate('cyclicGroups.bezoutZero') : translate('cyclicGroups.bezoutNoArrange', { last: String(G.n - 1) });
+    }
+    bz.item.addEventListener('pointerenter', function(){ setRingCopy(null); });
+    bz.item.addEventListener('click', function(){
+      setRingCtx(false);
+      if (drawn && drawn.G.els.indexOf(bead) !== -1) startBezout(bead);
+    });
+    ringCtxEl.insertBefore(bz.item, head);
+  }
   // Export subgroup ⟨x⟩: the bead's own line of the group's subgroup list
   // (subExports), copied or downloaded alone.
   var ex = subExports[0], at = ex && ex.G.key === G.key && ex.gens ? ex.gens.indexOf(bead) : -1;
@@ -13657,6 +13694,7 @@ function ringRawChosen(){
 }
 function toggleRingWheel(){
   ringWheelOn = !ringWheelOn;
+  if (!ringWheelOn) stopBezout();
   if (ringWheelOn && !ringRawChosen()) Object.keys(RING_RAW).forEach(function(path){
     ringRawOn[path] = true;
     try { localStorage.setItem(RING_RAW[path].key, '1'); } catch (e) { /* storage unavailable */ }
@@ -14084,6 +14122,10 @@ function drawRingWheel(g, G, place, m, box, beadR){
     c.el.classList.add('is-kept');
     putLitCell(g, c.el);
   });
+  if (bezout){
+    if (G.n !== bezout.n || !bezoutFits(G)) stopBezout();
+    else syncBezoutCells(true);
+  }
   var mod = svgEl('text', { 'class': 'dhc-wheel-mod', x: box.cx, y: box.cy, 'font-size': num(box.R * 0.12) });
   mod.textContent = translate('cyclicGroups.ringWheelMod', { n: N });
   g.appendChild(mod);
@@ -14293,6 +14335,144 @@ function walkWheelCell(x, j, at){
     setTimeout(function(){ light(k - 1); }, Math.max(0, t0 + (j - k + 1) * step - performance.now()));
   };
   light(j);
+}
+
+/* ---------- the Bezout identity, searched on the congruence wheel ---------- */
+
+// Calculate Bezout identity, in a bead's menu: x · a + y · n = gcd(a, n),
+// found by walking the wheel. From 0, a cells light one after another
+// along the ring (x goes up by one); a run that passes n − 1 goes on in the
+// second ring, and from there the lit cell drops a ring towards the centre
+// (y goes down by one), which takes n off. So on until the lit cell is the
+// one holding gcd(a, n), the destination, tinted from the start. Only with
+// the beads in sequence (arranged by the generator 1 or by n − 1), where
+// consecutive numbers are neighbours on the wheel.
+// bezout: the modulus n, the bead a, d = gcd(a, n), x and y so far, and the
+// run on show, the cells from + 1 … to (unreduced numbers).
+var bezout = null, bezoutRun = 0, bezoutLit = {}, bezoutEl = null;
+function bezoutFits(G){
+  if (!G || G.mode !== 'additive') return false;
+  var seq = arrangement(G), n = G.n;
+  return seq.every(function(x, i){ return x === i; }) || seq.every(function(x, i){ return x === (n - i) % n; });
+}
+// The cells lit for it, brought in line with the search: those no longer
+// wanted fade, new ones light; reshape lays every one of them again, on a
+// wheel drawn anew.
+function syncBezoutCells(reshape){
+  var g = ringWheelG(), want = {}, b = bezout;
+  if (b && g && g.cells){
+    // The cell reached at rest on the destination: one green cell, the two met.
+    var met = !b.moving && b.to === b.d;
+    want.d = { v: b.d, cls: met ? 'is-bezout-meet' : 'is-bezout-dest' };
+    for (var v = b.from + 1; v < b.to; v++) want['v' + v] = { v: v, cls: 'is-bezout' };
+    if (b.to > 0 && !met) want['v' + b.to] = { v: b.to, cls: 'is-bezout is-head' };
+  }
+  Object.keys(bezoutLit).forEach(function(key){
+    if (want[key]) return;
+    var el = bezoutLit[key], use = el.litUse;
+    delete bezoutLit[key];
+    el.classList.add('is-passed');
+    setTimeout(function(){ dropLitCell(el, use); }, 200);
+  });
+  Object.keys(want).forEach(function(key){
+    var w = want[key], el = bezoutLit[key], fresh = !el, cls = 'ring-wheel-lit ' + w.cls;
+    if (!fresh && !reshape){
+      if (el.getAttribute('class').replace(' is-kept', '') !== cls) el.setAttribute('class', cls + ' is-kept');
+      return;
+    }
+    if (fresh) el = takeLitCell();
+    if (!litWheelCell(g, w.v % b.n, Math.floor(w.v / b.n), el)){
+      dropLitCell(el);
+      delete bezoutLit[key];
+      return;
+    }
+    el.setAttribute('class', cls + (fresh ? '' : ' is-kept'));
+    putLitCell(g, el);
+    bezoutLit[key] = el;
+  });
+}
+// The overlay keeping track of x and y, over the ring's left side.
+function bezoutCard(){
+  if (bezoutEl) return bezoutEl;
+  bezoutEl = document.createElement('div');
+  bezoutEl.className = 'bezout-card';
+  bezoutEl.setAttribute('role', 'status');
+  ['bezout-head', 'bezout-x', 'bezout-y', 'bezout-sum', 'bezout-goal'].forEach(function(cls){
+    var p = document.createElement('p');
+    p.className = cls;
+    bezoutEl.appendChild(p);
+  });
+  var close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'bezout-close';
+  close.addEventListener('click', stopBezout);
+  bezoutEl.appendChild(close);
+  $('combine-key').parentNode.appendChild(bezoutEl);
+  return bezoutEl;
+}
+function renderBezoutCard(){
+  if (!bezoutEl) return;
+  bezoutEl.hidden = !bezout;
+  if (!bezout) return;
+  var b = bezout, minus = function(v){ return v < 0 ? '\u2212' + (-v) : String(v); };
+  var p = bezoutEl.children, named = { a: String(b.a), n: String(b.n), d: String(b.d) };
+  p[0].textContent = translate('cyclicGroups.bezoutHead', named);
+  p[1].textContent = translate('cyclicGroups.bezoutX', { x: String(b.x) });
+  p[2].textContent = translate('cyclicGroups.bezoutY', { y: minus(b.y) });
+  p[3].textContent = translate('cyclicGroups.bezoutSum', { x: String(b.x), a: named.a, y: b.y < 0 ? '(' + minus(b.y) + ')' : String(b.y), n: named.n, v: String(b.x * b.a + b.y * b.n) });
+  p[4].textContent = translate(b.done ? 'cyclicGroups.bezoutDone' : 'cyclicGroups.bezoutGoal', named);
+  bezoutEl.classList.toggle('is-done', b.done);
+  p[5].textContent = translate('cyclicGroups.bezoutClose');
+}
+function stopBezout(){
+  ++bezoutRun;
+  if (!bezout) return;
+  bezout = null;
+  syncBezoutCells();
+  renderBezoutCard();
+}
+function startBezout(a){
+  var G = drawn && drawn.G;
+  if (!G || !bezoutFits(G) || a % G.n === 0) return;
+  stopBezout();
+  var b = bezout = { n: G.n, a: a, d: gcd(a, G.n), x: 0, y: 0, from: 0, to: 0, moving: false, done: false };
+  var run = ++bezoutRun, ms = clamp(Math.round(1400 / a), 30, 160);
+  var later = function(fn, t){ setTimeout(function(){ if (run === bezoutRun) fn(); }, t); };
+  // a more cells, one at a time; then x counts the addition.
+  var add = function(){
+    var end = b.to + b.a;
+    b.from = b.to;
+    b.moving = true;
+    var tick = function(){
+      b.to++;
+      if (b.to >= end) b.moving = false;
+      syncBezoutCells();
+      if (b.to < end){ later(tick, ms); return; }
+      b.x++;
+      renderBezoutCard();
+      later(b.to >= b.n ? reduce : settle, 800);
+    };
+    later(tick, ms);
+  };
+  // From the second ring the lit cell drops to the first: n less, y one down.
+  var reduce = function(){
+    b.to -= b.n;
+    b.from = b.to;
+    b.y--;
+    syncBezoutCells();
+    renderBezoutCard();
+    later(settle, 800);
+  };
+  var settle = function(){
+    if (b.to !== b.d){ add(); return; }
+    b.done = true;
+    renderBezoutCard();
+  };
+  bezoutCard();
+  renderBezoutCard();
+  if (!ringWheelOn) toggleRingWheel();
+  syncBezoutCells();
+  later(add, 700);
 }
 
 // Ctrl + R asks for a number to reduce in this ring's modular arithmetic:
