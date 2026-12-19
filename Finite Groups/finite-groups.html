@@ -563,6 +563,15 @@
   .subgroup-row.is-merged{ display:flex; justify-content:space-between; align-items:baseline; gap:6px 32px; }
   .subgroup-row.is-merged > .sub-row-l{ flex:0 1 auto; min-width:0; text-align:left; }
   .subgroup-row.is-merged > .sub-row-r{ flex:0 1 auto; min-width:0; margin-left:auto; text-align:right; }
+  /* Merged, each side keeps its columns as a single group's row does: the
+     left side's wrapped lines start under its first member, its head
+     hanging left of them; the right side, mirrored, ends every line under
+     its last member, its tail (= ⟨h⟩) hanging right of them (--sub-hang-l,
+     --sub-hang-r, measured by hangSubRows). */
+  .subgroup-row.is-merged > .sub-row-l{ padding-left:var(--sub-hang-l, 0px); text-indent:calc(-1 * var(--sub-hang-l, 0px)); }
+  .subgroup-row.is-merged > .sub-row-l > *{ text-indent:0; }
+  .subgroup-row.is-merged > .sub-row-r{ padding-right:var(--sub-hang-r, 0px); }
+  .subgroup-row.is-merged > .sub-row-r > .sub-row-tail{ margin-right:calc(-1 * var(--sub-hang-r, 0px)); }
   :root.is-sub-merged .fs-win-body.is-ring:is(.has-iso-pane, .iso-pane:not([hidden])):has(> .ring-split:not([hidden])){ grid-template-rows:auto auto auto auto auto auto minmax(0, var(--ring-fr, 1fr)) auto minmax(0, var(--split-fr, 1fr)) auto; grid-template-areas:"ctl ctl ctl pane" "arr arr arr pane" "gen gen gen pane" "iso iso iso pane" "pad pad pad pane" "head head head pane" "ring ring ring pane" "expr expr expr pane" "split split split split" "foot foot foot foot" "gx gx gx gxr"; }
   :root.is-sub-merged.is-iso-one-legend .fs-win-body.is-ring:is(.has-iso-pane, .iso-pane:not([hidden])):has(> .ring-split:not([hidden])){ grid-template-rows:auto auto auto auto auto auto minmax(0, var(--ring-fr, 1fr)) auto minmax(0, var(--split-fr, 1fr)) auto auto auto; grid-template-areas:"ctl ctl ctl pane" "arr arr arr pane" "gen gen gen pane" "iso iso iso pane" "pad pad pad pane" "head head head pane" "ring ring ring pane" "expr expr expr pane" "split split split split" "foot foot foot foot" "gx gx gx gxr" "lgd lgd lgd lgd"; }
   :root.is-sub-merged.is-iso-two-legends .fs-win-body.is-ring:is(.has-iso-pane, .iso-pane:not([hidden])):has(> .ring-split:not([hidden])){ grid-template-rows:auto auto auto auto auto auto minmax(0, var(--ring-fr, 1fr)) auto minmax(0, var(--split-fr, 1fr)) auto auto auto; grid-template-areas:"ctl ctl ctl pane" "arr arr arr pane" "gen gen gen pane" "iso iso iso pane" "pad pad pad pane" "head head head pane" "ring ring ring pane" "expr expr expr pane" "split split split split" "foot foot foot foot" "gx gx gx gxr" "lgdl lgdl lgdl lgdr"; }
@@ -23355,20 +23364,28 @@ function renderSubgroups(G){
   finishSubRows(G, hadFocus);
 }
 // Each row's hanging indent: how far its first member starts from its head's
-// left edge, so a wrapped set's later lines start under that member. Read
-// for every row first, then written, and left alone while the list is not
-// laid out (measured again when it comes back: syncSplit).
+// left edge, so a wrapped set's later lines start under that member. A
+// merged row hangs each side: the left as a single row, the right mirrored,
+// by its tail's width, so its lines end under its last member. Read for
+// every row first, then written, and left alone while the list is not laid
+// out (measured again when it comes back: syncSplit).
+function headHang(head, first){
+  if (!head || !first) return 0;
+  var a = boxOf(head), b = boxOf(first);
+  // A first member already pushed to a line of its own tells nothing.
+  return b.left > a.left && b.top < a.bottom ? b.left - a.left : a.width;
+}
 function hangSubRows(){
+  if (!subgroupsEl.offsetParent) return;
   var rows = Array.prototype.slice.call(subgroupsEl.querySelectorAll('.subgroup-row:not(.is-merged)'));
-  if (!rows.length || !subgroupsEl.offsetParent) return;
-  var hangs = rows.map(function(row){
-    var head = row.children[0], first = row.children[1];
-    if (!head || !first) return 0;
-    var a = boxOf(head), b = boxOf(first);
-    // A first member already pushed to a line of its own tells nothing.
-    return b.left > a.left && b.top < a.bottom ? b.left - a.left : a.width;
-  });
+  var lefts = Array.prototype.slice.call(subgroupsEl.querySelectorAll('.subgroup-row.is-merged > .sub-row-l'));
+  var tails = Array.prototype.slice.call(subgroupsEl.querySelectorAll('.subgroup-row.is-merged > .sub-row-r > .sub-row-tail'));
+  var hangs = rows.map(function(row){ return headHang(row.children[0], row.children[1]); });
+  var hangsL = lefts.map(function(side){ return headHang(side.children[0], side.children[1]); });
+  var hangsR = tails.map(function(tail){ return boxOf(tail).width; });
   rows.forEach(function(row, i){ row.style.setProperty('--sub-hang', num(hangs[i]) + 'px'); });
+  lefts.forEach(function(side, i){ side.parentNode.style.setProperty('--sub-hang-l', num(hangsL[i]) + 'px'); });
+  tails.forEach(function(tail, i){ tail.parentNode.parentNode.style.setProperty('--sub-hang-r', num(hangsR[i]) + 'px'); });
 }
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(hangSubRows);
 // The pieces renderSubgroups and renderMergedSubgroups share. A redraw with
@@ -23489,7 +23506,7 @@ function renderMergedSubgroups(G){
         if (i === 0) parts.unshift(mo('{', true));
         right.appendChild(mInline(mrow.apply(null, parts), (i === 0 ? '{' : '') + hfr.p(y) + (end ? '}' : ', ')));
       }, function(){ right.appendChild(gapMath(false)); });
-      right.appendChild(mInline(mrow(mo('='), angle(rightMath(g, hfl.r(phi(g))))), ' = ⟨' + hfl.p(phi(g)) + '⟩'));
+      right.appendChild(mInline(mrow(mo('='), angle(rightMath(g, hfl.r(phi(g))))), ' = ⟨' + hfl.p(phi(g)) + '⟩')).classList.add('sub-row-tail');
     }
     // Each side's tooltip follows that side's own way of writing its
     // generating element.
@@ -23503,6 +23520,7 @@ function renderMergedSubgroups(G){
     li.appendChild(row);
     subgroupsEl.appendChild(li);
   });
+  hangSubRows();
   if (subWin && subgroupsPanelEl.classList.contains('sub-win')) subWin.fit();
   finishSubRows(G, hadFocus);
 }
@@ -23586,7 +23604,7 @@ function renderMirroredSubgroups(G){
       if (i === 0) parts.unshift(mo('{', true));
       right.appendChild(mInline(mrow.apply(null, parts), (i === 0 ? '{' : '') + hfr.p(x) + (end ? '}' : ', ')));
     }, function(){ right.appendChild(gapMath(false)); });
-    right.appendChild(mInline(mrow(mo('='), angle(rightMath(y, hfl.r(y)))), ' = ⟨' + hfl.p(y) + '⟩'));
+    right.appendChild(mInline(mrow(mo('='), angle(rightMath(y, hfl.r(y)))), ' = ⟨' + hfl.p(y) + '⟩')).classList.add('sub-row-tail');
     var plainTips = !subFormulaOn();
     var tipL = plainTips && s && subRowGcdTitle(G, lg === null ? null : exprLog(G, lg), psi(y));
     var tipR = plainTips && subRowGcdTitle(H, hl === null ? null : exprLog(H, hl), y);
@@ -23607,6 +23625,7 @@ function renderMirroredSubgroups(G){
     li.appendChild(btn);
     subgroupsEl.appendChild(li);
   });
+  hangSubRows();
   syncRowPaths(G);
   syncSubFormula(G);
   syncGenExp(G);
