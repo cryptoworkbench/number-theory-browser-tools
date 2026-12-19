@@ -12461,7 +12461,7 @@ function syncSubDock(){
 function syncSplit(){
   ringSplitEl.hidden = !dockPanel.syncAll();
   // Again once the strip has settled into its new layout.
-  if (!ringSplitEl.hidden){ dockPanel.fitAll(); requestAnimationFrame(dockPanel.fitAll); }
+  if (!ringSplitEl.hidden){ dockPanel.fitAll(); requestAnimationFrame(function(){ dockPanel.fitAll(); fitSplitHeightSoon(); }); }
   syncExprSide();
   postIsoShared(false);
 }
@@ -12742,7 +12742,19 @@ function splitGrowRoom(){
     Array.prototype.forEach.call(sc.children, function(c){ if (c.offsetHeight) end = Math.max(end, boxOf(c).bottom); });
     if (end === -Infinity) return;
     var pb = parseFloat(getComputedStyle(sc).paddingBottom) || 0;
-    grow = Math.max(grow, end + (sc.scrollTop + pb) * k - (b.top + (sc.clientTop + sc.clientHeight) * k));
+    // The room its window keeps unused under its parts (a short table in a
+    // window stretched to the panel's foot) is room the panel can give up.
+    var item = sc, slack = 0;
+    while (item.parentNode && item.parentNode !== ringSplitEl) item = item.parentNode;
+    if (item.parentNode === ringSplitEl){
+      var ib = boxOf(item), ics = getComputedStyle(item), ik = item.offsetHeight ? ib.height / item.offsetHeight : 1, low = -Infinity;
+      Array.prototype.forEach.call(item.children, function(c){
+        if (!c.offsetHeight || /^(absolute|fixed)$/.test(getComputedStyle(c).position)) return;
+        low = Math.max(low, boxOf(c).bottom);
+      });
+      if (low !== -Infinity) slack = Math.max(0, ib.bottom - ((parseFloat(ics.paddingBottom) || 0) + (parseFloat(ics.borderBottomWidth) || 0)) * ik - low);
+    }
+    grow = Math.max(grow, end + (sc.scrollTop + pb) * k - (b.top + (sc.clientTop + sc.clientHeight) * k) - slack);
   });
   if (curvePlotEl.parentNode === ringSplitEl && curvePlotEl.classList.contains('is-docked') && !curvePlotEl.hidden) grow = Math.max(grow, plotDockGrow);
   return grow === -Infinity ? Infinity : grow;
@@ -12758,6 +12770,29 @@ function changeSplitShare(v){
     }
   }
   setSplitShare(v);
+}
+// Never taller than its items need, either: when what is docked shrinks (a
+// window leaves, a smaller table, fewer rows), the strip shrinks with it,
+// down to no less than its least share.
+var splitFitFrame = 0;
+function fitSplitHeight(){
+  if (ringSplitEl.hidden || !ringSplitEl.offsetHeight || splitSizing) return;
+  var grow = splitGrowRoom();
+  if (!isFinite(grow) || grow > -1) return;
+  var pane = boxOf(ringSplitEl).height, total = boxOf(ringSvgEl).height + pane;
+  if (!total) return;
+  var v = Math.max(SPLIT_MIN, (pane + grow) / total);
+  if (v < splitShare - 0.001) setSplitShare(v);
+}
+function fitSplitHeightSoon(){
+  if (splitFitFrame) return;
+  splitFitFrame = requestAnimationFrame(function(){ splitFitFrame = 0; fitSplitHeight(); });
+}
+if (typeof ResizeObserver === 'function'){
+  var splitFitWatch = new ResizeObserver(fitSplitHeightSoon);
+  splitFitWatch.observe(ringSplitEl);
+  var subRowsEl = subgroupsPanelEl.querySelector('.subgroups');
+  if (subRowsEl) new MutationObserver(fitSplitHeightSoon).observe(subRowsEl, { childList: true, subtree: true });
 }
 // The link is between whole groups when it runs through this whole group, or
 // through the subgroup on show and that subgroup is the whole group.
@@ -19192,6 +19227,8 @@ $('dhc-close').addEventListener('click', closeDhCyl);
 // linked pairs x ↔ φ(x). It docks in the strip at the window's bottom as
 // the curve plot does.
 var cayleyEl = $('cayley-plot'), cayleyGridEl = $('cayley-grid'), cayleyScrollEl = $('cayley-scroll');
+// A table growing or shrinking, docked, resizes the strip to it (fitSplitHeight).
+if (splitFitWatch && cayleyGridEl) splitFitWatch.observe(cayleyGridEl);
 var cayleyMergeBtnEl = $('cayley-merge'), cayleyDockBtnEl = $('cayley-dock'), cayleyRevealBtnEl = $('cayley-reveal');
 var cayleyOpen = false, paneCayleyMerged = false, cayleyMinSent = null;
 var cayleyWin = plotWindow(cayleyEl, $('cayley-grip'), false, cayleyFitW, true);
