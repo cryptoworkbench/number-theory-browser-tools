@@ -4623,7 +4623,7 @@ var dirToggleEl = $('dir-toggle');
 var ringSplitEl = $('ring-split');
 var splitGripEl = $('split-grip');
 var subgroupsPanelEl = $('subgroups-list-panel');
-var splitOn = false, splitHome = null; // the subgroups list docked and open (set by syncSplit), and where its panel goes back to
+var splitOn = false; // the subgroups list docked and open (set by syncSubDock)
 var keepTopEl = $('keep-top');
 var gearboxEl = $('gearbox');
 var gearKnobEl = $('gear-knob');
@@ -12319,6 +12319,7 @@ function syncPanes(){
 //   it.fit()  sizes it to the panel as it stands
 //   it.share  { pane, list }: its share of the panel's width beside the
 //             room kept for another ring's pane, or beside the docked list
+//   it.away() optional: where it lives when not docked, if not its own place
 var dockPanel = (function(){
   var items = [];
   function add(it){ it.home = null; it.float = null; items.push(it); return it; }
@@ -12326,11 +12327,14 @@ var dockPanel = (function(){
   // where it is. Whether it is now in the panel.
   function place(it, on, foot){
     var el = it.el, inPanel = on && !foot;
-    if (inPanel && el.parentNode !== ringSplitEl){
-      it.home = document.createComment(it.name);
-      el.before(it.home);
-      ringSplitEl.appendChild(el);
-    } else if (!inPanel && it.home){
+    var into = inPanel ? ringSplitEl : it.away ? it.away() : null;
+    if (into && el.parentNode !== into){
+      if (!it.home){
+        it.home = document.createComment(it.name);
+        el.before(it.home);
+      }
+      into.appendChild(el);
+    } else if (!into && it.home){
       // A placeholder cut loose by leaving full screen needs no window put back.
       if (it.home.isConnected) it.home.replaceWith(el);
       it.home = null;
@@ -12345,6 +12349,9 @@ var dockPanel = (function(){
       el.style.removeProperty('--plot-scale');
       el.style.maxHeight = el.style.height = '';
       el.classList.remove('is-sized');
+      // The panel sets its width; its place there is the panel's.
+      el.style.removeProperty('translate');
+      el.style.removeProperty('width');
     }
     el.classList.toggle('is-docked', on);
     el.classList.toggle('is-docked-foot', !!(on && foot));
@@ -12358,7 +12365,7 @@ var dockPanel = (function(){
       if (f.s) el.style.setProperty('--plot-scale', f.s);
       it.float = null;
       var fw = it.win && it.win();
-      if (fw) fw.place(fw.at.x, fw.at.y);
+      if (fw && el.closest('.fs-win-body')) fw.place(fw.at.x, fw.at.y);
     }
     return inPanel;
   }
@@ -12391,45 +12398,39 @@ var dockPanel = (function(){
 // Cayley table does. Leaving full screen sends it back. The strip shows
 // while anything is docked in it. Merged with the pane's, the holding
 // ring's list is the one window; the pane shows none of its own.
-function syncSplit(){
-  var inWin = !!ringSplitEl.closest('.fs-win-body.is-ring');
-  var docked = inWin && subWinOn() && state.subDock;
-  var into = docked ? ringSplitEl : subWinOn() ? subHostBody() : null;
+// The list in the panel, floating in the ring's body, or (out of full
+// screen) back on the page; whether it is in the panel and open.
+var subDock = dockPanel.add({ name: 'subgroups-list-panel', el: subgroupsPanelEl, win: function(){ return subWin; }, sync: syncSubDock, fit: function(){}, share: { pane: 0, list: 0 },
+  away: function(){ return subWinOn() ? subHostBody() : null; } });
+function syncSubDock(){
+  var host = subWinOn() ? subHostBody() : null;
+  var docked = !!host && !!ringSplitEl.closest('.fs-win-body.is-ring') && state.subDock;
+  var floating = !!host && !docked, wasFloating = subgroupsPanelEl.classList.contains('sub-win');
+  var wasDocked = subgroupsPanelEl.classList.contains('is-docked');
   // splitOn: the list is docked and open, the strip shown for it.
   splitOn = docked && subWinOpen;
-  if (into && subgroupsPanelEl.parentNode !== into){
-    if (!splitHome){
-      splitHome = document.createComment('subgroups-list-panel');
-      subgroupsPanelEl.before(splitHome);
-    }
-    into.appendChild(subgroupsPanelEl);
-  } else if (!into && splitHome){
-    // A placeholder cut loose by leaving full screen needs no panel put back.
-    if (splitHome.isConnected) splitHome.replaceWith(subgroupsPanelEl);
-    splitHome = null;
+  // A window while it floats, before the panel puts its size back.
+  subgroupsPanelEl.classList.toggle('curve-plot', floating);
+  subgroupsPanelEl.classList.toggle('sub-win', floating);
+  var inPanel = dockPanel.place(subDock, docked, false);
+  if (!host && (wasFloating || wasDocked) && subWin){
+    // Back on the page it keeps no place or size of its own: the size it had
+    // in the ring kept for the next time it floats there.
+    if (subWin.max) subWin.restore();
+    subWin.sized = subgroupsPanelEl.style.width ? { w: parseFloat(subgroupsPanelEl.style.width), h: parseFloat(subgroupsPanelEl.style.height) } : null;
+    ['translate', 'width', 'height', 'max-height'].forEach(function(p){ subgroupsPanelEl.style.removeProperty(p); });
+    subgroupsPanelEl.classList.remove('is-sized', 'is-on-ring');
+  } else if (floating && !wasFloating && subWin){
+    // Coming from the page, it takes the size it had in the ring.
+    if (subWin.sized && !subgroupsPanelEl.style.width) subWin.size(subWin.sized.w, subWin.sized.h);
+    requestAnimationFrame(function(){
+      if (!subgroupsPanelEl.classList.contains('sub-win')) return;
+      subWin.place(subWin.at.x, subWin.at.y);
+      unstackSubWin();
+    });
   }
-  var floating = !!into && into !== ringSplitEl;
-  if (floating !== subgroupsPanelEl.classList.contains('sub-win')){
-    subgroupsPanelEl.classList.toggle('curve-plot', floating);
-    subgroupsPanelEl.classList.toggle('sub-win', floating);
-    // Under the ring or back on the page it keeps no place or size of its own.
-    if (!floating){
-      // Maximized, it keeps its own size, the one it is put back at.
-      if (subWin && subWin.max) subWin.restore();
-      if (subWin) subWin.sized = subgroupsPanelEl.style.width ? { w: parseFloat(subgroupsPanelEl.style.width), h: parseFloat(subgroupsPanelEl.style.height) } : null;
-      ['translate', 'width', 'height', 'max-height'].forEach(function(p){ subgroupsPanelEl.style.removeProperty(p); });
-      subgroupsPanelEl.classList.remove('is-sized', 'is-on-ring');
-    }
-    else if (subWin){
-      if (subWin.sized) subWin.size(subWin.sized.w, subWin.sized.h);
-      requestAnimationFrame(function(){
-        if (!subgroupsPanelEl.classList.contains('sub-win')) return;
-        subWin.place(subWin.at.x, subWin.at.y);
-        unstackSubWin();
-      });
-    }
-  }
-  subgroupsPanelEl.hidden = !!into && !subWinOpen;
+  if (docked) subgroupsPanelEl.classList.remove('is-on-ring');
+  subgroupsPanelEl.hidden = !!host && !subWinOpen;
   if (floating) syncRingOverlapSoon();
   hangSubRows();
   syncSubBtns();
@@ -12439,7 +12440,10 @@ function syncSplit(){
     subMinSent = subTask;
     tellHost({ isopane: 'submin', min: subTask });
   }
-  var plotIn = syncPlotDock(), docked = dockPanel.syncAll(), slot = paneDockSlot();
+  return inPanel && subWinOpen;
+}
+function syncSplit(){
+  var docked = dockPanel.syncAll(), plotIn = syncPlotDock(), slot = paneDockSlot();
   splitPaneSlotEl.hidden = !slot;
   splitPaneSlotEl.style.width = slot ? paneDock.w + 'px' : '';
   ringSplitEl.hidden = !(splitOn || plotIn || docked || slot);
