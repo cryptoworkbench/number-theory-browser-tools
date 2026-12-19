@@ -1209,6 +1209,7 @@
       introAbout: 'Finite Groups turns a group into a ring of beads, one bead for each element. Choose a modulus and an operation — addition modulo n, or multiplication of the units modulo n — then pick an element: its chords walk around the ring, and when they reach every bead that element generates the whole group, which makes the group cyclic. The ring fills the screen with the group\'s controls above it. The Numerical list shows the subgroup each element generates, and an isomorphic group can be opened beside the ring and locked to it with the padlock, so the two turn, colour and highlight as one.',
       introFullscreen: 'Because this tool has so many controls, it is really a full-screen application. It is best used in full screen, and the website\'s usual header is hidden either way. To get back to the rest of the website, use your browser\'s Back and Forward buttons instead of the header. Have fun!',
       introEnter: 'Open Finite Groups in full screen',
+      introEnterWin: 'Open Finite Groups fullscreen in its own window',
       introQrLabel: 'QR code for the address of this page',
       introQrCaption: 'Scan to open this page on your phone',
       subExprFollow: 'Follow expression slider',
