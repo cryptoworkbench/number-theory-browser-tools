@@ -12443,12 +12443,12 @@ function syncSubDock(){
   return inPanel && subWinOpen;
 }
 function syncSplit(){
-  var docked = dockPanel.syncAll(), plotIn = syncPlotDock(), slot = paneDockSlot();
+  var docked = dockPanel.syncAll(), slot = paneDockSlot();
   splitPaneSlotEl.hidden = !slot;
   splitPaneSlotEl.style.width = slot ? paneDock.w + 'px' : '';
-  ringSplitEl.hidden = !(splitOn || plotIn || docked || slot);
+  ringSplitEl.hidden = !(docked || slot);
   // Again once the strip has settled into its new layout.
-  if (!ringSplitEl.hidden){ fitDockedPlot(); dockPanel.fitAll(); requestAnimationFrame(function(){ fitDockedPlot(); dockPanel.fitAll(); }); }
+  if (!ringSplitEl.hidden){ dockPanel.fitAll(); requestAnimationFrame(dockPanel.fitAll); }
   syncExprSide();
   postIsoShared(false);
 }
@@ -12539,7 +12539,6 @@ $('sub-win-min').addEventListener('click', function(){
 // its own: it docks its plot over its foot, at the right end of the
 // holder's strip, where the holder keeps the room the pane says it takes.
 var curveDockBtnEl = $('curve-plot-dock'), splitPaneSlotEl = $('split-pane-slot');
-var plotHome = null, plotFloatSize = null;
 // The pane's docked plot, as the holder knows it: whether it is docked, and
 // how wide; and, in the pane, where the holder keeps the room for it.
 var paneDock = { on: false, w: 0 }, hostDock = null;
@@ -12551,39 +12550,9 @@ function plotDockWanted(){
 function plotDockFoot(){ return IS_ISOPANE && isoInterlockOn; }
 // Whether the plot sits in the strip (in a merged pane, over the foot).
 function syncPlotDock(){
-  var on = plotDockWanted(), foot = on && plotDockFoot(), inStrip = on && !foot;
-  if (inStrip && curvePlotEl.parentNode !== ringSplitEl){
-    plotHome = document.createComment('curve-plot');
-    curvePlotEl.before(plotHome);
-    ringSplitEl.appendChild(curvePlotEl);
-  } else if (!inStrip && plotHome){
-    if (plotHome.isConnected) plotHome.replaceWith(curvePlotEl);
-    plotHome = null;
-  }
-  var was = curvePlotEl.classList.contains('is-docked');
-  if (on && !was){
-    // Its floating size kept for when it floats again (its own, not the
-    // maximized one).
-    if (curveWin) curveWin.restore();
-    plotFloatSize = { w: curvePlotEl.style.width, h: curvePlotEl.style.maxHeight, hh: curvePlotEl.style.height, sized: curvePlotEl.classList.contains('is-sized'), s: curvePlotEl.style.getPropertyValue('--plot-scale') };
-    curvePlotEl.style.removeProperty('--plot-scale');
-    curvePlotEl.style.maxHeight = curvePlotEl.style.height = '';
-    curvePlotEl.classList.remove('is-sized');
-  }
-  curvePlotEl.classList.toggle('is-docked', on);
-  curvePlotEl.classList.toggle('is-docked-foot', foot);
-  if (!foot) curvePlotEl.style.left = curvePlotEl.style.top = '';
+  var on = plotDockWanted(), foot = on && plotDockFoot();
+  var inStrip = dockPanel.place(plotDock, on, foot);
   if (!on) curvePlotSvgEl.style.width = '';
-  if (!on && was){
-    var f = plotFloatSize || { w: '', h: '', hh: '', sized: false, s: '' };
-    curvePlotEl.style.width = f.w;
-    curvePlotEl.style.maxHeight = f.h;
-    curvePlotEl.style.height = f.hh;
-    curvePlotEl.classList.toggle('is-sized', f.sized);
-    if (f.s) curvePlotEl.style.setProperty('--plot-scale', f.s);
-    plotFloatSize = null;
-    if (curveWin) curveWin.place(curveWin.at.x, curveWin.at.y);
-  }
   if (IS_ISOPANE) tellHostPlotDock();
   syncPlotDockBtn();
   return inStrip;
@@ -12622,7 +12591,7 @@ function fitDockedPlot(){
     var sr = boxOf(ringSplitEl), cs = getComputedStyle(ringSplitEl);
     top = boxOf(splitGripEl).bottom + (parseFloat(getComputedStyle(splitGripEl).marginBottom) || 0);
     bottom = sr.bottom - (parseFloat(cs.paddingBottom) || 0);
-    maxW = (sr.width - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0)) * (paneDockSlot() ? 0.3 : subgroupsPanelEl.parentNode === ringSplitEl ? 0.4 : 1);
+    maxW = dockPanel.room(plotDock);
   }
   // Never narrower than its head's buttons with a little of its title; the
   // points' square then as tall as the room left, centred under the head.
@@ -12648,7 +12617,6 @@ function fitDockedPlot(){
 }
 if (typeof ResizeObserver === 'function'){
   new ResizeObserver(function(){
-    fitDockedPlot();
     if (!IS_ISOPANE && paneDock.on) postIsoShared(false);
   }).observe(ringSplitEl);
 }
@@ -16861,6 +16829,8 @@ function flogMath(G, base, pt, fs, half){
 // The elliptic curve mode's plot: open with the mode, minimized into the
 // corner buttons and back.
 var curvePlotEl = $('curve-plot'), curvePlotSvgEl = $('curve-plot-svg');
+// The plot docks in the bottom panel (see syncPlotDock).
+var plotDock = dockPanel.add({ name: 'curve-plot', el: curvePlotEl, win: function(){ return curveWin; }, sync: syncPlotDock, fit: fitDockedPlot, share: { pane: 0.3, list: 0.4 } });
 var curvePlotOpen = !(IS_ISOPANE && new URLSearchParams(location.search).get('plotmin') === '1'), CURVE_W = 280, CURVE_M = 22;
 // The plot's three views: the points mod n as they are ('mod'); unrolled,
 // the square repeated above and below itself so the line through two
