@@ -29427,6 +29427,15 @@ function syncOpTri(){
   opTriEl.classList.toggle('is-units', k === 'additive' && state.unitHalos);
   opTriInputs.forEach(function(r){ r.checked = r.value === k; });
   opIdHeadEl.replaceChildren(mInline(mrow(mEl('mi', ['E'], { 'data-tip': 'e' }), mo('=')), 'E ='));
+  // In hybrid mode (addition with the units marked) both identities, plain
+  // text with no list: E₊ = 0 & E× = 1.
+  var hybrid = k === 'additive' && state.unitHalos;
+  opIdHeadEl.hidden = idKindPickEl.hidden = hybrid;
+  opIdHybridEl.hidden = !hybrid;
+  if (hybrid){
+    var eOf = function(op){ return mEl('msub', [mEl('mi', ['E'], { 'data-tip': 'e' }), mo(op, true)]); };
+    opIdHybridEl.replaceChildren(mInline(mrow(eOf('+'), mo('='), mEl('mn', ['0'], { 'data-tip': 'add' }), mEl('mo', ['&'], { lspace: '0.45em', rspace: '0.45em' }), eOf('×'), mo('='), mEl('mn', ['1'], { 'data-tip': 'mul' })), 'E₊ = 0 & E× = 1'));
+  }
   idKindSelEl.value = k;
   // Locked with the pyramid, never on its own: no padlock of its own.
   idKindSelEl.disabled = opTriInputs[0].disabled;
@@ -29440,8 +29449,10 @@ function syncOpTri(){
 // points, as the pyramid's corners do, each item naming what E is there. Locked with the pyramid it is plain
 // text again, and opens no list.
 var ID_KINDS = { additive: ['0', 'cyclicGroups.opKindAdd', 'cyclicGroups.identityAdd'], multiplicative: ['1', 'cyclicGroups.opKindMul', 'cyclicGroups.identityMul'], ec: ['𝒪', 'cyclicGroups.ecToggle', 'cyclicGroups.pointAtInfinity'] };
-var opIdHeadEl = document.createElement('span'), idKindSelEl = document.createElement('select');
+var opIdHeadEl = document.createElement('span'), idKindSelEl = document.createElement('select'), opIdHybridEl = document.createElement('span');
 opIdHeadEl.className = 'op-id-head';
+opIdHybridEl.className = 'op-id-hybrid';
+opIdHybridEl.hidden = true;
 idKindSelEl.id = 'id-kind-select';
 ['additive', 'multiplicative', 'ec'].forEach(function(k){
   var o = document.createElement('option');
@@ -29465,6 +29476,8 @@ var idKindBtnEl = skinSelect(idKindSelEl, {
     return frag;
   }
 });
+var idKindPickEl = opIdEl.querySelector('.id-pick');
+opIdEl.appendChild(opIdHybridEl);
 idKindSelEl.addEventListener('change', function(){ if (!idKindSelEl.disabled) setOpKind(idKindSelEl.value); });
 var idTipEl = document.createElement('div');
 idTipEl.className = 'akey-tip id-tip';
