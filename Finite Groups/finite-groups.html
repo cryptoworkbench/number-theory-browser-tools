@@ -16983,9 +16983,22 @@ function placeCombineCard(G, due){
     }
     parts.forEach(function(el){ combineWinSvgEl.appendChild(el); });
   } else if (at === 'min') parts.forEach(function(el){ el.remove(); });
-  // In hybrid mode a ∗ b's title says which operation ∗ was picked as.
-  var abTitle = hybridAb(G) ? (comboMul(G) ? 'cyclicGroups.combineWinAbMul' : 'cyclicGroups.combineWinAbAdd') : 'cyclicGroups.combineWinAb';
-  setTextData($('combine-win-title'), translate(kind === 'ak' ? 'cyclicGroups.combineWinAk' : abTitle));
+  // a ∗ b's title says what ∗ is: a ∗ b, ∗ = +, ×, or on a curve +_E, as
+  // its group's name writes it; in hybrid mode the operation picked, plain
+  // a ∗ b until one is.
+  var titleEl = $('combine-win-title');
+  var abOp = kind === 'ak' || (hybridOn(G) && !hybridAb(G)) ? null : G.pts ? 'ec' : G.mode === 'multiplicative' || comboMul(G) ? 'mul' : 'add';
+  var titleKey = getLang() + ' ' + kind + ' ' + abOp;
+  if (titleEl.getAttribute('data-key') !== titleKey){
+    titleEl.setAttribute('data-key', titleKey);
+    if (!abOp) setTextData(titleEl, translate(kind === 'ak' ? 'cyclicGroups.combineWinAk' : 'cyclicGroups.combineWinAb'));
+    else {
+      var opEl = document.createElement('span');
+      opEl.textContent = abOp === 'mul' ? '×' : '+';
+      if (abOp === 'ec') opEl.appendChild(document.createElement('sub')).textContent = 'E';
+      translateInto(titleEl, 'cyclicGroups.combineWinAbOp', { op: opEl });
+    }
+  }
   var spawned = combineWinEl.hidden && at === 'win';
   combineWinEl.hidden = at !== 'win';
   var task = at === 'min' ? kind : null;
