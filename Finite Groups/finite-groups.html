@@ -12599,7 +12599,7 @@ curveDockBtnEl.addEventListener('click', function(){
 });
 // The plot's width in the strip: its points' square as tall as the strip
 // lets it be, as wide as its share of the strip's width allows.
-var plotDockGrow = Infinity;
+var plotDockGrow = Infinity, plotFootGrow = Infinity;
 function fitDockedPlot(){
   var el = curvePlotEl;
   if (!el.classList.contains('is-docked') || el.hidden) return;
@@ -12627,7 +12627,8 @@ function fitDockedPlot(){
     curvePlotSvgEl.style.width = Math.round(Math.min(side, w - pad)) + 'px';
   }
   // The height it could still grow by before its width stops its square.
-  plotDockGrow = el.classList.contains('is-docked-foot') ? Infinity : (maxW - 12 - pad) - side;
+  if (el.classList.contains('is-docked-foot')) plotFootGrow = (maxW - 12 - pad) - side;
+  else plotDockGrow = (maxW - 12 - pad) - side;
   if (el.classList.contains('is-docked-foot')){
     var b = boxOf(el.closest('.fs-win-body'));
     el.style.left = Math.round(hostDock.right - boxOf(el).width - b.left) + 'px';
@@ -12652,7 +12653,7 @@ function tellHostPlotDock(){
     if (plot) w += boxOf(curvePlotEl).width;
     if (cay) w += boxOf(cayleyEl).width + (plot ? 12 : 0);
   }
-  var msg = { isopane: 'plotdock', on: on, w: Math.round(w) }, sent = JSON.stringify(msg);
+  var msg = { isopane: 'plotdock', on: on, w: Math.round(w), grow: on && hostDock ? paneFootGrow() : null }, sent = JSON.stringify(msg);
   if (sent === plotDockSent) return;
   plotDockSent = sent;
   tellHost(msg);
@@ -12730,34 +12731,45 @@ splitGripEl.addEventListener('keydown', function(e){
 // table scrolls any more, and a docked plot is as big as its width lets it
 // be. Infinity when that cannot be told (another ring's pane in the strip).
 function splitGrowRoom(){
-  if (paneDockSlot()) return Infinity;
   var grow = -Infinity;
-  var scrollers = [];
-  if (subgroupsPanelEl.parentNode === ringSplitEl && !subgroupsPanelEl.hidden) scrollers.push(subgroupsPanelEl.querySelector('.subgroups'));
-  if (cayleyEl && cayleyEl.parentNode === ringSplitEl && cayleyEl.classList.contains('is-docked') && !cayleyEl.hidden) scrollers.push(cayleyScrollEl);
-  scrollers.forEach(function(sc){
-    if (!sc || !sc.offsetHeight) return;
-    // Measured on screen, so a zoomed table counts as drawn.
-    var b = boxOf(sc), k = b.height / sc.offsetHeight, end = -Infinity;
-    Array.prototype.forEach.call(sc.children, function(c){ if (c.offsetHeight) end = Math.max(end, boxOf(c).bottom); });
-    if (end === -Infinity) return;
-    var pb = parseFloat(getComputedStyle(sc).paddingBottom) || 0;
-    // The room its window keeps unused under its parts (a short table in a
-    // window stretched to the panel's foot) is room the panel can give up.
-    var item = sc, slack = 0;
-    while (item.parentNode && item.parentNode !== ringSplitEl) item = item.parentNode;
-    if (item.parentNode === ringSplitEl){
-      var ib = boxOf(item), ics = getComputedStyle(item), ik = item.offsetHeight ? ib.height / item.offsetHeight : 1, low = -Infinity;
-      Array.prototype.forEach.call(item.children, function(c){
-        if (!c.offsetHeight || /^(absolute|fixed)$/.test(getComputedStyle(c).position)) return;
-        low = Math.max(low, boxOf(c).bottom);
-      });
-      if (low !== -Infinity) slack = Math.max(0, ib.bottom - ((parseFloat(ics.paddingBottom) || 0) + (parseFloat(ics.borderBottomWidth) || 0)) * ik - low);
-    }
-    grow = Math.max(grow, end + (sc.scrollTop + pb) * k - (b.top + (sc.clientTop + sc.clientHeight) * k) - slack);
-  });
+  if (paneDockSlot()){
+    // The pane's docked items over the foot: as far as it said they could
+    // still grow (unknown until it says).
+    if (!Number.isFinite(paneDock.grow)) return Infinity;
+    grow = paneDock.grow;
+  }
+  if (subgroupsPanelEl.parentNode === ringSplitEl && !subgroupsPanelEl.hidden) grow = Math.max(grow, scrollerGrow(subgroupsPanelEl.querySelector('.subgroups'), subgroupsPanelEl));
+  if (cayleyEl && cayleyEl.parentNode === ringSplitEl && cayleyEl.classList.contains('is-docked') && !cayleyEl.hidden) grow = Math.max(grow, scrollerGrow(cayleyScrollEl, cayleyEl));
   if (curvePlotEl.parentNode === ringSplitEl && curvePlotEl.classList.contains('is-docked') && !curvePlotEl.hidden) grow = Math.max(grow, plotDockGrow);
   return grow === -Infinity ? Infinity : grow;
+}
+// How much taller a docked window's scroller (in its window, win) could
+// usefully be: until it scrolls no more, less the room its window keeps
+// unused under its parts (a short table in a window stretched to the
+// panel's foot), which the panel can give up; -Infinity when it cannot be
+// told. Measured on screen, so a zoomed table counts as drawn.
+function scrollerGrow(sc, win){
+  if (!sc || !sc.offsetHeight) return -Infinity;
+  var b = boxOf(sc), k = b.height / sc.offsetHeight, end = -Infinity;
+  Array.prototype.forEach.call(sc.children, function(c){ if (c.offsetHeight) end = Math.max(end, boxOf(c).bottom); });
+  if (end === -Infinity) return -Infinity;
+  var pb = parseFloat(getComputedStyle(sc).paddingBottom) || 0, slack = 0;
+  var ib = boxOf(win), ics = getComputedStyle(win), ik = win.offsetHeight ? ib.height / win.offsetHeight : 1, low = -Infinity;
+  Array.prototype.forEach.call(win.children, function(c){
+    if (!c.offsetHeight || /^(absolute|fixed)$/.test(getComputedStyle(c).position)) return;
+    low = Math.max(low, boxOf(c).bottom);
+  });
+  if (low !== -Infinity) slack = Math.max(0, ib.bottom - ((parseFloat(ics.paddingBottom) || 0) + (parseFloat(ics.borderBottomWidth) || 0)) * ik - low);
+  return end + (sc.scrollTop + pb) * k - (b.top + (sc.clientTop + sc.clientHeight) * k) - slack;
+}
+// In a merged pane, how much taller the holder's strip could usefully be
+// for this pane's items over the foot (its plot, its Cayley table); null
+// when it cannot be told.
+function paneFootGrow(){
+  var grow = -Infinity;
+  if (plotDockWanted() && plotDockFoot() && curvePlotEl.classList.contains('is-docked-foot')) grow = Math.max(grow, plotFootGrow);
+  if (cayleyFoot() && cayleyEl.classList.contains('is-docked-foot')) grow = Math.max(grow, scrollerGrow(cayleyScrollEl, cayleyEl));
+  return Number.isFinite(grow) ? Math.round(grow) : null;
 }
 // A share set by the divider: each ring's own, even beside another ring.
 // Never taller than what the strip's items can show.
@@ -12776,6 +12788,9 @@ function changeSplitShare(v){
 // down to no less than its least share.
 var splitFitFrame = 0;
 function fitSplitHeight(){
+  // In a merged pane its items over the foot tell the holder how far they
+  // could still grow; the holder fits its strip to them.
+  if (IS_ISOPANE){ tellHostPlotDock(); return; }
   if (ringSplitEl.hidden || !ringSplitEl.offsetHeight || splitSizing) return;
   var grow = splitGrowRoom();
   if (!isFinite(grow) || grow > -1) return;
@@ -26770,10 +26785,15 @@ window.addEventListener('message', function(e){
     setRowsLook(d.look);
   } else if (d.isopane === 'plotdock'){
     var pd = { on: d.on === true, w: d.on === true && Number.isFinite(d.w) && d.w > 0 && d.w < 4000 ? Math.round(d.w) : 0 };
+    var pg = d.on === true && Number.isFinite(d.grow) && Math.abs(d.grow) < 10000 ? d.grow : null;
     if (pd.on !== paneDock.on || (pd.w && pd.w !== paneDock.w)){
-      paneDock = { on: pd.on, w: pd.w || (pd.on ? paneDock.w : 0) };
+      paneDock = { on: pd.on, w: pd.w || (pd.on ? paneDock.w : 0), grow: pg };
       syncSplit();
       postIsoShared(false);
+    } else if (pg !== paneDock.grow){
+      // Its items grew or shrank: the strip is fitted to them again.
+      paneDock.grow = pg;
+      fitSplitHeightSoon();
     }
   } else if (d.isopane === 'powersform'){
     isoPanePowers = POWERS_FORMS.indexOf(d.value) !== -1 ? d.value : null;
