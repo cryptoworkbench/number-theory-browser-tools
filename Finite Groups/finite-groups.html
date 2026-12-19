@@ -291,16 +291,16 @@
   .swap-spin > svg.ring-svg{ position:absolute; left:0; top:0; margin:0; max-width:none; max-height:none; transform-origin:0 0; transition:none; animation:none; }
   .iso-swap svg{ width:36px; height:36px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
   .iso-lock svg{ width:26px; height:26px; overflow:visible; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
-  :is(.iso-lock, .group-lock) .lock-keyhole{ fill:currentColor; stroke:none; }
-  :is(.iso-lock, .group-lock) .lock-shackle{ transform-origin:16px 11px; }
+  :is(.iso-lock, .group-lock, .rel-lock) .lock-keyhole{ fill:currentColor; stroke:none; }
+  :is(.iso-lock, .group-lock, .rel-lock) .lock-shackle{ transform-origin:16px 11px; }
   .iso-lock.is-open .lock-shackle{ transform:translateY(-2.5px) rotate(22deg); }
   /* Unlocking, a key flies in, slides into the keyhole and turns (its teeth
      flipping over), the shackle springs up and swings open, and the lock
      turns from green to the accent colour. */
-  :is(.iso-lock, .group-lock) .lock-key{ display:none; color:var(--role-active); transform-origin:12px 16px; }
+  :is(.iso-lock, .group-lock, .rel-lock) .lock-key{ display:none; color:var(--role-active); transform-origin:12px 16px; }
   .iso-lock .lock-key-blade{ stroke-width:2.2; }
-  :is(.iso-lock, .group-lock) .lock-key-bow{ fill:currentColor; stroke:none; }
-  :is(.iso-lock, .group-lock) .lock-key-hole{ fill:var(--surface); stroke:none; }
+  :is(.iso-lock, .group-lock, .rel-lock) .lock-key-bow{ fill:currentColor; stroke:none; }
+  :is(.iso-lock, .group-lock, .rel-lock) .lock-key-hole{ fill:var(--surface); stroke:none; }
   .iso-lock.is-unlocking{ animation:iso-lock-unlock 1.25s ease both; }
   .iso-lock.is-unlocking .lock-key{ display:inline; animation:iso-key 1.25s cubic-bezier(.3,.7,.3,1) both; }
   .iso-lock.is-unlocking .lock-shackle{ animation:iso-shackle 1.25s ease both; }
@@ -2499,6 +2499,15 @@
   .rel-btn.is-locked > .rel-lock{ display:grid; }
   .rel-btn > .rel-lock svg{ width:11px; height:11px; overflow:visible; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
   .rel-btn > .rel-lock .lock-key{ display:none; }
+  .rel-btn > .rel-lock .lock-key-blade{ stroke-width:3; }
+  /* Opened with the group parameters' padlocks (openGroupLock): the same
+     key turns in them, and they fade with them. */
+  .rel-btn > .rel-lock{ transition:opacity .5s ease; }
+  .rel-ctls.is-unlocking .rel-btn > .rel-lock{ animation:group-lock-unlock 1.25s ease both; }
+  .rel-ctls.is-unlocking .rel-btn > .rel-lock .lock-key{ display:inline; animation:iso-key 1.25s cubic-bezier(.3,.7,.3,1) both; }
+  .rel-ctls.is-unlocking .rel-btn > .rel-lock .lock-shackle{ animation:iso-shackle 1.25s ease both; }
+  .rel-ctls.is-fading .rel-btn > .rel-lock{ opacity:0; }
+  @media (prefers-reduced-motion: reduce){ .rel-ctls.is-unlocking .rel-btn > .rel-lock, .rel-ctls.is-unlocking .rel-btn > .rel-lock *{ animation:none !important; } .rel-ctls.is-unlocking .rel-btn > .rel-lock .lock-key{ display:none; } .rel-ctls.is-unlocking .rel-btn > .rel-lock .lock-shackle{ transform:translateY(-2.5px) rotate(22deg); } .rel-ctls.is-unlocking .rel-btn > .rel-lock{ color:var(--accent); border-color:var(--accent); } }
   .rel-btn.is-locked > .rel-mark{ opacity:.55; }
   /* A small padlock's flash (flashPad), Divide's and Multiply's and the
      group parameters' alike; a click while it lasts is the double-click. */
@@ -30377,6 +30386,8 @@ ecPresetListEl.addEventListener('focusout', function(e){
 // (unless it was let go before a reload). A double-click on them opens the
 // padlocks, which fade, and then the fields and the switch are let go.
 var groupControlsEl = $('group-controls');
+// The Related groups row's buttons, Divide's and Multiply's padlocks among them.
+var relCtlsEl = document.querySelector('.rel-ctls');
 var GROUP_LOCK_FIELDS = [nInputEl, opSelectEl, identitySelectEl, idKindSelEl].concat(opTriInputs);
 var groupLockTimer = 0;
 var isoLockEl = $('iso-lock');
@@ -30419,7 +30430,7 @@ function setGroupLock(on){
     isoLockEl.style.setProperty('--lock-from-bg', cs.backgroundColor);
   }
   isoLockEl.classList.remove('is-locking');
-  [groupControlsEl, isoLockEl].forEach(function(el){ el.classList.remove('is-unlocking', 'is-fading'); });
+  [groupControlsEl, isoLockEl, relCtlsEl].forEach(function(el){ el.classList.remove('is-unlocking', 'is-fading'); });
   groupControlsEl.classList.toggle('is-locked', on);
   // The padlock on the line between the rings is the holding ring's.
   isoLockEl.hidden = !on || IS_ISOPANE;
@@ -30711,14 +30722,14 @@ function openGroupLock(told){
     else if (isoPaneFrame){ try { isoPaneFrame.contentWindow.postMessage({ ringhost: 'unlock' }, '*'); } catch (e) { /* a frame that is gone needs nothing */ } }
   }
   isoLockEl.classList.remove('is-locking');
-  [groupControlsEl, isoLockEl].forEach(function(el){ el.classList.add('is-unlocking'); });
+  [groupControlsEl, isoLockEl, relCtlsEl].forEach(function(el){ el.classList.add('is-unlocking'); });
   // The key needs its time to open the padlocks.
   // Both rings wait for it, so their parameters open together.
   var turn = (IS_ISOPANE || isoPane) && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 1300 : 450;
   groupLockTimer = setTimeout(function(){
     // The padlock between the rings stays, opening, while they are still isomorphic.
     var stays = !IS_ISOPANE && !!isoPane && isoFound();
-    [groupControlsEl].concat(stays ? [] : [isoLockEl]).forEach(function(el){ el.classList.add('is-fading'); });
+    [groupControlsEl, relCtlsEl].concat(stays ? [] : [isoLockEl]).forEach(function(el){ el.classList.add('is-fading'); });
     groupLockTimer = setTimeout(function(){
       setGroupLock(false);
       unlinkAfterUnlock();
