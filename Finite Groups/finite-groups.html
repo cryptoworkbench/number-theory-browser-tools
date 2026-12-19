@@ -19631,6 +19631,9 @@ cayleyWin.minW = function(){
   return Math.ceil(frame + btns.reduce(function(w, b){ return w + b.offsetWidth + gap; }, 0));
 };
 cayleyWin.minH = function(){ return Math.ceil(cayleyEl.offsetHeight - cayleyScrollEl.offsetHeight); };
+// Smashed into an edge or a corner, it takes the subgroups window's tiles
+// (see WIN_TILES): the one time it grows larger than its table needs.
+cayleyWin.tiles = true;
 // The widest the table's window need be: its whole table in view, and its
 // head's title and buttons side by side.
 function cayleyFitW(){
@@ -19700,8 +19703,12 @@ function drawCayley(G){
     unstack(cayleyEl, cayleyWin, polyPlotEl);
     if (subgroupsPanelEl.classList.contains('sub-win')) unstack(cayleyEl, cayleyWin, subgroupsPanelEl);
   }
-  // Kept in the ring's half, which a pane opening beside it narrows.
-  else if (!cayleyEl.classList.contains('is-docked')) cayleyWin.place(cayleyWin.at.x, cayleyWin.at.y);
+  // Kept in the ring's half, which a pane opening beside it narrows; a
+  // tiled one laid in its tile again.
+  else if (!cayleyEl.classList.contains('is-docked')){
+    if (cayleyWin.max && cayleyWin.max.kind) cayleyWin.fill(cayleyWin.max.kind);
+    else cayleyWin.place(cayleyWin.at.x, cayleyWin.at.y);
+  }
   fitDockedCayley();
 }
 function buildCayley(G, merged){
@@ -20031,7 +20038,8 @@ function openCayley(){
   cayleyOpen = true;
   if (drawn){ drawCayley(drawn.G); mirrorToUrl(drawn.G); }
   syncBarFormulas();
-  cayleyWin.place(cayleyWin.at.x, cayleyWin.at.y);
+  if (cayleyWin.max && cayleyWin.max.kind) cayleyWin.fill(cayleyWin.max.kind);
+  else cayleyWin.place(cayleyWin.at.x, cayleyWin.at.y);
 }
 // The slope mod n of the line through two points (the tangent through one).
 function chordSlope(G, a, b){
@@ -20827,7 +20835,7 @@ subWin.tiles = true;
 // The bottom panel opened, closed or resized: a filled, maximized or tiled
 // window is laid again above it.
 if (typeof ResizeObserver === 'function') new ResizeObserver(function(){
-  [subWin, curveWin].forEach(function(w){ if (w && w.max && w.max.kind && !w.el.hidden) w.fill(w.max.kind); });
+  [subWin, curveWin, cayleyWin, dhcWin].forEach(function(w){ if (w && w.max && w.max.kind && !w.el.hidden && !w.el.classList.contains('is-docked')) w.fill(w.max.kind); });
 }).observe(ringSplitEl);
 subWin.fitH = function(){
   // The list stretches to fill the window: its rows' own height is read
