@@ -1550,6 +1550,8 @@
       combineCardDetach: 'Detach into a window',
       combineCardDock: 'Put it back in its place under the ring',
       combineWinAb: 'a ∗ b',
+      combineWinAbAdd: 'a ∗ b, ∗ = +',
+      combineWinAbMul: 'a ∗ b, ∗ = ×',
       combineWinAk: 'aᵏ',
       combineWinShowAb: 'Show a ∗ b',
       combineWinShowAk: 'Show aᵏ',
