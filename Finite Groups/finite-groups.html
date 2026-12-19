@@ -18002,6 +18002,10 @@ function isoTakeDh(d, m){
 // separate ones. The choice is kept in storage.
 var dhcPlotEl = $('dhc-plot'), dhcSvgEl = $('dhc-svg');
 var dhcWin = plotWindow(dhcPlotEl, $('dhc-grip'), false, null, true);
+// Smashed into an edge or a corner, it takes the subgroups window's tiles
+// (see WIN_TILES), out of its own fill first.
+dhcWin.tiles = true;
+dhcWin.beforeTile = function(){ if (dhc.filled) dhcFill(false); };
 var DHC_H = 360, DHC_L = 230, DHC_YAW = -0.6, DHC_PITCH = 0.38, DHC_RIM_CAP = 120, DHC_BEAD_CAP = 160;
 var DHC_PITCH_MIN = 0, DHC_PITCH_MAX = Math.PI / 2;
 var DHC_TIMELINES = { hop: dhcTimelineHop, frame: dhcTimelineFrame };
@@ -19440,6 +19444,11 @@ function dhcFill(on){
   if (on){
     var body = dhcPlotEl.closest('.fs-win-body');
     if (!body || dhcPlotEl.hidden) return;
+    // Out of a tile first (see WIN_TILES): its own size is the one kept.
+    if (dhcWin.max){
+      var tiled = dhcWin.restore();
+      if (tiled) dhcWin.place(tiled.at.x, tiled.at.y);
+    }
     if (!dhc.filled) dhc.unfilled = { w: dhcPlotEl.style.width, h: dhcPlotEl.style.height, at: { x: dhcWin.at.x, y: dhcWin.at.y } };
     // Maximized (dhc.maxed), the rows and the bottom bar are covered too:
     // the whole of the ring's half of the window, placed past place's
@@ -20623,7 +20632,12 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
     el.classList.remove('is-moving', 'is-max-armed');
     showTile(null);
     if (armed) win.maximize();
-    else if (tile) win.fill(tile);
+    else if (tile){
+      // A window with a fill of its own (the time cylinder's) leaves it
+      // first, so its own size is the one put back later.
+      if (win.beforeTile) win.beforeTile();
+      win.fill(tile);
+    }
   };
   el.addEventListener('pointerup', endMoving);
   el.addEventListener('pointercancel', endMoving);
