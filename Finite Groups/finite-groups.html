@@ -12339,6 +12339,12 @@ function syncPanes(){
 //   it.away() optional: where it lives when not docked, if not its own place
 // Whether the Subgroups list shows in the bottom panel: docked there and
 // not minimized to the bar, where it stays in the panel, hidden.
+// With the room kept for a merged pane's docked items and no list (or plot
+// of this ring's) between them, this ring's Cayley table and the pane's
+// share the panel half and half, meeting in its middle.
+function panelHalves(){
+  return paneDockSlot() && !subListInPanel() && !(curvePlotEl.parentNode === ringSplitEl && curvePlotEl.classList.contains('is-docked') && !curvePlotEl.hidden);
+}
 function subListInPanel(){ return subgroupsPanelEl.parentNode === ringSplitEl && !subgroupsPanelEl.hidden; }
 var dockPanel = (function(){
   var items = [];
@@ -12402,9 +12408,11 @@ var dockPanel = (function(){
     return sr.width - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
   }
   // A window's share of that width: beside the room kept for another ring's
-  // pane, beside the docked list, or all of it.
+  // pane (half of it with no list between them, the pane's the other half),
+  // beside the docked list, or all of it.
   function room(it){
-    return inner() * (paneDockSlot() ? it.share.pane : subListInPanel() ? it.share.list : 1);
+    if (paneDockSlot()) return subListInPanel() ? inner() * it.share.pane : (inner() - 12) / 2;
+    return inner() * (subListInPanel() ? it.share.list : 1);
   }
   if (typeof ResizeObserver === 'function') new ResizeObserver(fitAll).observe(ringSplitEl);
   return Object.freeze({ add: add, place: place, syncAll: syncAll, fitAll: fitAll, inner: inner, room: room });
@@ -12655,8 +12663,18 @@ function tellHostPlotDock(){
   var on = plot || cay, w = 0;
   if (on && hostDock){
     if (plot) w += boxOf(curvePlotEl).width;
-    if (cay) w += boxOf(cayleyEl).width + (plot ? 12 : 0);
+    // A table with no plot to its right keeps inside the strip's side
+    // padding (fitDockedCayley): the room includes that inset.
+    if (cay) w += boxOf(cayleyEl).width + (plot ? 12 : 0) + (plot ? 0 : 10);
   }
+  // The pane's own ring goes no further down than the holder's strip, where
+  // its items over the foot lie in the holder's panel and wear its card,
+  // as the pane's ring is cut off along the rest of the strip.
+  // (The zoomed drawing runs out of its box, so the cut reaches past it.)
+  if (on && hostDock){
+    var sb = boxOf(ringSvgEl), sk = ringSvgEl.clientHeight ? sb.height / ringSvgEl.clientHeight : 1;
+    ringSvgEl.style.clipPath = 'inset(-9999px -9999px ' + Math.round((sb.bottom - hostDock.top) / sk) + 'px -9999px)';
+  } else ringSvgEl.style.clipPath = '';
   var msg = { isopane: 'plotdock', on: on, w: Math.round(w), grow: on && hostDock ? paneFootGrow() : null }, sent = JSON.stringify(msg);
   if (sent === plotDockSent) return;
   plotDockSent = sent;
@@ -12676,7 +12694,8 @@ function paneDockRect(){
   var f = boxOf(isoPaneFrame), sr = boxOf(ringSplitEl), slot = boxOf(splitPaneSlotEl);
   var top = boxOf(splitGripEl).bottom + (parseFloat(getComputedStyle(splitGripEl).marginBottom) || 0);
   var bottom = sr.bottom - (parseFloat(getComputedStyle(ringSplitEl).paddingBottom) || 0);
-  return { top: Math.round(top - f.top), bottom: Math.round(bottom - f.top), right: Math.round(slot.right - f.left), maxW: Math.round(sr.width * 0.3) };
+  var halves = panelHalves();
+  return { top: Math.round(top - f.top), bottom: Math.round(bottom - f.top), right: Math.round(slot.right - f.left), maxW: halves ? Math.floor((dockPanel.inner() - 12) / 2) : Math.round(sr.width * 0.3), fill: halves };
 }
 legendBtnEl.addEventListener('click', function(){
   legendShown = !legendShown;
@@ -19593,7 +19612,8 @@ function syncCayleyDock(){
   if (!cayleyEl) return false;
   var on = cayleyDockWanted(), foot = on && plotDockFoot();
   var inStrip = dockPanel.place(cayleyDock, on, foot);
-  if (!on || foot) cayleyEl.classList.remove('is-docked-alone');
+  // Floating it never fills; docked, fitDockedCayley decides.
+  if (!on) cayleyEl.classList.remove('is-docked-alone');
   if (on && !foot) cayleyEl.style.height = '';
   syncCayleyBtns(cayleyMerged());
   if (IS_ISOPANE) tellHostPlotDock();
@@ -19622,7 +19642,9 @@ function fitDockedCayley(){
   // the plot's comes out of it.
   var foot = cayleyEl.classList.contains('is-docked-foot');
   // Alone in the strip (no list, plot or pane beside it) it fills the strip.
-  var alone = !foot && !plotIn && !subListInPanel() && !paneDockSlot();
+  // So too over the foot and in this ring's half, the panel split between
+  // this ring's table and the pane's (panelHalves, hostDock.fill).
+  var alone = foot ? !!hostDock.fill && !plotIn : !plotIn && !subListInPanel() && (!paneDockSlot() || panelHalves());
   // Its cells widen with it, so the table itself fills it, not just its frame.
   cayleyEl.classList.toggle('is-docked-alone', alone);
   var w = Math.max(160, alone ? room : Math.min(cayleyGridEl.offsetWidth + chrome + 2, room - (foot ? 0 : used) - 12));
