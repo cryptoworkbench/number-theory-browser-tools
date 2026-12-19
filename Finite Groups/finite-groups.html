@@ -2302,6 +2302,10 @@
   /* A pane merged into the ring holding it docks its plot over its foot,
      where the holder keeps the room for it. */
   .fs-win-body.is-ring > .curve-plot.is-docked-foot{ position:absolute; grid-area:auto; justify-self:auto; align-self:auto; margin:0; z-index:3; }
+  /* The pane's Cayley table over its foot stands on its own as the
+     holder's docked one does: no window frame, its box as tall as the table. */
+  .fs-win-body.is-ring > .cayley-plot.is-docked-foot{ background:none; border:0; border-radius:0; padding:0; box-shadow:none; }
+  .fs-win-body.is-ring > .cayley-plot.is-docked-foot .cayley-scroll{ flex:0 1 auto; }
   /* Under the ring the panel goes without its heading. With one group in it,
      the chevrons keep to its top corner, clear of the controls, and the
      labels shorten to one word as merged, so the controls take fewer lines
@@ -19627,7 +19631,13 @@ function fitDockedCayley(){
   cayleyEl.style.width = Math.round(w) + 'px';
   if (foot){
     var b = boxOf(cayleyEl.closest('.fs-win-body'));
-    cayleyEl.style.left = Math.round(hostDock.right - used - w - b.left) + 'px';
+    // With no plot to its right it keeps inside the strip's side padding,
+    // which the room kept for the pane runs out over (for the plots), as the
+    // holder's table keeps inside it on the left.
+    var inset = used ? 0 : 10;
+    if (!used) w = Math.max(120, Math.min(w, hostDock.right - inset - 8));
+    cayleyEl.style.width = Math.round(w) + 'px';
+    cayleyEl.style.left = Math.round(hostDock.right - used - inset - w - b.left) + 'px';
     cayleyEl.style.top = Math.round(hostDock.top - b.top) + 'px';
     cayleyEl.style.height = Math.round(hostDock.bottom - hostDock.top) + 'px';
     tellHostPlotDock();
