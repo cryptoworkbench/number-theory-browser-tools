@@ -456,6 +456,11 @@
     color:var(--text); background:none; border:none; border-radius:var(--radius-ctl);
     padding:4px 8px; cursor:pointer; overflow-wrap:anywhere; line-height:1.5;
   }
+  /* A set that wraps keeps its columns: the lines after the first start
+     under the first member, the row's head (⟨g⟩ = {) hanging left of them
+     by its own width (--sub-hang, measured by hangSubRows). */
+  .subgroup-row:not(.is-merged){ padding-left:calc(8px + var(--sub-hang, 0px)); text-indent:calc(-1 * var(--sub-hang, 0px)); }
+  .subgroup-row:not(.is-merged) > *{ text-indent:0; }
   .subgroups li + li{ border-top:1px dotted var(--panel-border); }
   /* Grouped by gcd, a divider heads each group of rows. */
   .subgroups li.sub-gcd-divider{ padding:4px 0 2px; }
@@ -11327,6 +11332,7 @@ function syncSplit(){
   }
   subgroupsPanelEl.hidden = floating && !subWinOpen;
   if (floating) syncRingOverlapSoon();
+  hangSubRows();
   // The strip opens for a docked Cayley table too, the list closed or not.
   var cayleyIn = syncCayleyDock();
   splitPaneSlotEl.hidden = true;
@@ -21288,8 +21294,26 @@ function renderSubgroups(G){
     li.appendChild(row);
     subgroupsEl.appendChild(li);
   });
+  hangSubRows();
   finishSubRows(G, hadFocus);
 }
+// Each row's hanging indent: how far its first member starts from its head's
+// left edge, so a wrapped set's later lines start under that member. Read
+// for every row first, then written, and left alone while the list is not
+// laid out (measured again when it comes back: syncSplit).
+function hangSubRows(){
+  var rows = Array.prototype.slice.call(subgroupsEl.querySelectorAll('.subgroup-row:not(.is-merged)'));
+  if (!rows.length || !subgroupsEl.offsetParent) return;
+  var hangs = rows.map(function(row){
+    var head = row.children[0], first = row.children[1];
+    if (!head || !first) return 0;
+    var a = boxOf(head), b = boxOf(first);
+    // A first member already pushed to a line of its own tells nothing.
+    return b.left > a.left && b.top < a.bottom ? b.left - a.left : a.width;
+  });
+  rows.forEach(function(row, i){ row.style.setProperty('--sub-hang', num(hangs[i]) + 'px'); });
+}
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(hangSubRows);
 // The pieces renderSubgroups and renderMergedSubgroups share. A redraw with
 // an unchanged signature only moves the current row; otherwise the rows are
 // rebuilt, each an <li> (after its gcd divider, when there is one) holding
