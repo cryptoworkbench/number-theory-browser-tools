@@ -1595,9 +1595,10 @@
   /* The polygon mode: the n-gon at rest (dashed), turned (shaded) with its
      marked corner's hand, the turns as arcs inside it. */
   /* The polygon's window docks at the top left of the ring's half, its
-     grip in its bottom right corner; a phone has no bar to keep it in. */
+     grip in its bottom right corner, as the Cayley table's and the
+     subgroups list's are; a phone has no bar to keep it in. */
   .fs-win-body.is-ring > :is(.poly-plot, .cayley-plot){ justify-self:start; }
-  :root:not(.is-mobile) .fs-win-body.is-ring > :is(.poly-plot, .cayley-plot) > .curve-grip{ left:auto; right:2px; cursor:nwse-resize;
+  :root:not(.is-mobile) .fs-win-body.is-ring > :is(.poly-plot, .cayley-plot, .subgroups-panel) > .curve-grip{ left:auto; right:2px; cursor:nwse-resize;
     background:linear-gradient(135deg, transparent 0 45%, var(--text-dim) 45% 52%, transparent 52% 64%, var(--text-dim) 64% 71%, transparent 71% 83%, var(--text-dim) 83% 90%, transparent 90%); }
   :root.is-mobile .poly-plot{ display:none !important; }
   /* The Cayley table's window: the grid scrolls inside it, its heads kept
@@ -20668,8 +20669,13 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
   gripEl.addEventListener('pointermove', function(e){
     if (!sizing || e.pointerId !== sizing.id) return;
     if (free){
+      // The edge away from the grip stays put, whichever side of the
+      // room the window is laid out against (the subgroups list's, the
+      // right, would otherwise grow leftwards from a grip at its right).
+      var was = boxOf(el);
       win.fitSize(Math.round(clamp(sizing.w + sizing.dir * (sizing.x - ptX(e)), sizing.min, Math.max(sizing.min, sizing.max))), Math.round(clamp(sizing.h + ptY(e) - sizing.y, sizing.minH, Math.max(sizing.minH, sizing.maxH))));
-      win.place(win.at.x, win.at.y);
+      var now = boxOf(el);
+      win.place(win.at.x + Math.round(sizing.dir < 0 ? was.left - now.left : was.right - now.right), win.at.y);
       return;
     }
     var pull = (sizing.dir * (sizing.x - ptX(e)) + (ptY(e) - sizing.y)) / 2;
