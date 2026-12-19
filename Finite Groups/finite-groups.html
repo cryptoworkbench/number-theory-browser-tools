@@ -367,7 +367,7 @@
   .facts.group-controls input:focus-visible, .facts.group-controls select:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; border-color:var(--accent); }
   /* The modulus field and the chevron opening the bottom panel never draw
      the focus outline. */
-  .facts.group-controls #n-input:is(:focus, :focus-visible), #split-btn:is(:focus, :focus-visible){ outline:none; box-shadow:none; }
+  .facts.group-controls #n-input:is(:focus, :focus-visible){ outline:none; box-shadow:none; }
   .facts.group-controls #n-input:is(:focus, :focus-visible){ border-color:var(--panel-border); }
   /* In full screen the linked operation and identity rows, and the curve
      mode's button, give way to one three-way pyramid. */
@@ -495,6 +495,11 @@
     color:var(--text); background:none; border:none; border-radius:var(--radius-ctl);
     padding:4px 8px; cursor:pointer; overflow-wrap:anywhere; line-height:1.5;
   }
+  /* A set that wraps keeps its columns: the lines after the first start
+     under the first member, the row's head (⟨g⟩ = {) hanging left of them
+     by its own width (--sub-hang, measured by hangSubRows). */
+  .subgroup-row:not(.is-merged){ padding-left:calc(8px + var(--sub-hang, 0px)); text-indent:calc(-1 * var(--sub-hang, 0px)); }
+  .subgroup-row:not(.is-merged) > *{ text-indent:0; }
   .subgroups li + li{ border-top:1px dotted var(--panel-border); }
   /* Grouped by gcd, a divider heads each group of rows. */
   .subgroups li.sub-gcd-divider{ padding:4px 0 2px; }
@@ -572,6 +577,29 @@
   .sub-expr-pair select:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; border-color:var(--accent); }
   .panel-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 12px; }
   .panel-head h2{ margin:0; }
+  /* The subgroups list as a window of the ring (sub-win): a head to drag
+     it by, with its title, Dock and Minimize, the list scrolling under its
+     controls, and a grip to size it; docked in the strip under the ring it
+     keeps Dock and Minimize. On the page it has neither. */
+  .subgroups-panel:not(.sub-win) > .panel-head > .sub-win-min{ display:none; }
+  .fs-win-body > .subgroups-panel.sub-win{ width:min(340px, 40%); padding:8px 10px 10px; font-size:inherit; background:var(--surface); border:1px solid var(--panel-border); border-radius:var(--radius-ctl); }
+  .subgroups-panel.sub-win[hidden]{ display:none; }
+  .subgroups-panel.sub-win > .panel-head{ flex:0 0 auto; margin:0 0 8px; cursor:grab; }
+  .subgroups-panel.sub-win.is-moving > .panel-head{ cursor:grabbing; }
+  .subgroups-panel.sub-win > .panel-head > h2{ flex:1 1 auto; min-width:0; font-size:.78rem; font-weight:600; letter-spacing:0; text-transform:none; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .subgroups-panel.sub-win > .panel-head > .sub-win-min{ display:grid; flex:0 0 auto; }
+  .ring-split > .subgroups-panel > .panel-head > .sub-win-min{ display:grid; flex:0 0 auto; }
+  .subgroups-panel.sub-win > .sub-ctls{ flex:0 0 auto; }
+  .subgroups-panel.sub-win > .subgroups{ flex:1 1 auto; min-height:0; max-height:none; }
+  /* Merged, its head runs across the top, Dock and Minimize at its end;
+     each group's controls under it at their own side, those both share
+     under them, then the list. Wider to start with, it may go over the
+     pane as well. */
+  :root.is-sub-merged .fs-win-body > #subgroups-list-panel.sub-win{ width:min(640px, 60%); grid-template-columns:minmax(0, max-content) minmax(0, 1fr) minmax(0, max-content); grid-template-rows:auto auto auto minmax(0, 1fr); grid-template-areas:"head head head" "l . r" "mid mid mid" "list list list"; gap:6px 16px; }
+  :root.is-sub-merged #subgroups-list-panel.sub-win > .panel-head{ justify-content:space-between; text-align:start; margin:0 0 2px; }
+  :root.is-sub-merged #subgroups-list-panel.sub-win #sub-expr-row-r{ padding-right:0; }
+  .subgroups-panel.sub-win .lbl-long{ display:none; }
+  .subgroups-panel.sub-win .lbl-short{ display:inline; }
   /* Merged across both rings of an isomorphism, the list's heading sits in
      the middle, between the two groups' sides. */
   :root.is-sub-merged #subgroups-list-panel > .panel-head{ justify-content:center; text-align:center; }
@@ -1536,6 +1564,11 @@
   .cayley-plot .lap-key-min svg{ width:12px; height:12px; }
   .cayley-scroll{ flex:1 1 auto; align-self:flex-start; max-width:100%; box-sizing:border-box; min-height:0; max-height:calc(var(--plot-scale, 1) * 300px); overflow:auto; border:1px solid var(--panel-border); border-radius:6px; overscroll-behavior:contain; }
   .cayley-plot.is-docked .cayley-scroll{ max-height:none; }
+  /* Sized by its grip (is-sized), the grid scrolls in all the window has
+     under its head, down to none of it. */
+  .cayley-plot.is-sized:not(.is-docked){ display:flex; flex-direction:column; overflow:hidden; }
+  .cayley-plot.is-sized:not(.is-docked) > .lap-key-head{ flex:0 0 auto; min-width:0; }
+  .cayley-plot.is-sized:not(.is-docked) .cayley-scroll{ max-height:none; flex:1 1 0; align-self:stretch; }
   .cayley-grid{ border-collapse:separate; border-spacing:0; font-family:var(--font-mono); font-size:.74em; font-variant-numeric:tabular-nums; line-height:1.25; color:var(--text); }
   .cayley-grid :is(th, td){ padding:2px 6px; text-align:center; white-space:nowrap; border-right:1px solid color-mix(in srgb, var(--panel-border) 60%, transparent); border-bottom:1px solid color-mix(in srgb, var(--panel-border) 60%, transparent); }
   .cayley-grid th{ position:sticky; background:var(--surface); color:var(--text-dim); font-weight:600; }
@@ -2023,12 +2056,10 @@
      right-click menu starts a run, and Exit, in place of Step, ends it. */
   .fs-win-body.is-ring #coset-btn{ display:none !important; }
   :root:not(.is-isopane) .fs-win-body.is-ring:not(:is(.has-iso-pane, .iso-pane:not([hidden]))) > .fs-win-row-gen #coset-controls:not([hidden]){ grid-area:2 / 1 / 3 / 4; justify-self:center; }
-  /* The split view: a button at the right end of the subgroup row opens a
-     pane under the ring (a divider between them) that takes in the page's
-     live subgroup list; ring and pane share the window's spare height. */
-  .split-btn, .ring-split{ display:none; }
-  .fs-win-body.is-ring .split-btn{ display:inline-grid; place-items:center; width:auto; padding:4px 12px; font-size:.85rem; cursor:pointer; touch-action:none; }
-  .split-btn svg{ width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+  /* The strip under the ring (a divider between them) takes in what is
+     docked: the subgroup list, the curve plot, the Cayley table; ring and
+     strip share the window's spare height. */
+  .ring-split{ display:none; }
   /* The forward direction as one button, its arrow turning the way the
      beads count: in the Arrangement row beside a ring alone, on the line
      between the rings (placed by keepLockClear) beside an isomorphism pane,
@@ -2153,13 +2184,7 @@
   /* Stacked, the field shifts no sideways for it, so the reduction keeps
      no room while it waits; the result-on-top switch sits under the field. */
   :root:not(.is-isopane):not(.is-iso-unlinked) .fs-win-body.is-ring:is(.has-iso-pane, .iso-pane:not([hidden])) > #arrange-field .combine-k-mod.is-idle{ display:none; }
-  .fs-win-body.is-ring .split-btn[aria-pressed="true"]{ color:var(--accent-ink); background:var(--accent); border-color:transparent; }
-  /* While the two rings' lists are merged into one they share one button:
-     the left ring's, on the line between the two rings just under the
-     padlock (placed by keepLockClear). Until then each ring has its own,
-     under it (placeSplitBtn), and its own panel. */
   :root.is-sub-merged:not(.is-isopane) .fs-win-body.is-ring:is(.has-iso-pane, .iso-pane:not([hidden])) > .fs-win-row-gen{ position:relative; }
-  :root.is-sub-merged:not(.is-isopane) .fs-win-body.is-ring:is(.has-iso-pane, .iso-pane:not([hidden])) > .fs-win-row-gen > .split-btn{ position:absolute; z-index:3; left:calc(100% + 14px); top:50%; translate:-50% -50%; }
   /* So do their subgroup rows, which work in unison: one row across both
      rings, its name at the left, each ring's G on its own side, and the
      left ring's switch right on the line between the two, where the line
@@ -2202,15 +2227,6 @@
   /* The ring and the pane share the spare height as --ring-fr to --split-fr,
      set by dragging the divider along the pane's top. */
   .fs-win-body.is-ring:has(> .ring-split:not([hidden])){ grid-template-rows:auto auto auto auto auto auto minmax(0, var(--ring-fr, 1fr)) auto auto minmax(0, var(--split-fr, 1fr)) auto; grid-template-areas:"ctl ctl ctl" "arr arr arr" "gen gen gen" "iso iso iso" "pad pad pad" "head head head" "ring ring ring" "expr expr expr" "rot spin key" "split split split" "gx gx gx"; }
-  /* With no isomorphism open the button leaves the subgroup row for a row
-     of its own under the ring (placeSplitBtn). */
-  .fs-win-body.is-ring .panel-head > .split-btn{ flex:none; padding:2px 10px; }
-  /* Merged, the heading is centred, so the button keeps to the panel's
-     top corner, beside the pane's group's expressions. */
-  :root.is-sub-merged #subgroups-list-panel > .panel-head > .split-btn{ position:absolute; right:0; top:0; }
-  .fs-win-body.is-ring > .split-btn{ grid-area:sbtn; justify-self:center; align-self:center; margin:2px 0 4px; }
-  .fs-win-body.is-ring:has(> .split-btn){ grid-template-rows:auto auto auto auto auto auto minmax(0, 1fr) auto auto auto; grid-template-areas:"ctl ctl ctl" "arr arr arr" "gen gen gen" "iso iso iso" "pad pad pad" "head head head" "ring ring ring" "sbtn sbtn sbtn" "expr expr expr" "rot spin key" "gx gx gx"; }
-  .fs-win-body.is-ring:has(> .split-btn):has(> .ring-split:not([hidden])){ grid-template-rows:auto auto auto auto auto auto minmax(0, var(--ring-fr, 1fr)) auto auto auto minmax(0, var(--split-fr, 1fr)) auto; grid-template-areas:"ctl ctl ctl" "arr arr arr" "gen gen gen" "iso iso iso" "pad pad pad" "head head head" "ring ring ring" "sbtn sbtn sbtn" "expr expr expr" "rot spin key" "split split split" "gx gx gx"; }
   .split-grip{ flex:none; position:relative; height:10px; margin-bottom:4px; border-top:1px solid transparent; cursor:ns-resize; touch-action:none; }
   .split-grip::after{ content:""; position:absolute; left:50%; top:3px; width:36px; height:3px; margin-left:-18px; border-radius:2px; background:var(--text-dim); opacity:.5; }
   .split-grip:hover, .split-grip:focus-visible, .ring-split.is-resizing .split-grip{ outline:none; }
@@ -2619,7 +2635,7 @@
      the pane padding its own right side that much more to match. */
   .fs-win-body.is-ring.ring-body > .iso-pane > iframe{ width:calc(100% + 20px); margin-right:-20px; }
   .fs-win-body.is-ring > .iso-pane > iframe.is-lifted{ position:relative; z-index:2; }
-  .fs-win-body.is-ring:is(.has-iso-pane, .iso-pane:not([hidden])) > :is(#rotate-ctl, #spin-ruler, #combine-key, .genexp-info, #legend-panel-pane, .ring-split, .split-btn){ position:relative; z-index:1; }
+  .fs-win-body.is-ring:is(.has-iso-pane, .iso-pane:not([hidden])) > :is(#rotate-ctl, #spin-ruler, #combine-key, .genexp-info, #legend-panel-pane, .ring-split){ position:relative; z-index:1; }
   /* Raised so, the key leaves its stand-alone offsets (right, bottom) behind. */
   .fs-win-body.is-ring:is(.has-iso-pane, .iso-pane:not([hidden])) > #combine-key{ inset:auto; }
   /* The + at a one-ring Ring window's right edge, level with the ring
@@ -2787,7 +2803,6 @@
   /* Unlocked, the pane picks its own element colours in its own key. */
   :root.is-isopane:not(.is-iso-unlinked) :is(.legend-pick, .legend-reset){ display:none !important; }
   :root.is-isopane:not(.is-iso-unlinked) .legend-swatch.is-pickable{ cursor:default; }
-  :root.is-isopane.is-pane-merged #split-btn{ display:none !important; }
   /* The pane's rotation controls show only while it no longer turns with
      the ring that holds it, the two groups not isomorphic. */
   :root.is-isopane:not(.is-iso-unlinked) :is(#rotate-ctl, #spin-ruler){ display:none !important; }
@@ -2985,7 +3000,7 @@
   /* The card reaches 4px under the turning ruler, so with a banner under
      it (the colour key's or the table's) the ruler keeps room to clear it. */
   .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed):has(> :is(#legend-panel.is-shown, #legend-panel-pane:not([hidden]), .genexp-info:not([hidden]))) > #spin-ruler:not(.is-own-card){ margin-bottom:10px; }
-  .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed).is-clu-on-ring:is(.is-clu-hot, :has(> .expr-slot:not(.is-side).has-fv, > .split-btn.has-fv, > #spin-ruler:not(.is-own-card).has-fv))::before{ background:linear-gradient(var(--panel), var(--panel)), color-mix(in srgb, var(--panel) 55%, transparent); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
+  .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed).is-clu-on-ring:is(.is-clu-hot, :has(> .expr-slot:not(.is-side).has-fv, > #spin-ruler:not(.is-own-card).has-fv))::before{ background:linear-gradient(var(--panel), var(--panel)), color-mix(in srgb, var(--panel) 55%, transparent); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
   /* The upright expression slider beside the ring gets the same card,
      hugging its labels, track and lock (--side-x, --side-y, --side-w,
      --side-h, from hugSideSlot), frosted while the pointer is inside it
@@ -2997,10 +3012,10 @@
   /* Frosted under the pointer, the expression sliders and the turning
      ruler draw everything they keep gray in the text's full colour: their
      words, numbers, ticks, tracks and the ruler's round arrows. */
-  :is(.fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed).is-clu-on-ring:is(.is-clu-hot, :has(> .expr-slot:not(.is-side).has-fv, > .split-btn.has-fv, > #spin-ruler:not(.is-own-card).has-fv)) > :is(.expr-slot:not(.is-side), #spin-ruler:not(.is-own-card)), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .expr-slot.is-side.is-side-on-ring:not([hidden]):is(.is-side-hot, .has-fv), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > #spin-ruler.is-own-card.is-on-ring:is(:hover, :focus-within)){ --text-dim:var(--text); color:var(--text); }
-  :is(.fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed).is-clu-on-ring:is(.is-clu-hot, :has(> .expr-slot:not(.is-side).has-fv, > .split-btn.has-fv, > #spin-ruler:not(.is-own-card).has-fv)) > :is(.expr-slot:not(.is-side), #spin-ruler:not(.is-own-card)), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .expr-slot.is-side.is-side-on-ring:not([hidden]):is(.is-side-hot, .has-fv), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > #spin-ruler.is-own-card.is-on-ring:is(:hover, :focus-within)) .expr-stop::before, :is(.fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed).is-clu-on-ring:is(.is-clu-hot, :has(> .expr-slot:not(.is-side).has-fv, > .split-btn.has-fv, > #spin-ruler:not(.is-own-card).has-fv)) > :is(.expr-slot:not(.is-side), #spin-ruler:not(.is-own-card)), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .expr-slot.is-side.is-side-on-ring:not([hidden]):is(.is-side-hot, .has-fv), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > #spin-ruler.is-own-card.is-on-ring:is(:hover, :focus-within)) .spin-ticks::before, :is(.fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed).is-clu-on-ring:is(.is-clu-hot, :has(> .expr-slot:not(.is-side).has-fv, > .split-btn.has-fv, > #spin-ruler:not(.is-own-card).has-fv)) > :is(.expr-slot:not(.is-side), #spin-ruler:not(.is-own-card)), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .expr-slot.is-side.is-side-on-ring:not([hidden]):is(.is-side-hot, .has-fv), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > #spin-ruler.is-own-card.is-on-ring:is(:hover, :focus-within)) .spin-ticks span, :is(.fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed).is-clu-on-ring:is(.is-clu-hot, :has(> .expr-slot:not(.is-side).has-fv, > .split-btn.has-fv, > #spin-ruler:not(.is-own-card).has-fv)) > :is(.expr-slot:not(.is-side), #spin-ruler:not(.is-own-card)), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .expr-slot.is-side.is-side-on-ring:not([hidden]):is(.is-side-hot, .has-fv), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > #spin-ruler.is-own-card.is-on-ring:is(:hover, :focus-within)) .gear-slot{ background:var(--text); }
-  :is(.fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed).is-clu-on-ring:is(.is-clu-hot, :has(> .expr-slot:not(.is-side).has-fv, > .split-btn.has-fv, > #spin-ruler:not(.is-own-card).has-fv)) > :is(.expr-slot:not(.is-side), #spin-ruler:not(.is-own-card)), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .expr-slot.is-side.is-side-on-ring:not([hidden]):is(.is-side-hot, .has-fv), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > #spin-ruler.is-own-card.is-on-ring:is(:hover, :focus-within)) .expr-range::-webkit-slider-runnable-track{ background:var(--text); }
-  :is(.fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed).is-clu-on-ring:is(.is-clu-hot, :has(> .expr-slot:not(.is-side).has-fv, > .split-btn.has-fv, > #spin-ruler:not(.is-own-card).has-fv)) > :is(.expr-slot:not(.is-side), #spin-ruler:not(.is-own-card)), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .expr-slot.is-side.is-side-on-ring:not([hidden]):is(.is-side-hot, .has-fv), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > #spin-ruler.is-own-card.is-on-ring:is(:hover, :focus-within)) .expr-range::-moz-range-track{ background:var(--text); }
+  :is(.fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed).is-clu-on-ring:is(.is-clu-hot, :has(> .expr-slot:not(.is-side).has-fv, > #spin-ruler:not(.is-own-card).has-fv)) > :is(.expr-slot:not(.is-side), #spin-ruler:not(.is-own-card)), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .expr-slot.is-side.is-side-on-ring:not([hidden]):is(.is-side-hot, .has-fv), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > #spin-ruler.is-own-card.is-on-ring:is(:hover, :focus-within)){ --text-dim:var(--text); color:var(--text); }
+  :is(.fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed).is-clu-on-ring:is(.is-clu-hot, :has(> .expr-slot:not(.is-side).has-fv, > #spin-ruler:not(.is-own-card).has-fv)) > :is(.expr-slot:not(.is-side), #spin-ruler:not(.is-own-card)), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .expr-slot.is-side.is-side-on-ring:not([hidden]):is(.is-side-hot, .has-fv), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > #spin-ruler.is-own-card.is-on-ring:is(:hover, :focus-within)) .expr-stop::before, :is(.fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed).is-clu-on-ring:is(.is-clu-hot, :has(> .expr-slot:not(.is-side).has-fv, > #spin-ruler:not(.is-own-card).has-fv)) > :is(.expr-slot:not(.is-side), #spin-ruler:not(.is-own-card)), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .expr-slot.is-side.is-side-on-ring:not([hidden]):is(.is-side-hot, .has-fv), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > #spin-ruler.is-own-card.is-on-ring:is(:hover, :focus-within)) .spin-ticks::before, :is(.fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed).is-clu-on-ring:is(.is-clu-hot, :has(> .expr-slot:not(.is-side).has-fv, > #spin-ruler:not(.is-own-card).has-fv)) > :is(.expr-slot:not(.is-side), #spin-ruler:not(.is-own-card)), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .expr-slot.is-side.is-side-on-ring:not([hidden]):is(.is-side-hot, .has-fv), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > #spin-ruler.is-own-card.is-on-ring:is(:hover, :focus-within)) .spin-ticks span, :is(.fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed).is-clu-on-ring:is(.is-clu-hot, :has(> .expr-slot:not(.is-side).has-fv, > #spin-ruler:not(.is-own-card).has-fv)) > :is(.expr-slot:not(.is-side), #spin-ruler:not(.is-own-card)), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .expr-slot.is-side.is-side-on-ring:not([hidden]):is(.is-side-hot, .has-fv), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > #spin-ruler.is-own-card.is-on-ring:is(:hover, :focus-within)) .gear-slot{ background:var(--text); }
+  :is(.fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed).is-clu-on-ring:is(.is-clu-hot, :has(> .expr-slot:not(.is-side).has-fv, > #spin-ruler:not(.is-own-card).has-fv)) > :is(.expr-slot:not(.is-side), #spin-ruler:not(.is-own-card)), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .expr-slot.is-side.is-side-on-ring:not([hidden]):is(.is-side-hot, .has-fv), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > #spin-ruler.is-own-card.is-on-ring:is(:hover, :focus-within)) .expr-range::-webkit-slider-runnable-track{ background:var(--text); }
+  :is(.fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed).is-clu-on-ring:is(.is-clu-hot, :has(> .expr-slot:not(.is-side).has-fv, > #spin-ruler:not(.is-own-card).has-fv)) > :is(.expr-slot:not(.is-side), #spin-ruler:not(.is-own-card)), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .expr-slot.is-side.is-side-on-ring:not([hidden]):is(.is-side-hot, .has-fv), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > #spin-ruler.is-own-card.is-on-ring:is(:hover, :focus-within)) .expr-range::-moz-range-track{ background:var(--text); }
   /* The subgroup panel gets the same card, from its control row down over
      its rows, while that lies over a ring's drawing or combination
      (is-sub-on-ring): the cosets button's faint ground and edge at rest,
@@ -3044,17 +3059,6 @@
   :root.is-iso-whole:not(.is-isopane):not(.is-iso-unlinked) .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed):is(.has-iso-pane, .iso-pane:not([hidden])) > .fs-win-row-gen #coset-btn, .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .fs-win-row-gen #coset-btn{ -webkit-backdrop-filter:blur(0px); backdrop-filter:blur(0px); transition:background .15s, border-color .15s, backdrop-filter .18s; }
   :root.is-iso-whole:not(.is-isopane):not(.is-iso-unlinked) .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed):is(.has-iso-pane, .iso-pane:not([hidden])) > .fs-win-row-gen #coset-btn:is(:hover, :focus-visible), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .fs-win-row-gen #coset-btn:is(:hover, :focus-visible){ border-color:var(--panel-border); background:linear-gradient(var(--panel), var(--panel)), color-mix(in srgb, var(--panel) 55%, transparent); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
   :root.is-iso-whole:not(.is-isopane):not(.is-iso-unlinked) .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed):is(.has-iso-pane, .iso-pane:not([hidden])) > .fs-win-row-gen #coset-btn:disabled, .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .fs-win-row-gen #coset-btn:disabled{ opacity:1; color:color-mix(in srgb, var(--text) 45%, transparent); }
-  /* The chevron that opens the bottom panel behaves as the cards do: the
-     cosets button's faint ground at rest, the formula card's frost on
-     hover, its edge only while it lies over the beads; over the
-     congruence wheel, which always lies under it, frosted at rest too. */
-  .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .split-btn:not([aria-pressed="true"]).is-on-ring, .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .fs-win-row-gen > .split-btn:not([aria-pressed="true"]).is-on-ring{ background:color-mix(in srgb, var(--text) 6%, transparent); border-color:var(--panel-border); -webkit-backdrop-filter:blur(0px); backdrop-filter:blur(0px); transition:background .15s, border-color .15s, backdrop-filter .18s; }
-  .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .split-btn:not([aria-pressed="true"]).is-on-ring:is(:hover, :focus-visible), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .fs-win-row-gen > .split-btn:not([aria-pressed="true"]).is-on-ring:is(:hover, :focus-visible),
-  .fs-win-body.is-ring:is(.has-wheel-ring, svg.ring-svg.has-wheel) > .split-btn:not([aria-pressed="true"]).is-on-ring, .fs-win-body.is-ring:is(.has-wheel-ring, svg.ring-svg.has-wheel) > .fs-win-row-gen > .split-btn:not([aria-pressed="true"]).is-on-ring{ background:linear-gradient(var(--panel), var(--panel)), color-mix(in srgb, var(--panel) 55%, transparent); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
-  /* Inside the middle card, while the card shows, the chevron has no
-     ground, edge or frost of its own: the card's are its (is-in-card,
-     from hugBottomCluster). */
-  .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed).is-clu-on-ring > #split-btn.is-in-card:not([aria-pressed="true"]){ background:none; border-color:transparent; -webkit-backdrop-filter:none; backdrop-filter:none; }
   .fs-win-body.is-ring:is(.has-zoomed-ring, svg.ring-svg.is-zoomed) > :is(#rotate-ctl, #spin-ruler.is-own-card, #combine-key, .genexp-info, #legend-panel, #legend-panel-pane){ background:color-mix(in srgb, var(--panel) 0%, transparent); -webkit-backdrop-filter:blur(0px); backdrop-filter:blur(0px); border-radius:var(--radius-card); transition:background-color .18s, backdrop-filter .18s; }
   /* The bead colour key, while it lies over a ring's drawing, stands on a
      card, as the arrow key does: the panel's ground (zoomed, the faint
@@ -3720,6 +3724,7 @@
       <section class="panel subgroups-panel" id="subgroups-list-panel">
         <div class="panel-head">
           <h2 data-i18n="cyclicGroups.subgroupsHeading">Subgroup generated by each element</h2>
+          <button type="button" class="fs-win-btn lap-key-min sub-win-min curve-plot-dock" id="sub-dock" aria-pressed="false"></button><button type="button" class="fs-win-btn lap-key-min sub-win-min" id="sub-win-min" title="Minimize" aria-label="Minimize" data-i18n-title="cyclicGroups.lapKeyMin" data-i18n-aria-label="cyclicGroups.lapKeyMin"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="6" x2="9" y2="6"/></svg></button>
         </div>
         <div class="sub-ctls">
         <div class="sub-expr-row" id="sub-expr-row" hidden>
@@ -3749,6 +3754,7 @@
         <button type="button" class="sub-more" id="sub-more" tabindex="-1" aria-hidden="true" hidden></button>
         <button type="button" class="sub-more" id="sub-more-top" tabindex="-1" aria-hidden="true" hidden></button>
         <div class="fs-menu ring-ctx" id="sub-ctx" role="menu" hidden></div>
+        <div class="curve-grip" id="sub-grip" aria-hidden="true" title="Drag to resize; double-click to reset" data-i18n-title="cyclicGroups.resizeTitle"></div>
       </section>
     </div>
 
@@ -3881,7 +3887,6 @@
             </div>
           </div>
         </div>
-        <button type="button" class="action-btn split-btn" id="split-btn" aria-pressed="false" aria-controls="ring-split"></button>
       </section>
 
       <section class="panel" id="legend-panel">
@@ -4258,7 +4263,7 @@ var FLAG_SWITCHES = FLAGS.filter(function(name){ return name !== 'bygen' && name
 var COLOR_BY = ['order', 'inverse', 'theme', 'distinct'];
 var SIDES = ['inside', 'outside'];
 var DIRS = ['cw', 'ccw'];
-var state = { plotView: 'mod', realPlot: false, plotDock: false, cayleyDock: false, cayleyMerged: false, cayleyReveal: false, plotHalos: 'path', mode: 'additive', n: 12, signed: false, signedExp: false, ecMult: false, natExpOff: true, ec: false, ecP: 17, ecA: 2, ecB: 2, gen: 5, cord: true, guide: false, colors: true, colorBy: 'order', elSide: 'inside', backward: false, dir: 'cw', akey: true, bygen: false, gname: true, sname: false, gorder: false, sorder: false, cindex: false, top: 'id', autoShift: false, swapColors: false, oneLine: false, oneLinePair: false, oneLineSquare: false, oneLineCube: false, oneLineFourth: false, oneLineFifth: false, oneLineSixth: false, powerSides: {}, powerExps: {}, powerLayers: 0, customColors: false, inColor: null, outColor: null, rot: 0, autoRotate: 'off', autoSpeed: 1, arrangeGen: null, expr: null, genFollow: false, subLeft: null, subRight: null, subSort: null, subSortR: false, subGcd: false, subGcdDividers: true, subGcdFolded: {}, subSimplify: false, subBare: false, subPaths: true, subPowers: true, revealOff: false, revealAs: null, revealSigned: false, revealSignedExp: false, enterInverse: true, fmap: { order: 'gcd-full', index: 'gcd-full' }, fmapR: { order: 'gcd-full', index: 'gcd-full' }, chosenBase: null, chosenBaseR: null, logBaseFollow: false, logBaseLock: false, logBaseLockR: false, fsetOpen: [false, false], solidWins: [], rowsLook: null, cardLooks: {}, fSwap: false, fSwapR: false, skipLog: false, skipLogR: false, subFormulaRowR: 'none', subFormulaRingR: 'none', subPad: true, subAlign: false, subColor: 'full', subFormulaRow: 'none', subFormulaRing: 'none', legendExpr: null, legendBy: 'order', idxGeneral: true, lagrangeOff: false, sizeName: 'card', combineGen: true, picks: { order: {}, inverse: {}, theme: {}, distinct: {} }, noSub: false, genBeads: false, combineMode: 'element', combineK: 2, combineSqm: false, combineSqmWay: 'ltr', combineSlow: false, combineSlowAb: false, exprAdv: false, dirPrefAdv: false, lock: 'dir', simplifyOff: false, simplifyHint: false, prefDir: 'cw', ecName: 'sub' };
+var state = { plotView: 'mod', realPlot: false, plotDock: false, cayleyDock: false, subDock: false, cayleyMerged: false, cayleyReveal: false, plotHalos: 'path', mode: 'additive', n: 12, signed: false, signedExp: false, ecMult: false, natExpOff: true, ec: false, ecP: 17, ecA: 2, ecB: 2, gen: 5, cord: true, guide: false, colors: true, colorBy: 'order', elSide: 'inside', backward: false, dir: 'cw', akey: true, bygen: false, gname: true, sname: false, gorder: false, sorder: false, cindex: false, top: 'id', autoShift: false, swapColors: false, oneLine: false, oneLinePair: false, oneLineSquare: false, oneLineCube: false, oneLineFourth: false, oneLineFifth: false, oneLineSixth: false, powerSides: {}, powerExps: {}, powerLayers: 0, customColors: false, inColor: null, outColor: null, rot: 0, autoRotate: 'off', autoSpeed: 1, arrangeGen: null, expr: null, genFollow: false, subLeft: null, subRight: null, subSort: null, subSortR: false, subGcd: false, subGcdDividers: true, subGcdFolded: {}, subSimplify: false, subBare: false, subPaths: true, subPowers: true, revealOff: false, revealAs: null, revealSigned: false, revealSignedExp: false, enterInverse: true, fmap: { order: 'gcd-full', index: 'gcd-full' }, fmapR: { order: 'gcd-full', index: 'gcd-full' }, chosenBase: null, chosenBaseR: null, logBaseFollow: false, logBaseLock: false, logBaseLockR: false, fsetOpen: [false, false], solidWins: [], rowsLook: null, cardLooks: {}, fSwap: false, fSwapR: false, skipLog: false, skipLogR: false, subFormulaRowR: 'none', subFormulaRingR: 'none', subPad: true, subAlign: false, subColor: 'full', subFormulaRow: 'none', subFormulaRing: 'none', legendExpr: null, legendBy: 'order', idxGeneral: true, lagrangeOff: false, sizeName: 'card', combineGen: true, picks: { order: {}, inverse: {}, theme: {}, distinct: {} }, noSub: false, genBeads: false, combineMode: 'element', combineK: 2, combineSqm: false, combineSqmWay: 'ltr', combineSlow: false, combineSlowAb: false, exprAdv: false, dirPrefAdv: false, lock: 'dir', simplifyOff: false, simplifyHint: false, prefDir: 'cw', ecName: 'sub' };
 
 // rot is how many beads the necklace is turned: the bead at the top is the
 // rot-th one of the arrangement.
@@ -4581,12 +4586,11 @@ var colorResetEl = $('color-reset');
 var customColorsEl = $('custom-colors');
 var swapColorsEl = $('swap-colors');
 var keepTopRowEl = $('keep-top-row');
-var splitBtnEl = $('split-btn');
 var dirToggleEl = $('dir-toggle');
 var ringSplitEl = $('ring-split');
 var splitGripEl = $('split-grip');
 var subgroupsPanelEl = $('subgroups-list-panel');
-var splitOn = false, splitHome = null; // the Ring window's split view, and where its panel goes back to
+var splitOn = false, splitHome = null; // the subgroups list docked and open (set by syncSplit), and where its panel goes back to
 var keepTopEl = $('keep-top');
 var gearboxEl = $('gearbox');
 var gearKnobEl = $('gear-knob');
@@ -6854,7 +6858,7 @@ function syncBarFormulas(){
 }
 // A minimized plot, as a task in the bar: the curve's, named by its
 // curve, and the polygon's, named by its N; a click opens it again.
-var isoPanePlotMin = false, isoPanePolyMin = false, isoPaneCayleyMin = false, isoPaneFlogMin = false;
+var isoPanePlotMin = false, isoPanePolyMin = false, isoPaneCayleyMin = false, isoPaneFlogMin = false, isoPaneSubMin = false;
 function barPlotTasks(i, G){
   var tasks = [];
   // While no formula of the group shows anywhere, its formula settings
@@ -6900,6 +6904,13 @@ function barPlotTasks(i, G){
     var cshow = translate(combineTaskShown === 'ak' ? 'cyclicGroups.combineWinShowAk' : 'cyclicGroups.combineWinShowAb');
     tasks.push(barTask(cname, cshow, cshow, 'combine', function(){ setCombineCard(combineCardBack[combineCardKind()]); }));
   }
+  if (i === 0 ? subWinOn() && !subWinOpen : isoPaneSubMin){
+    var subs = translate('cyclicGroups.subWinShort');
+    tasks.push(barTask(subs, translate('cyclicGroups.subWinShow'), translate('cyclicGroups.subWinShow'), 'sub', function(){
+      if (i === 0){ setSubWin(true); return; }
+      tellPane({ ringhost: 'subopen' });
+    }));
+  }
   if (i === 0 && lapKeyOn && !lapKeyOpen){
     var laps = translate('cyclicGroups.lapKeyTitle');
     tasks.push(barTask(laps, translate('cyclicGroups.lapKeyShow'), translate('cyclicGroups.lapKeyShow'), 'lap', function(){ openLapKey(); blinkLinked(lapKeyEl); }));
@@ -6927,7 +6938,8 @@ function barTask(text, title, label, kind, open){
   } else if (kind === 'combine'){
     icon.appendChild(svgEl('rect', { x: 1.5, y: 3, width: 9, height: 6, rx: 1.5 }));
     icon.appendChild(svgEl('path', { d: 'M3.5 6h5' }));
-  } else if (kind === 'lap'){
+  } else if (kind === 'sub') icon.appendChild(svgEl('path', { d: 'M2 3h8M2 6h8M2 9h8' }));
+  else if (kind === 'lap'){
     icon.appendChild(svgEl('circle', { cx: 6, cy: 6, r: 4.5 }));
     icon.appendChild(svgEl('circle', { cx: 6, cy: 6, r: 2 }));
   } else {
@@ -8017,7 +8029,7 @@ if (bodyHasMo){
 // and in an isomorphism pane's ring (ringwin=1), and the rows some of them
 // share.
 var FS_PANELS = [
-  { key: 'ring', ids: ['group-controls', 'keep-top-row', 'arrange-field', 'gen-field', 'subgroup-options', 'split-btn', 'ring-head', 'ring-wheel-host', 'ring-frost-host', 'ring-paths-host', 'ring-combo-host', 'ring-svg', 'lap-key', 'curve-plot', 'poly-plot', 'cayley-plot', 'dh-plot', 'dhc-plot', 'pizza-plot', 'fset-win-0', 'fset-win-1', 'flog-win', 'combine-win', 'expr-slot', 'spin-ruler', 'combine-key', 'akey-more', 'akey-more-top', 'legend-panel', 'legend-panel-pane', 'genexp-info', 'genexp-info-pane', 'ring-bar', 'bar-formulas-l', 'bar-formulas-r', 'ring-corner', 'formula-level', 'rotate-ctl', 'ring-split', 'iso-pane', 'iso-add', 'iso-add-left', 'ring-exit'], rows: { 'group-controls': 'ctl', 'keep-top-row': 'ctl', 'gen-field': 'gen', 'subgroup-options': 'gen', 'split-btn': 'gen' } }
+  { key: 'ring', ids: ['group-controls', 'keep-top-row', 'arrange-field', 'gen-field', 'subgroup-options', 'ring-head', 'ring-wheel-host', 'ring-frost-host', 'ring-paths-host', 'ring-combo-host', 'ring-svg', 'lap-key', 'curve-plot', 'poly-plot', 'cayley-plot', 'dh-plot', 'dhc-plot', 'pizza-plot', 'fset-win-0', 'fset-win-1', 'flog-win', 'combine-win', 'expr-slot', 'spin-ruler', 'combine-key', 'akey-more', 'akey-more-top', 'legend-panel', 'legend-panel-pane', 'genexp-info', 'genexp-info-pane', 'ring-bar', 'bar-formulas-l', 'bar-formulas-r', 'ring-corner', 'formula-level', 'rotate-ctl', 'ring-split', 'iso-pane', 'iso-add', 'iso-add-left', 'ring-exit'], rows: { 'group-controls': 'ctl', 'keep-top-row': 'ctl', 'gen-field': 'gen', 'subgroup-options': 'gen', 'split-btn': 'gen' } }
 ];
 // Earlier versions kept a simulated desktop's windows under this key; nothing
 // reads it any more, so a visit clears it.
@@ -10266,7 +10278,7 @@ fsetCtxEl.addEventListener('keydown', function(e){
 // the window staying opaque even where it lies over the ring.
 var winCtxEl = $('win-ctx'), winCtxReturn = null;
 // The bottom panel keeps its card solid the same way, from its own menu.
-function solidables(){ return ringWins().concat([subgroupsPanelEl]); }
+function solidables(){ return ringWins().filter(function(el){ return el !== subgroupsPanelEl; }).concat([subgroupsPanelEl]); }
 function syncSolidWins(){
   solidables().forEach(function(el){ el.classList.toggle('is-solid', state.solidWins.indexOf(el.id) !== -1); });
 }
@@ -10298,8 +10310,10 @@ winCtxEl.addEventListener('keydown', function(e){
 // Heard before the windows' own menus, which their bodies keep.
 document.addEventListener('contextmenu', function(e){
   if (IS_MOBILE) return;
-  var head = e.target.closest && e.target.closest('.lap-key-head'), win = head && head.parentElement;
-  if (!win || ringWins().indexOf(win) === -1) return;
+  // The subgroups window's head is its panel's, and its frame, the edge
+  // round its list, opens the menu too.
+  var head = e.target.closest && e.target.closest('.lap-key-head, .sub-win > .panel-head'), win = head ? head.parentElement : e.target === subgroupsPanelEl ? subgroupsPanelEl : null;
+  if (!win || ringWins().indexOf(win) === -1 || (e.target.closest && e.target.closest('button'))) return;
   e.preventDefault();
   e.stopPropagation();
   openWinCtx(win, ptX(e), ptY(e));
@@ -12262,61 +12276,112 @@ function syncPanes(){
   syncIsoPane();
 }
 
-/* ---------- the Ring window's split view ---------- */
-// The pane under the ring takes in the page's one subgroups panel, a comment
-// keeping its place; closing the split, or leaving full screen, sends it back.
-// Alone, the ring has the Numerical button under it, and so does each of two
-// rings until their lists merge; merged, the holding ring's keeps to the end
-// of the subgroup row (on the line between the rings) and the pane's hides.
-// With the panel open, the button sits in the panel's top-right corner,
-// the way a window has its controls, pointing down, so a ring alone keeps
-// the row under it; beside an isomorphism pane too.
-var subgroupsHeadEl = subgroupsPanelEl.querySelector('.panel-head');
-// hadFocus: the button had the focus before the panel, perhaps carrying it,
-// moved.
-function placeSplitBtn(hadFocus){
-  var body = ringSvgEl.parentNode;
-  if (!body.classList.contains('fs-win-body')) return;
-  var focused = hadFocus === true || document.activeElement === splitBtnEl;
-  if (subgroupsPanelEl.parentNode === ringSplitEl){
-    if (splitBtnEl.parentNode !== subgroupsHeadEl){
-      subgroupsHeadEl.appendChild(splitBtnEl);
-      // Off the line between the rings: its place there no longer applies.
-      splitBtnEl.style.left = splitBtnEl.style.top = '';
-    }
-  } else if (!document.documentElement.classList.contains(IS_ISOPANE ? 'is-pane-merged' : 'is-sub-merged') || (!IS_ISOPANE && isoPaneEl.hidden)){
-    if (splitBtnEl.parentNode !== body) ringSvgEl.after(splitBtnEl);
-  } else if (splitBtnEl.parentNode !== subgroupOptionsEl.parentNode) subgroupOptionsEl.after(splitBtnEl);
-  // Moving the button blurs it; a keyboard user keeps their place.
-  if (focused && document.activeElement !== splitBtnEl) splitBtnEl.focus({ preventScroll: true });
-}
-new MutationObserver(placeSplitBtn).observe(isoPaneEl, { attributes: true, attributeFilter: ['hidden'] });
-new MutationObserver(function(){ placeSplitBtn(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+/* ---------- the Ring window's strip, and the subgroups window ---------- */
+// The page's one subgroups panel is a window of the ring's (subWinOn): the
+// ring's body takes it in, a comment keeping its place, to be dragged by
+// its head, sized by its grip and minimized into the bar; docked
+// (state.subDock) it goes into the strip under the ring instead, as the
+// Cayley table does. Leaving full screen sends it back. The strip shows
+// while anything is docked in it. Merged with the pane's, the holding
+// ring's list is the one window; the pane shows none of its own.
 function syncSplit(){
-  var hadFocus = document.activeElement === splitBtnEl;
-  var on =splitOn && !!ringSplitEl.closest('.fs-win-body.is-ring') && !(IS_ISOPANE && isoInterlockOn);
-  if (on && subgroupsPanelEl.parentNode !== ringSplitEl){
-    splitHome = document.createComment('subgroups-list-panel');
-    subgroupsPanelEl.before(splitHome);
-    ringSplitEl.appendChild(subgroupsPanelEl);
-  } else if (!on && splitHome){
+  var inWin = !!ringSplitEl.closest('.fs-win-body.is-ring');
+  var docked = inWin && subWinOn() && state.subDock;
+  var into = docked ? ringSplitEl : subWinOn() ? subHostBody() : null;
+  // splitOn: the list is docked and open, the strip shown for it.
+  splitOn = docked && subWinOpen;
+  if (into && subgroupsPanelEl.parentNode !== into){
+    if (!splitHome){
+      splitHome = document.createComment('subgroups-list-panel');
+      subgroupsPanelEl.before(splitHome);
+    }
+    into.appendChild(subgroupsPanelEl);
+  } else if (!into && splitHome){
     // A placeholder cut loose by leaving full screen needs no panel put back.
     if (splitHome.isConnected) splitHome.replaceWith(subgroupsPanelEl);
     splitHome = null;
   }
-  // The strip opens for a docked plot too, the list closed or not.
+  var floating = !!into && into !== ringSplitEl;
+  if (floating !== subgroupsPanelEl.classList.contains('sub-win')){
+    subgroupsPanelEl.classList.toggle('curve-plot', floating);
+    subgroupsPanelEl.classList.toggle('sub-win', floating);
+    // Under the ring or back on the page it keeps no place or size of its own.
+    if (!floating){
+      if (subWin) subWin.sized = subgroupsPanelEl.style.width ? { w: parseFloat(subgroupsPanelEl.style.width), h: parseFloat(subgroupsPanelEl.style.height) } : null;
+      ['translate', 'width', 'height', 'max-height'].forEach(function(p){ subgroupsPanelEl.style.removeProperty(p); });
+      subgroupsPanelEl.classList.remove('is-sized', 'is-on-ring');
+    }
+    else if (subWin){
+      if (subWin.sized) subWin.size(subWin.sized.w, subWin.sized.h);
+      requestAnimationFrame(function(){
+        if (!subgroupsPanelEl.classList.contains('sub-win')) return;
+        subWin.place(subWin.at.x, subWin.at.y);
+        unstackSubWin();
+      });
+    }
+  }
+  subgroupsPanelEl.hidden = !!into && !subWinOpen;
+  if (floating) syncRingOverlapSoon();
+  hangSubRows();
+  syncSubBtns();
+  // The pane's minimized window goes in the bar of the ring holding it.
+  var subTask = subWinOn() && !subWinOpen;
+  if (IS_ISOPANE && subTask !== subMinSent){
+    subMinSent = subTask;
+    tellHost({ isopane: 'submin', min: subTask });
+  }
   var plotIn = syncPlotDock(), cayleyIn = syncCayleyDock(), slot = paneDockSlot();
   splitPaneSlotEl.hidden = !slot;
   splitPaneSlotEl.style.width = slot ? paneDock.w + 'px' : '';
-  ringSplitEl.hidden = !(on || plotIn || cayleyIn || slot);
+  ringSplitEl.hidden = !(splitOn || plotIn || cayleyIn || slot);
   // Again once the strip has settled into its new layout.
   if (!ringSplitEl.hidden){ fitDockedPlot(); fitDockedCayley(); requestAnimationFrame(function(){ fitDockedPlot(); fitDockedCayley(); }); }
-  placeSplitBtn(hadFocus);
-  splitBtnEl.setAttribute('aria-pressed', splitOn ? 'true' : 'false');
-  drawSplitChevrons();
   syncExprSide();
   postIsoShared(false);
 }
+// The subgroups window: open until minimized (subWinOpen), there while the
+// ring has its body; in a pane merged into the ring holding it, the
+// holder's list shows its rows.
+var subWinOpen = true, subWin = null, subMinSent = false;
+var subDockBtnEl = $('sub-dock');
+// The body it floats in: the full-screen ring's, or (in a ring window, the
+// isomorphism pane) the window's own.
+function subHostBody(){ return ringBody || (IS_RINGWIN ? ringSplitEl.closest('.fs-win-body.is-ring') : null); }
+function subWinOn(){ return !!subHostBody() && !IS_MOBILE && !(IS_ISOPANE && isoInterlockOn); }
+function setSubWin(open){
+  subWinOpen = open;
+  syncSplit();
+  syncBarFormulas();
+  if (drawn) mirrorToUrl(drawn.G);
+  if (open) unstackSubWin();
+}
+// Come up floating, it moves clear of the ring's other windows (the curve
+// plot's at the same top right corner).
+function unstackSubWin(){
+  if (!subWin || subgroupsPanelEl.hidden || !subgroupsPanelEl.classList.contains('sub-win')) return;
+  ringWins().forEach(function(o){ if (o !== subgroupsPanelEl) unstack(subgroupsPanelEl, subWin, o); });
+}
+// The Dock button: down into the strip, or up out of it, as the Cayley
+// table's.
+function syncSubBtns(){
+  var docked = state.subDock, tip = translate(docked ? 'cyclicGroups.plotFloat' : 'cyclicGroups.plotDock');
+  subDockBtnEl.title = tip;
+  subDockBtnEl.setAttribute('aria-label', tip);
+  subDockBtnEl.setAttribute('aria-pressed', docked ? 'true' : 'false');
+  var d = docked ? ['M2 10h8', 'M6 8.5V2.5', 'M3.5 5 6 2.5 8.5 5'] : ['M2 10h8', 'M6 2.5v5.5', 'M3.5 5.5 6 8l2.5-2.5'];
+  subDockBtnEl.replaceChildren(svgIcon(d.map(function(p){ return ['path', { d: p }]; })));
+}
+subDockBtnEl.addEventListener('click', function(){
+  state.subDock = !state.subDock;
+  syncPanes();
+  if (drawn){ drawCayley(drawn.G); mirrorToUrl(drawn.G); }
+  subDockBtnEl.focus({ preventScroll: true });
+});
+$('sub-win-min').addEventListener('click', function(){
+  setSubWin(false);
+  var task = $('bar-formulas-l').querySelector('.bar-task.is-sub');
+  if (task) task.focus();
+});
 // The curve plot docked (state.plotDock): out of its window over the ring
 // into the strip at the window's bottom, beside the list, sized to the
 // strip's height; minimized it goes to the bar as it would floating, and
@@ -12331,7 +12396,7 @@ var paneDock = { on: false, w: 0 }, hostDock = null;
 // Docked only while the bottom panel is open (in a merged pane, the
 // holder's): with it closed, the plot opens over the ring.
 function plotDockWanted(){
-  return state.plotDock && !IS_MOBILE && !curvePlotEl.hidden && !!ringSplitEl.closest('.fs-win-body.is-ring') && (plotDockFoot() ? hostSplitOn : splitOn);
+  return state.plotDock && !IS_MOBILE && !curvePlotEl.hidden && !!ringSplitEl.closest('.fs-win-body.is-ring');
 }
 function plotDockFoot(){ return IS_ISOPANE && isoInterlockOn; }
 // Whether the plot sits in the strip (in a merged pane, over the foot).
@@ -12386,13 +12451,8 @@ function syncPlotDockBtn(){
 }
 curveDockBtnEl.addEventListener('click', function(){
   state.plotDock = !state.plotDock;
-  // Docked, it goes into the bottom panel, opening the panel if closed.
-  if (state.plotDock && plotDockFoot() && !hostSplitOn) tellHost({ isopane: 'edit', name: 'split', on: true });
-  else if (state.plotDock && !plotDockFoot() && !splitOn){
-    splitOn = true;
-    syncPanes();
-  }
-  syncSplit();
+  // Docked, it goes into the strip under the ring, which opens for it.
+  syncPanes();
   if (drawn){ drawCurvePlot(drawn.G); mirrorToUrl(drawn.G); }
   curveDockBtnEl.focus({ preventScroll: true });
 });
@@ -12484,93 +12544,6 @@ akeyCornerEl.addEventListener('click', function(){
   box.checked = !box.checked;
   box.dispatchEvent(new Event('change'));
 });
-function toggleSplit(){
-  splitOn = !splitOn;
-  splitTakesPlot(splitOn);
-  syncPanes();
-}
-// Closing the bottom panel minimizes the docked curve plot with it, and
-// opening it again brings back a plot minimized that way. A pane merged
-// into the ring holding it does the same with the holder's panel.
-var plotMinWithSplit = false;
-function splitTakesPlot(open){
-  splitTakesCayley(open);
-  if (!open && state.plotDock && curvePlotOpen && drawn && drawn.G.pts){
-    plotMinWithSplit = true;
-    curvePlotOpen = false;
-  } else if (open && plotMinWithSplit){
-    plotMinWithSplit = false;
-    curvePlotOpen = true;
-  } else return;
-  if (drawn) drawCurvePlot(drawn.G);
-  syncBarFormulas();
-}
-// The docked Cayley table goes and comes back with the panel the same way.
-function splitTakesCayley(open){
-  if (!open && state.cayleyDock && cayleyOpen){
-    cayleyMinWithSplit = true;
-    cayleyOpen = false;
-  } else if (open && cayleyMinWithSplit){
-    cayleyMinWithSplit = false;
-    cayleyOpen = true;
-  } else return;
-  if (drawn) drawCayley(drawn.G);
-  syncBarFormulas();
-}
-// The Numerical button is two stacked chevrons, pointing up while the panel
-// is closed and down while it is open: clicked, or pulled the way they
-// point, it opens or closes the panel, as its tooltip says.
-var SPLIT_PULL = 18;
-var splitPull = null, splitPulled = false;
-function drawSplitChevrons(){
-  var d = splitOn ? ['M2.5 3.5 6 6.5l3.5-3', 'M2.5 6.5 6 9.5l3.5-3'] : ['M2.5 5.5 6 2.5l3.5 3', 'M2.5 8.5 6 5.5l3.5 3'];
-  splitBtnEl.replaceChildren(svgIcon(d.map(function(p){ return ['path', { d: p }]; })));
-  var tip = translate(splitOn ? 'cyclicGroups.splitClose' : 'cyclicGroups.splitOpen');
-  splitBtnEl.title = tip;
-  splitBtnEl.setAttribute('aria-label', tip);
-}
-splitBtnEl.addEventListener('pointerdown', function(e){
-  if (e.button !== 0) return;
-  splitPull = { id: e.pointerId, y: ptY(e) };
-  splitPulled = false;
-  splitBtnEl.setPointerCapture(e.pointerId);
-});
-splitBtnEl.addEventListener('pointermove', function(e){
-  if (!splitPull || e.pointerId !== splitPull.id || splitPulled) return;
-  var dy = ptY(e) - splitPull.y;
-  if (Math.abs(dy) < SPLIT_PULL) return;
-  // A pull either way is no click; only the way the chevrons point acts.
-  splitPulled = true;
-  if (splitOn === dy > 0) toggleSplit();
-});
-function endSplitPull(e){
-  if (!splitPull || e.pointerId !== splitPull.id) return;
-  splitPull = null;
-}
-splitBtnEl.addEventListener('pointerup', endSplitPull);
-splitBtnEl.addEventListener('pointercancel', endSplitPull);
-splitBtnEl.addEventListener('click', function(){
-  // A pull is not a click.
-  if (splitPulled){ splitPulled = false; return; }
-  toggleSplit();
-});
-drawSplitChevrons();
-// F8 opens and closes the split too, wherever the focus is, while the
-// button is in a Ring window.
-document.addEventListener('keydown', function(e){
-  if (e.key !== 'F8' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  // The ring behind the intro takes no keys.
-  if (IS_DESKTOP && !cgEntered) return;
-  // A merged pane's split is the holding ring's; until then, it has its own.
-  if (IS_ISOPANE && isoInterlockOn){
-    e.preventDefault();
-    tellHost({ isopane: 'edit', name: 'split', on: !splitOn });
-    return;
-  }
-  if (!splitBtnEl.closest('.fs-win-body.is-ring')) return;
-  e.preventDefault();
-  toggleSplit();
-});
 // The divider along the pane's top sets the pane's share of the height the
 // ring and the pane split between them: dragged, by the arrow keys, or back
 // to half by a double click.
@@ -12661,7 +12634,6 @@ function enterRingWin(){
   FS_PANELS[0].ids.forEach(function(id){ into(id).appendChild($(id)); });
   diagramFrameEl.appendChild(body);
   syncRingBodyHas();
-  placeSplitBtn();
 }
 if (IS_RINGWIN){
   // A press or focus in this frame tells the page holding it, so the ring's
@@ -12704,6 +12676,10 @@ if (IS_RINGWIN){
     }
     if (d.ringhost === 'flogopen'){
       if (IS_ISOPANE) openFlog();
+      return;
+    }
+    if (d.ringhost === 'subopen'){
+      if (IS_ISOPANE) setSubWin(true);
       return;
     }
     if (d.ringhost === 'cayleyopen'){
@@ -14765,18 +14741,16 @@ function syncRingOverlap(){
   // The main-view formula card lies over the congruence wheel wherever it is.
   var card = ringHeadEl.querySelector('.ring-hover-formula');
   if (card) card.classList.toggle('is-on-ring', ringSvgEl.classList.contains('has-wheel') || over(boxOf(card)));
-  // The turning ruler, the arrow key and the split chevron are on the ring
+  // The turning ruler and the arrow key are on the ring
   // wherever they are over the congruence wheel (as set again below).
-  var onWheel = ringSvgEl.classList.contains('has-wheel') ? [spinRulerEl, key, splitBtnEl] : [];
-  [spinRulerEl, key, splitBtnEl, legendPanelEl, $('legend-panel-pane'), $('genexp-info'), $('genexp-info-pane')].forEach(function(el){
+  var onWheel = ringSvgEl.classList.contains('has-wheel') ? [spinRulerEl, key] : [];
+  [spinRulerEl, key, legendPanelEl, $('legend-panel-pane'), $('genexp-info'), $('genexp-info-pane')].forEach(function(el){
     if (el) el.classList.toggle('is-on-ring', !!el.offsetParent && (onWheel.indexOf(el) !== -1 || over(boxOf(el))));
   });
   // The turning ruler and the arrow key lie over the congruence wheel
   // wherever they are, and the expression slider's cards with them.
   var wheel = ringSvgEl.classList.contains('has-wheel');
   if (wheel) [spinRulerEl, key].forEach(function(el){ if (el && el.offsetParent) el.classList.add('is-on-ring'); });
-  // The split chevron lies over the congruence wheel wherever it is, too.
-  if (ringSvgEl.classList.contains('has-wheel') && splitBtnEl.offsetParent) splitBtnEl.classList.add('is-on-ring');
   function hug(el, pre){
     var b = boxOf(el), cs = el.style, w = parseFloat(cs.getPropertyValue(pre + 'w')) || 0;
     var l = b.left + el.clientLeft + (parseFloat(cs.getPropertyValue(pre + 'x')) || 0);
@@ -14797,7 +14771,9 @@ function syncRingOverlap(){
 // there as the main area's controls are, frosted while the pointer or the
 // focus is in it; off the ring, it is as ever.
 var winHeld = null;
-function ringWins(){ return [curvePlotEl, polyPlotEl, cayleyEl, $('dh-plot'), $('dhc-plot'), $('pizza-plot'), $('fset-win-0'), $('fset-win-1'), $('flog-win'), $('combine-win')].filter(Boolean); }
+// The subgroups list is one of them while it floats (sub-win), not under
+// the ring or on the page.
+function ringWins(){ return [curvePlotEl, polyPlotEl, cayleyEl, $('dh-plot'), $('dhc-plot'), $('pizza-plot'), $('fset-win-0'), $('fset-win-1'), $('flog-win'), $('combine-win'), subgroupsPanelEl.classList.contains('sub-win') ? subgroupsPanelEl : null].filter(Boolean); }
 function syncWinsOnRing(over){
   ringWins().forEach(function(w){
     w.classList.toggle('is-on-ring', !w.hidden && !w.classList.contains('is-docked') && !w.classList.contains('is-docked-foot') && over(boxOf(w)));
@@ -14849,8 +14825,6 @@ function hugBottomCluster(){
     }
     return true;
   }
-  // Taken into the card, the chevron sheds its own ground and edge.
-  splitBtnEl.classList.toggle('is-in-card', !!seen(splitBtnEl) && !under(splitBtnEl));
   spinRulerEl.classList.toggle('is-own-card', seen(spinRulerEl) && under(spinRulerEl));
   if (!rs.length){ body.style.setProperty('--clu-w', '0px'); syncRingOverlap(); return; }
   var b = boxOf(body), u = rs.reduce(function(a, r){
@@ -15235,7 +15209,7 @@ exprSlotEl.parentNode.addEventListener('pointerleave', function(){
 });
 if (window.ResizeObserver){
   var clusterRo = new ResizeObserver(hugBottomCluster);
-  [exprSlotEl, splitBtnEl, spinRulerEl, exprSlotEl.parentNode, subgroupsPanelEl, ringSvgEl, ringHeadEl, $('combine-key'), $('genexp-info'), $('genexp-info-pane')].forEach(function(el){ if (el) clusterRo.observe(el); });
+  [exprSlotEl, spinRulerEl, exprSlotEl.parentNode, subgroupsPanelEl, ringSvgEl, ringHeadEl, $('combine-key'), $('genexp-info'), $('genexp-info-pane')].forEach(function(el){ if (el) clusterRo.observe(el); });
 }
 if (window.MutationObserver){
   // A redraw sets the ring's view box again, to the value it had: nothing
@@ -15245,7 +15219,7 @@ if (window.MutationObserver){
     hugBottomCluster();
   });
   clusterMo.observe(exprSlotEl, { attributes: true, attributeFilter: ['hidden', 'class'], childList: true, characterData: true, subtree: true });
-  [splitBtnEl, spinRulerEl].forEach(function(el){ if (el) clusterMo.observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
+  [spinRulerEl].forEach(function(el){ if (el) clusterMo.observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
   clusterMo.observe(spinRulerEl.querySelector('.spin-extra'), { attributes: true, attributeFilter: ['hidden'], subtree: true });
   clusterMo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   clusterMo.observe(ringSvgEl, { attributes: true, attributeFilter: ['class', 'viewBox'] });
@@ -19037,7 +19011,24 @@ $('dhc-close').addEventListener('click', closeDhCyl);
 var cayleyEl = $('cayley-plot'), cayleyGridEl = $('cayley-grid'), cayleyScrollEl = $('cayley-scroll');
 var cayleyMergeBtnEl = $('cayley-merge'), cayleyDockBtnEl = $('cayley-dock'), cayleyRevealBtnEl = $('cayley-reveal');
 var cayleyOpen = false, paneCayleyMerged = false, cayleyMinSent = null;
-var cayleyWin = plotWindow(cayleyEl, $('cayley-grip'), false, cayleyFitW);
+var cayleyWin = plotWindow(cayleyEl, $('cayley-grip'), false, cayleyFitW, true);
+// Sized by its grip in width and height apart: no larger than its whole
+// table (and its head's title and buttons), and as small as its head's
+// buttons and the frame around them.
+cayleyWin.fitH = function(){
+  // All but the scroll, the scroll's borders, and the whole grid with no
+  // scrollbar.
+  var ss = getComputedStyle(cayleyScrollEl);
+  return Math.ceil(cayleyEl.offsetHeight - cayleyScrollEl.offsetHeight + (parseFloat(ss.borderTopWidth) || 0) + (parseFloat(ss.borderBottomWidth) || 0) + exactSize(cayleyGridEl, cayleyEl).h) + 1;
+};
+cayleyWin.minW = function(){
+  var head = cayleyEl.querySelector('.lap-key-head'), btns = head ? Array.prototype.filter.call(head.children, function(c){ return c.tagName === 'BUTTON' && !c.hidden; }) : [];
+  var gap = head ? parseFloat(getComputedStyle(head).columnGap) || 0 : 0;
+  var cs = getComputedStyle(cayleyEl);
+  var frame = cayleyEl.offsetWidth - cayleyEl.clientWidth + (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+  return Math.ceil(frame + btns.reduce(function(w, b){ return w + b.offsetWidth + gap; }, 0));
+};
+cayleyWin.minH = function(){ return Math.ceil(cayleyEl.offsetHeight - cayleyScrollEl.offsetHeight); };
 // The widest the table's window need be: its whole table in view, and its
 // head's title and buttons side by side.
 function cayleyFitW(){
@@ -19053,8 +19044,16 @@ function cayleyFitW(){
   var headW = kids.reduce(function(w, c){ return w + natural(c); }, 0) + gap * Math.max(0, kids.length - 1);
   var cs = getComputedStyle(cayleyEl), pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
   var frame = cayleyEl.offsetWidth - cayleyEl.clientWidth + pad;
-  var table = frame + cayleyScrollEl.offsetWidth - cayleyScrollEl.clientWidth + cayleyGridEl.offsetWidth;
-  return Math.ceil(Math.max(table, frame + headW));
+  // The whole grid with no scrollbar, at its exact (fractional) width.
+  var ss = getComputedStyle(cayleyScrollEl);
+  var table = frame + (parseFloat(ss.borderLeftWidth) || 0) + (parseFloat(ss.borderRightWidth) || 0) + exactSize(cayleyGridEl, cayleyEl).w;
+  return Math.ceil(Math.max(table, frame + headW)) + 1;
+}
+// An element's exact width and height in CSS pixels, as ref's own
+// (offsetWidth) units, whatever scale the window is drawn at.
+function exactSize(el, ref){
+  var r = el.getBoundingClientRect(), rr = ref.getBoundingClientRect(), k = rr.width ? ref.offsetWidth / rr.width : 1;
+  return { w: r.width * k, h: r.height * k };
 }
 // What the grid was built for, its heads and cells by element, and the
 // cells lit now.
@@ -19092,12 +19091,13 @@ function drawCayley(G){
   cayleyGridEl.setAttribute('aria-label', title);
   buildCayley(G, merged);
   // Widened for a larger table, it narrows to fit a smaller one.
-  if (cayleyEl.style.width && !cayleyEl.classList.contains('is-docked')){
-    var fitW = cayleyFitW();
-    if (parseFloat(cayleyEl.style.width) > fitW) cayleyWin.size(fitW);
-  }
+  cayleyWin.fit();
   lightCayley(G);
-  if (spawned){ unstack(cayleyEl, cayleyWin, curvePlotEl); unstack(cayleyEl, cayleyWin, polyPlotEl); }
+  if (spawned){
+    unstack(cayleyEl, cayleyWin, curvePlotEl);
+    unstack(cayleyEl, cayleyWin, polyPlotEl);
+    if (subgroupsPanelEl.classList.contains('sub-win')) unstack(cayleyEl, cayleyWin, subgroupsPanelEl);
+  }
   // Kept in the ring's half, which a pane opening beside it narrows.
   else if (!cayleyEl.classList.contains('is-docked')) cayleyWin.place(cayleyWin.at.x, cayleyWin.at.y);
   fitDockedCayley();
@@ -19341,12 +19341,12 @@ cayleyMergeBtnEl.addEventListener('click', function(){
 });
 // Docked (state.cayleyDock): out of its window into the strip at the
 // window's bottom, beside the list, while the bottom panel is open.
-var cayleyHome = null, cayleyFloatSize = null, cayleyMinWithSplit = false;
+var cayleyHome = null, cayleyFloatSize = null;
 // In a pane merged into the ring holding it, it docks over its foot beside
 // the pane's docked plot, in the room the holder keeps at the right of its
 // strip, while the holder's panel is open.
 function cayleyDockWanted(){
-  return !!cayleyEl && state.cayleyDock && !IS_MOBILE && !cayleyEl.hidden && !!ringSplitEl.closest('.fs-win-body.is-ring') && (plotDockFoot() ? hostSplitOn : splitOn);
+  return !!cayleyEl && state.cayleyDock && !IS_MOBILE && !cayleyEl.hidden && !!ringSplitEl.closest('.fs-win-body.is-ring');
 }
 function cayleyFoot(){ return cayleyDockWanted() && plotDockFoot(); }
 // Whether the table sits in the strip.
@@ -19363,17 +19363,23 @@ function syncCayleyDock(){
   }
   var was = cayleyEl.classList.contains('is-docked');
   if (on && !was){
-    cayleyFloatSize = { w: cayleyEl.style.width, h: cayleyEl.style.maxHeight, s: cayleyEl.style.getPropertyValue('--plot-scale') };
+    cayleyFloatSize = { w: cayleyEl.style.width, h: cayleyEl.style.maxHeight, hh: cayleyEl.style.height, sized: cayleyEl.classList.contains('is-sized'), s: cayleyEl.style.getPropertyValue('--plot-scale') };
     cayleyEl.style.removeProperty('--plot-scale');
-    cayleyEl.style.maxHeight = '';
+    cayleyEl.style.maxHeight = cayleyEl.style.height = '';
+    cayleyEl.classList.remove('is-sized');
   }
   cayleyEl.classList.toggle('is-docked', on);
   cayleyEl.classList.toggle('is-docked-foot', foot);
-  if (!foot) cayleyEl.style.left = cayleyEl.style.top = cayleyEl.style.height = '';
+  if (!foot){
+    cayleyEl.style.left = cayleyEl.style.top = '';
+    if (on) cayleyEl.style.height = '';
+  }
   if (!on && was){
-    var f = cayleyFloatSize || { w: '', h: '', s: '' };
+    var f = cayleyFloatSize || { w: '', h: '', hh: '', sized: false, s: '' };
     cayleyEl.style.width = f.w;
     cayleyEl.style.maxHeight = f.h;
+    cayleyEl.style.height = f.hh;
+    cayleyEl.classList.toggle('is-sized', f.sized);
     if (f.s) cayleyEl.style.setProperty('--plot-scale', f.s);
     cayleyFloatSize = null;
     cayleyWin.place(cayleyWin.at.x, cayleyWin.at.y);
@@ -19389,7 +19395,10 @@ function fitDockedCayley(){
   if (!cayleyEl.classList.contains('is-docked') || cayleyEl.hidden) return;
   var plotIn = curvePlotEl.classList.contains('is-docked') && !curvePlotEl.hidden;
   var used = plotIn ? boxOf(curvePlotEl).width + 12 : 0;
-  var chrome = boxOf(cayleyEl).width - cayleyScrollEl.clientWidth;
+  // Its frame (border and padding) and the scroll's own bar: fixed parts,
+  // never read off its present width, so a fit never feeds the next one.
+  var fcs = getComputedStyle(cayleyEl);
+  var chrome = cayleyEl.offsetWidth - cayleyEl.clientWidth + (parseFloat(fcs.paddingLeft) || 0) + (parseFloat(fcs.paddingRight) || 0) + cayleyScrollEl.offsetWidth - cayleyScrollEl.clientWidth;
   var room;
   if (cayleyEl.classList.contains('is-docked-foot')){
     // Over the pane's foot: as tall as the holder's strip, at the left of
@@ -19419,14 +19428,8 @@ function fitDockedCayley(){
 }
 cayleyDockBtnEl.addEventListener('click', function(){
   state.cayleyDock = !state.cayleyDock;
-  // Docked, it goes into the bottom panel, opening the panel if closed (in
-  // a merged pane, the holder's).
-  if (state.cayleyDock && plotDockFoot() && !hostSplitOn) tellHost({ isopane: 'edit', name: 'split', on: true });
-  else if (state.cayleyDock && !plotDockFoot() && !splitOn){
-    splitOn = true;
-    syncPanes();
-  }
-  syncSplit();
+  // Docked, it goes into the strip under the ring, which opens for it.
+  syncPanes();
   if (drawn){ drawCayley(drawn.G); mirrorToUrl(drawn.G); }
   cayleyDockBtnEl.focus({ preventScroll: true });
 });
@@ -19441,7 +19444,6 @@ $('cayley-min').addEventListener('click', function(){
 });
 function openCayley(){
   cayleyOpen = true;
-  cayleyMinWithSplit = false;
   if (drawn){ drawCayley(drawn.G); mirrorToUrl(drawn.G); }
   syncBarFormulas();
   cayleyWin.place(cayleyWin.at.x, cayleyWin.at.y);
@@ -19786,7 +19788,6 @@ $('curve-plot-min').addEventListener('click', function(){
 });
 function openCurvePlot(){
   curvePlotOpen = true;
-  plotMinWithSplit = false;
   if (drawn) drawCurvePlot(drawn.G);
   syncBarFormulas();
   curveWin.place(curveWin.at.x, curveWin.at.y);
@@ -19809,6 +19810,10 @@ function plotFloor(body){
 // shape kept. A double click puts it back. A free window (the fifth
 // parameter) is sized by its grip in width and height apart, its text left at
 // its own size, and carries the class is-sized while it has a size of its own.
+// It grows no larger than its contents need: no wider than fitW (the
+// third parameter) and no taller than win.fitH, both read at the size it
+// is being given; and it shrinks to win.minW by win.minH (200 by 220 by
+// default, or less when its contents need less).
 var CURVE_BASE_W = 300;
 function plotWindow(el, gripEl, acrossLocked, fitW, free){
   var win = { at: { x: 0, y: 0 }, max: null }, moving = null, sizing = null;
@@ -19819,7 +19824,7 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
   // that lives elsewhere, the pane's settings window over the pane).
   win.home = function(){ return { x: 0, y: 0 }; };
   win.place = function(x, y){
-    if (el.classList.contains('is-docked')) return;
+    if (el.classList.contains('is-docked') || (win.still && win.still())) return;
     var body = el.closest('.fs-win-body');
     el.style.translate = win.at.x + 'px ' + win.at.y + 'px';
     if (body && !el.hidden){
@@ -19837,6 +19842,23 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
   };
   // Its height follows from its width alone (the grip keeps it within the
   // room under the rows), never squeezed by the ring's row.
+  // A free window's width and height, held to what its contents need.
+  win.fitSize = function(w, h){
+    var cap = function(){
+      if (fitW){ var fw = fitW(); if (fw && w > fw){ w = Math.ceil(fw); win.size(w, h); } }
+      if (win.fitH){ var fh = win.fitH(); if (fh && h > fh){ h = Math.ceil(fh); win.size(w, h); } }
+    };
+    win.size(w, h);
+    // Twice: a scrollbar that comes or goes with the one changes the other.
+    cap();
+    cap();
+  };
+  // Grown larger than its contents now need (smaller contents), it shrinks
+  // to them.
+  win.fit = function(){
+    if (!free || !el.classList.contains('is-sized') || el.classList.contains('is-docked') || el.hidden) return;
+    win.fitSize(parseFloat(el.style.width) || el.offsetWidth, parseFloat(el.style.height) || el.offsetHeight);
+  };
   win.size = function(w, h){
     if (free){
       if (w === null){
@@ -19886,7 +19908,7 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
     el.classList.toggle('is-sized', m.sized);
     return m;
   };
-  var grip = function(e){ return !IS_MOBILE && e.button === 0 && !el.classList.contains('is-docked') && !e.target.closest('button, input, label, .ec-pick-pop, .curve-plot-svg, .curve-grip, .cayley-scroll, .log-ctl'); };
+  var grip = function(e){ return !IS_MOBILE && e.button === 0 && !el.classList.contains('is-docked') && !(win.still && win.still()) && !e.target.closest('button, input, label, select, .sub-ctls, .subgroups, .ec-pick-pop, .curve-plot-svg, .curve-grip, .cayley-scroll, .log-ctl'); };
   el.addEventListener('pointerdown', function(e){
     if (!grip(e)) return;
     moving = { id: e.pointerId, x: ptX(e) - win.at.x, y: ptY(e) - win.at.y, from: win.max ? [ptX(e), ptY(e)] : null, armed: false };
@@ -19952,7 +19974,12 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
     var maxH = Math.max(r.height, floor - topRowsBottom(body) - 8);
     // A window with a width its contents fill (fitW) grows no wider.
     var fit = fitW ? fitW() : null;
-    sizing = { id: e.pointerId, x: ptX(e), y: ptY(e), w: r.width, h: r.height, maxH: maxH, max: fit ? Math.min(fit, Math.max(r.width, maxW)) : Math.max(r.width, maxW), min: fit ? Math.min(200, fit) : 200, dir: rightward ? -1 : 1 };
+    // A free window's floor: its own (minW, minH), or 200 by 220, but never
+    // more than its contents need.
+    var minW = free ? (win.minW ? win.minW() : Math.min(200, fit || 200)) : fit ? Math.min(200, fit) : 200;
+    var fitH0 = free && win.fitH ? win.fitH() : null;
+    var minH = free ? (win.minH ? win.minH() : Math.min(220, fitH0 || 220)) : 0;
+    sizing = { id: e.pointerId, x: ptX(e), y: ptY(e), w: r.width, h: r.height, maxH: maxH, max: free ? Math.max(r.width, maxW) : fit ? Math.min(fit, Math.max(r.width, maxW)) : Math.max(r.width, maxW), min: minW, minH: minH, dir: rightward ? -1 : 1 };
     gripEl.setPointerCapture(e.pointerId);
     el.classList.add('is-resizing');
     e.preventDefault();
@@ -19961,7 +19988,7 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
   gripEl.addEventListener('pointermove', function(e){
     if (!sizing || e.pointerId !== sizing.id) return;
     if (free){
-      win.size(Math.round(clamp(sizing.w + sizing.dir * (sizing.x - ptX(e)), 200, Math.max(200, sizing.max))), Math.round(clamp(sizing.h + ptY(e) - sizing.y, 220, Math.max(220, sizing.maxH))));
+      win.fitSize(Math.round(clamp(sizing.w + sizing.dir * (sizing.x - ptX(e)), sizing.min, Math.max(sizing.min, sizing.max))), Math.round(clamp(sizing.h + ptY(e) - sizing.y, sizing.minH, Math.max(sizing.minH, sizing.maxH))));
       win.place(win.at.x, win.at.y);
       return;
     }
@@ -20011,6 +20038,43 @@ curveWin.maxable = true;
 // Laps of the path, the one ring's key to both while they are locked, can
 // be dragged over the pane as well.
 var lapKeyWin = plotWindow(lapKeyEl, null, true);
+// The subgroups list's window: free in width and height, and still while
+// the list is under the ring or on the page; no wider than its widest line
+// unwrapped (head, controls or a row), and no taller than its list with
+// every row in view, at the width it has.
+function subFitW(){
+  var p = subgroupsPanelEl, cs = getComputedStyle(p);
+  var frame = p.offsetWidth - p.clientWidth + (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+  var widest = 0;
+  var natural = function(c){
+    if (!c || c.hidden || !c.offsetParent) return 0;
+    var was = c.style.width;
+    c.style.width = 'max-content';
+    var w = exactSize(c, p).w;
+    c.style.width = was;
+    return w;
+  };
+  [p.querySelector('.panel-head'), p.querySelector('.sub-ctls'), subgroupsEl].forEach(function(c){ widest = Math.max(widest, natural(c)); });
+  // Merged, the two groups' controls share a line, at its two ends, over
+  // the controls both share.
+  if (document.documentElement.classList.contains('is-sub-merged')){
+    var gap = parseFloat(cs.columnGap) || 0;
+    widest = Math.max(widest, natural($('sub-expr-row')) + natural($('sub-expr-row-r')) + 2 * gap, natural(p.querySelector('.sub-ctls-mid')));
+  }
+  return Math.ceil(frame + widest) + 1;
+}
+// Merged across both rings, it may go over the pane too.
+subWin = plotWindow(subgroupsPanelEl, $('sub-grip'), true, subFitW, true);
+subWin.still = function(){ return !subgroupsPanelEl.classList.contains('sub-win'); };
+subWin.fitH = function(){
+  // The list stretches to fill the window: its rows' own height is read
+  // with the stretch off.
+  var was = subgroupsEl.style.flex, fill = subgroupsEl.clientHeight;
+  subgroupsEl.style.flex = 'none';
+  var rows = subgroupsEl.scrollHeight;
+  subgroupsEl.style.flex = was;
+  return subgroupsPanelEl.offsetHeight - fill + rows + 1;
+};
 // The pane tells the ring holding it where its plots hang over its foot,
 // the rows there being the holder's, drawn over the pane's frame: the
 // holder lifts the frame over them, cut to the part above the foot and
@@ -23286,8 +23350,27 @@ function renderSubgroups(G){
     li.appendChild(row);
     subgroupsEl.appendChild(li);
   });
+  hangSubRows();
+  if (subWin && subgroupsPanelEl.classList.contains('sub-win')) subWin.fit();
   finishSubRows(G, hadFocus);
 }
+// Each row's hanging indent: how far its first member starts from its head's
+// left edge, so a wrapped set's later lines start under that member. Read
+// for every row first, then written, and left alone while the list is not
+// laid out (measured again when it comes back: syncSplit).
+function hangSubRows(){
+  var rows = Array.prototype.slice.call(subgroupsEl.querySelectorAll('.subgroup-row:not(.is-merged)'));
+  if (!rows.length || !subgroupsEl.offsetParent) return;
+  var hangs = rows.map(function(row){
+    var head = row.children[0], first = row.children[1];
+    if (!head || !first) return 0;
+    var a = boxOf(head), b = boxOf(first);
+    // A first member already pushed to a line of its own tells nothing.
+    return b.left > a.left && b.top < a.bottom ? b.left - a.left : a.width;
+  });
+  rows.forEach(function(row, i){ row.style.setProperty('--sub-hang', num(hangs[i]) + 'px'); });
+}
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(hangSubRows);
 // The pieces renderSubgroups and renderMergedSubgroups share. A redraw with
 // an unchanged signature only moves the current row; otherwise the rows are
 // rebuilt, each an <li> (after its gcd divider, when there is one) holding
@@ -23420,6 +23503,7 @@ function renderMergedSubgroups(G){
     li.appendChild(row);
     subgroupsEl.appendChild(li);
   });
+  if (subWin && subgroupsPanelEl.classList.contains('sub-win')) subWin.fit();
   finishSubRows(G, hadFocus);
 }
 
@@ -24487,6 +24571,7 @@ function loadIsoFrame(){
   isoPanePolyMin = false;
   isoPaneCayleyMin = false;
   isoPaneFlogMin = false;
+  isoPaneSubMin = false;
   isoPaints = null;
   dropPaneGenExp();
   isoPaneEl.classList.remove('is-menu-open');
@@ -24600,6 +24685,7 @@ function closeIsoPane(){
   isoPanePolyMin = false;
   isoPaneCayleyMin = false;
   isoPaneFlogMin = false;
+  isoPaneSubMin = false;
   isoPaneLegend = null;
   if (document.documentElement.classList.contains('is-host-blank')){
     document.documentElement.classList.remove('is-host-blank');
@@ -24993,6 +25079,8 @@ function applyRingQuery(q){
   polyOpen = q.get('polygon') === '1';
   cayleyOpen = q.get('cayley') === '1';
   state.cayleyDock = q.get('cayleydock') === '1';
+  state.subDock = q.get('subdock') === '1';
+  subWinOpen = q.get('subwin') !== '0';
   state.cayleyMerged = q.get('cayleymerged') === '1';
   state.cayleyReveal = q.get('cayleyreveal') === '1';
   state.bygen = q.get('bygen') === '1' || (!!state.ec && G.cyclic);
@@ -25388,10 +25476,7 @@ function applyIsoShared(d){
     hostSplitOn = d.split;
     syncExprSide();
     refitShownWheel();
-    if (isoInterlockOn){
-      splitTakesPlot(hostSplitOn);
-      syncSplit();
-    }
+    if (isoInterlockOn) syncSplit();
   }
   var dk = d.dock, fin = function(v){ return Number.isFinite(v) && Math.abs(v) < 20000; };
   hostDock = dk && typeof dk === 'object' && fin(dk.top) && fin(dk.bottom) && fin(dk.right) && fin(dk.maxW) && dk.bottom > dk.top ? dk : null;
@@ -25414,7 +25499,8 @@ function applyIsoShared(d){
       // own, at the size the shared one had.
       var wasMerged = isoInterlockOn;
       if (wasMerged && hostSplitOn){
-        splitOn = true;
+        state.subDock = true;
+        subWinOpen = true;
         if (typeof d.splitShare === 'number' && isFinite(d.splitShare)) setSplitShare(d.splitShare);
       }
       isoPaints = null;
@@ -26461,6 +26547,9 @@ window.addEventListener('message', function(e){
   } else if (d.isopane === 'flogmin'){
     isoPaneFlogMin = d.min === true;
     syncBarFormulas();
+  } else if (d.isopane === 'submin'){
+    isoPaneSubMin = d.min === true;
+    syncBarFormulas();
   } else if (d.isopane === 'cayleymin'){
     isoPaneCayleyMin = d.min === true;
     syncBarFormulas();
@@ -26617,8 +26706,6 @@ window.addEventListener('message', function(e){
       }
     } else if (d.name === 'swap'){
       if (state.swapColors !== d.on) swapArrowColors();
-    } else if (d.name === 'split'){
-      if (splitOn !== d.on && splitBtnEl.closest('.fs-win-body.is-ring')) toggleSplit();
     }
   } else if (d.ringwin === 'raise'){
     // A press inside the pane never reaches this document, so the ring's menu
@@ -26909,6 +26996,8 @@ function stateQuery(){
   if (polyOpen) q.set('polygon', '1'); else q.delete('polygon');
   if (cayleyOpen) q.set('cayley', '1'); else q.delete('cayley');
   if (state.cayleyDock) q.set('cayleydock', '1'); else q.delete('cayleydock');
+  if (state.subDock) q.set('subdock', '1'); else q.delete('subdock');
+  if (!subWinOpen) q.set('subwin', '0'); else q.delete('subwin');
   if (state.cayleyMerged) q.set('cayleymerged', '1'); else q.delete('cayleymerged');
   if (state.cayleyReveal) q.set('cayleyreveal', '1'); else q.delete('cayleyreveal');
   FLAGS.forEach(function(name){ q.set(name, state[name] ? '1' : '0'); });
@@ -28185,7 +28274,7 @@ function subCtxRule(){
 }
 // Anywhere in the panel but on its own controls.
 subgroupsPanelEl.addEventListener('contextmenu', function(e){
-  if (e.target.closest('select, input, label, .sub-ctls button, .panel-head button, .split-btn')) return;
+  if (e.target.closest('select, input, label, .sub-ctls button, .panel-head button')) return;
   e.preventDefault();
   if (IS_MOBILE) return;
   var row = e.target.closest('.subgroup-row');
@@ -29375,14 +29464,13 @@ function keepLockClear(){
   isoLockEl.style.top = exprLockEl.style.top = '';
   // The preferred directions and the lock slider go with the coin, above it.
   var dirCtls = [$('dir-pref'), $('shorten-lock-track'), dirToggleEl];
-  dirCtls.concat([splitBtnEl, cosetBtnEl, cosetControlsEl, combineModeEl, combinedEl]).forEach(function(el){ el.style.left = el.style.top = ''; });
+  dirCtls.concat([cosetBtnEl, cosetControlsEl, combineModeEl, combinedEl]).forEach(function(el){ el.style.left = el.style.top = ''; });
   if (isoPaneEl.hidden) return;
   var p = boxOf(isoPaneEl), g = boxOf(ringSvgEl);
   isoSwapEl.hidden = !canSwapRings();
   if (!g.height || !p.height) return;
   var mid = g.top + g.height / 2;
-  // The split button in the open panel's corner is the panel's, not the line's.
-  var onLine = function(el){ return getComputedStyle(el).position === 'absolute' && !!el.offsetParent && !subgroupsHeadEl.contains(el); };
+  var onLine = function(el){ return getComputedStyle(el).position === 'absolute' && !!el.offsetParent; };
   var btns = dirCtls.concat([cosetBtnEl, cosetControlsEl]).filter(onLine);
   var hs = btns.map(function(el){ return boxOf(el).height; });
   var lockH = isoLockEl.hidden ? 0 : isoLockEl.offsetHeight;
@@ -29433,13 +29521,6 @@ function keepLockClear(){
   // halfway between their heights when the pane's can be measured.
   var lockMid = exprSlidersMid();
   if (!exprLockEl.hidden) exprLockEl.style.top = num(lockMid - p.top) + 'px';
-  if (onLine(splitBtnEl)){
-    var sh = boxOf(splitBtnEl).height, sr = boxOf(splitBtnEl.offsetParent);
-    var floor = exprLockEl.hidden ? boxOf(exprSlotEl).top : lockMid - exprLockEl.offsetHeight / 2;
-    if (exprSlotEl.hidden || !floor) floor = boxOf(spinRulerEl).top;
-    splitBtnEl.style.left = num(p.left - sr.left) + 'px';
-    splitBtnEl.style.top = num(floor - SHARED_BTN_GAP - sh / 2 - sr.top) + 'px';
-  }
 }
 function exprSlidersMid(){
   var r = boxOf(exprSliderEl), y = r.top + r.height / 2;
@@ -29541,12 +29622,6 @@ function hintPanelRow(G){
   var prev = hintedRow;
   hintedRow = { group: G.key, gen: state.noSub ? null : state.gen };
   if (!prev || prev.group !== hintedRow.group || prev.gen === hintedRow.gen || hintedRow.gen === null) return;
-  if (!splitBtnEl.offsetParent || splitBtnEl.parentNode === subgroupsHeadEl) return;
-  if (subgroupsPanelEl.parentNode === ringSplitEl && !ringSplitEl.hidden) return;
-  if (splitBtnEl.classList.contains('is-linked-blink')) return;
-  splitBtnEl.classList.remove('is-row-blink');
-  void splitBtnEl.offsetWidth;
-  splitBtnEl.classList.add('is-row-blink');
 }
 // The bottom panel's Follow expression slider, pressed: G is the slider's
 // generator from now on, picked in the panel, until a subgroup is chosen
@@ -29579,7 +29654,7 @@ genSwitchEl.addEventListener('click', function(){
   selectGen(panelGen = H.els.indexOf(panelGen) !== -1 ? panelGen : H.identity);
   keyNav = true;
   focusCurrentRow();
-  blinkLinked(subgroupsPanelEl.parentNode === ringSplitEl && !ringSplitEl.hidden ? subgroupsPanelEl : splitBtnEl);
+  if (!subgroupsPanelEl.hidden) blinkLinked(subgroupsPanelEl);
 });
 // Pressed, a tap on a bead picks its row; the slider's following gives way.
 genBeadsEl.addEventListener('click', function(){
@@ -30167,7 +30242,7 @@ exportBtnEl.addEventListener('click', exportRingPng);
 // Re-renders every JS-owned piece of text from the current state; no state
 // changes, so the generator choice, the layers and the typed n survive a
 // language switch.
-onLangChange(function(){ render(); drawSplitChevrons(); syncAutoRotate(); syncDirToggle(); postLookAll(); syncIsoPaneLabels(); if (IS_ISOPANE) drawSideLock(paneExprCoupled); });
+onLangChange(function(){ render(); syncSubBtns(); syncAutoRotate(); syncDirToggle(); postLookAll(); syncIsoPaneLabels(); if (IS_ISOPANE) drawSideLock(paneExprCoupled); });
 
 // The browser tab names the group shown, so tabs opened from the
 // isomorphism links tell apart. NT.i18n rewrites <title> from its
@@ -30379,6 +30454,8 @@ function loadState(query, link){
   polyOpen = query.get('polygon') === '1';
   cayleyOpen = query.get('cayley') === '1';
   state.cayleyDock = query.get('cayleydock') === '1';
+  state.subDock = query.get('subdock') === '1';
+  subWinOpen = query.get('subwin') !== '0';
   state.cayleyMerged = query.get('cayleymerged') === '1';
   state.cayleyReveal = query.get('cayleyreveal') === '1';
   // A preview has no selection to turn the ring with, so with the selected
