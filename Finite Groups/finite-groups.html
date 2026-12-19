@@ -12524,6 +12524,7 @@ curveDockBtnEl.addEventListener('click', function(){
 });
 // The plot's width in the strip: its points' square as tall as the strip
 // lets it be, as wide as its share of the strip's width allows.
+var plotDockGrow = Infinity;
 function fitDockedPlot(){
   var el = curvePlotEl;
   if (!el.classList.contains('is-docked') || el.hidden) return;
@@ -12550,6 +12551,8 @@ function fitDockedPlot(){
     el.style.width = w + 'px';
     curvePlotSvgEl.style.width = Math.round(Math.min(side, w - pad)) + 'px';
   }
+  // The height it could still grow by before its width stops its square.
+  plotDockGrow = el.classList.contains('is-docked-foot') ? Infinity : (maxW - 12 - pad) - side;
   if (el.classList.contains('is-docked-foot')){
     var b = boxOf(el.closest('.fs-win-body'));
     el.style.left = Math.round(hostDock.right - boxOf(el).width - b.left) + 'px';
@@ -12649,8 +12652,39 @@ splitGripEl.addEventListener('keydown', function(e){
   changeSplitShare(to);
   e.preventDefault();
 });
+// How much taller the strip could still usefully be: until no docked list or
+// table scrolls any more, and a docked plot is as big as its width lets it
+// be. Infinity when that cannot be told (another ring's pane in the strip).
+function splitGrowRoom(){
+  if (paneDockSlot()) return Infinity;
+  var grow = -Infinity;
+  var scrollers = [];
+  if (subgroupsPanelEl.parentNode === ringSplitEl && !subgroupsPanelEl.hidden) scrollers.push(subgroupsPanelEl.querySelector('.subgroups'));
+  if (cayleyEl && cayleyEl.parentNode === ringSplitEl && cayleyEl.classList.contains('is-docked') && !cayleyEl.hidden) scrollers.push(cayleyScrollEl);
+  scrollers.forEach(function(sc){
+    if (!sc || !sc.offsetHeight) return;
+    // Measured on screen, so a zoomed table counts as drawn.
+    var b = boxOf(sc), k = b.height / sc.offsetHeight, end = -Infinity;
+    Array.prototype.forEach.call(sc.children, function(c){ if (c.offsetHeight) end = Math.max(end, boxOf(c).bottom); });
+    if (end === -Infinity) return;
+    var pb = parseFloat(getComputedStyle(sc).paddingBottom) || 0;
+    grow = Math.max(grow, end + (sc.scrollTop + pb) * k - (b.top + (sc.clientTop + sc.clientHeight) * k));
+  });
+  if (curvePlotEl.parentNode === ringSplitEl && curvePlotEl.classList.contains('is-docked') && !curvePlotEl.hidden) grow = Math.max(grow, plotDockGrow);
+  return grow === -Infinity ? Infinity : grow;
+}
 // A share set by the divider: each ring's own, even beside another ring.
-function changeSplitShare(v){ setSplitShare(v); }
+// Never taller than what the strip's items can show.
+function changeSplitShare(v){
+  if (v > splitShare){
+    var grow = splitGrowRoom();
+    if (isFinite(grow)){
+      var pane = boxOf(ringSplitEl).height, total = boxOf(ringSvgEl).height + pane;
+      if (total) v = Math.min(v, Math.max(splitShare, (pane + grow) / total));
+    }
+  }
+  setSplitShare(v);
+}
 // The link is between whole groups when it runs through this whole group, or
 // through the subgroup on show and that subgroup is the whole group.
 function isoLinksWholeGroups(){
