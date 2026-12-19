@@ -28459,6 +28459,11 @@ function setSubCtx(open, x, y, h, side, paneGen){
   }
   subCtxSubEl.hidden = true;
   subCtxEl.appendChild(subCtxSubEl);
+  // Docked in a ring's window, the menu goes up to the window's body: in the
+  // bottom panel it would lie under a merged pane's frame, which is lifted
+  // over the panel.
+  var menuHost = subgroupsPanelEl.parentNode === ringSplitEl ? ringSplitEl.parentNode : subgroupsPanelEl;
+  if (subCtxEl.parentNode !== menuHost) menuHost.appendChild(subCtxEl);
   subCtxReturn = subCtxEl.hidden ? document.activeElement : subCtxReturn;
   if (!(subCtxReturn instanceof HTMLElement) || subCtxReturn === document.body) subCtxReturn = null;
   showCtxAt(subCtxEl, x, y);
@@ -28536,8 +28541,14 @@ subCtxEl.addEventListener('pointerover', function(e){
 // focused.
 function showCtxAt(menu, x, y){
   menu.hidden = false;
-  var w = menu.offsetWidth, h = menu.offsetHeight;
+  // Taller than the viewport, it is cut to it and scrolls.
+  menu.style.maxHeight = menu.style.overflowY = '';
   var vw = (document.documentElement.clientWidth / PAGE_ZOOM), vh = (document.documentElement.clientHeight / PAGE_ZOOM);
+  if (menu.offsetHeight > vh - 8){
+    menu.style.maxHeight = Math.floor(vh - 8) + 'px';
+    menu.style.overflowY = 'auto';
+  }
+  var w = menu.offsetWidth, h = menu.offsetHeight;
   var left = Math.max(4, Math.min(x, vw - w - 4)), top = Math.max(4, Math.min(y, vh - h - 4));
   menu.style.left = left + 'px';
   menu.style.top = top + 'px';
