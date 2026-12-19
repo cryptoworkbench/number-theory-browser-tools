@@ -20374,6 +20374,17 @@ function plotFloor(body){
 // is being given; and it shrinks to win.minW by win.minH (200 by 220 by
 // default, or less when its contents need less).
 var CURVE_BASE_W = 300;
+// Where the bottom panel (the strip under the ring, ringSplitEl) begins,
+// its grip included, while it is open in body; in the pane, while the
+// holding ring's panel lies over the body's foot, where that begins; else
+// null. A filled, maximized or tiled window stops above it.
+function bottomPanelTop(body){
+  if (IS_ISOPANE) return hostSplitOn ? boxOf(body).bottom - (parseFloat(getComputedStyle(body).paddingBottom) || 0) : null;
+  if (ringSplitEl.hidden || !ringSplitEl.offsetParent || !body.contains(ringSplitEl)) return null;
+  var top = boxOf(ringSplitEl).top, grip = $('split-grip');
+  if (grip && grip.offsetParent) top = Math.min(top, boxOf(grip).top);
+  return top;
+}
 // The tiles a window smashed into a side or a corner takes (see showTile):
 // left, top, width and height, as shares of the maximized room.
 var WIN_TILES = { left: [0, 0, 0.5, 1], right: [0.5, 0, 0.5, 1], tl: [0, 0, 0.5, 0.5], tr: [0.5, 0, 0.5, 0.5], bl: [0, 0.5, 0.5, 0.5], br: [0.5, 0.5, 0.5, 0.5] };
@@ -20470,8 +20481,8 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
     if (!body || el.hidden) return;
     if (!win.max) win.max = { at: win.at, w: el.style.width, h: el.style.height, mh: el.style.maxHeight, sized: el.classList.contains('is-sized') };
     win.max.kind = kind;
-    var t = WIN_TILES[kind], maxed = kind === 'max' || !!t, b = boxOf(body), left = roomLeft(body), right = roomRight(body);
-    var top = maxed ? b.top : topRowsBottom(body), bottom = maxed ? b.bottom : plotFloor(body);
+    var t = WIN_TILES[kind], maxed = kind === 'max' || !!t, left = roomLeft(body), right = roomRight(body);
+    var room = maxRoom(body, maxed), top = room.top, bottom = room.bottom;
     // A tile: its share of the maximized room, a half or a quarter.
     if (t){
       var w = right - left, h = bottom - top;
@@ -20480,7 +20491,13 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
       top += t[1] * h;
       bottom = top + t[3] * h;
     }
-    win.size(Math.round(right - left), Math.round(bottom - top));
+    // Its edges on whole px, the foot rounded down, so it never reaches
+    // into the bottom panel by a fraction.
+    left = Math.round(left);
+    top = Math.round(top);
+    right = Math.round(right);
+    bottom = Math.floor(bottom);
+    win.size(right - left, bottom - top);
     var r = boxOf(el), x = win.at.x + left - r.left, y = win.at.y + top - r.top;
     // Maximized, past place's keeping it under the rows and over the bar.
     if (maxed){
@@ -20506,10 +20523,10 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
       tileGhost.setAttribute('aria-hidden', 'true');
     }
     if (tileGhost.parentNode !== body) body.insertBefore(tileGhost, el);
-    var t = WIN_TILES[kind] || [0, 0, 1, 1], b = boxOf(body), left = roomLeft(body), w = roomRight(body) - left, h = b.height;
+    var t = WIN_TILES[kind] || [0, 0, 1, 1], room = maxRoom(body, true), left = roomLeft(body), w = roomRight(body) - left, h = room.bottom - room.top;
     var op = tileGhost.offsetParent || body, ob = boxOf(op), st = tileGhost.style;
     st.left = num(left + t[0] * w - ob.left - op.clientLeft) + 'px';
-    st.top = num(b.top + t[1] * h - ob.top - op.clientTop) + 'px';
+    st.top = num(room.top + t[1] * h - ob.top - op.clientTop) + 'px';
     st.width = num(t[2] * w) + 'px';
     st.height = num(t[3] * h) + 'px';
     // Shown in a frame, so it grows from where it is laid.
@@ -20520,7 +20537,7 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
   // from the other edge), that corner.
   var TILE_EDGE = 10, TILE_CORNER = 60;
   var tileFor = function(body, e){
-    var b = boxOf(body), x = ptX(e), y = ptY(e), l = roomLeft(body), r = roomRight(body);
+    var b = maxRoom(body, true), x = ptX(e), y = ptY(e), l = roomLeft(body), r = roomRight(body);
     var L = x <= l + TILE_EDGE, R = x >= r - TILE_EDGE, T = y <= b.top + TILE_EDGE, B = y >= b.bottom - TILE_EDGE;
     if (!(L || R || T || B)) return null;
     var nl = x <= l + TILE_CORNER, nr = x >= r - TILE_CORNER, nt = y <= b.top + TILE_CORNER, nb = y >= b.bottom - TILE_CORNER;
@@ -20529,6 +20546,15 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
     if ((L && nb) || (B && nl)) return 'bl';
     if ((R && nb) || (B && nr)) return 'br';
     return T ? 'max' : L ? 'left' : R ? 'right' : null;
+  };
+  // The room a filled window fills (under the rows, above the bottom bar)
+  // or a maximized or tiled one (the room's whole height): never over the
+  // bottom panel while it is open.
+  var maxRoom = function(body, maxed){
+    var b = boxOf(body), top = maxed ? b.top : topRowsBottom(body), bottom = maxed ? b.bottom : plotFloor(body);
+    var panel = bottomPanelTop(body);
+    if (panel !== null) bottom = Math.min(bottom, panel);
+    return { top: top, bottom: Math.max(top, bottom) };
   };
   win.restore = function(){
     var m = win.max;
@@ -20748,6 +20774,11 @@ subWin = plotWindow(subgroupsPanelEl, $('sub-grip'), true, subFitW, true);
 subWin.still = function(){ return !subgroupsPanelEl.classList.contains('sub-win'); };
 subWin.onMax = syncSubBtns;
 subWin.tiles = true;
+// The bottom panel opened, closed or resized: a filled, maximized or tiled
+// window is laid again above it.
+if (typeof ResizeObserver === 'function') new ResizeObserver(function(){
+  [subWin, curveWin].forEach(function(w){ if (w && w.max && w.max.kind && !w.el.hidden) w.fill(w.max.kind); });
+}).observe(ringSplitEl);
 subWin.fitH = function(){
   // The list stretches to fill the window: its rows' own height is read
   // with the stretch off.
