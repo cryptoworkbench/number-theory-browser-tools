@@ -1133,6 +1133,7 @@
       fsNotice: 'Notice',
       fsClose: 'Close {name}',
       fsClosePane: 'Close Finite Group {group}',
+      fsMovePaneTab: 'Move this pane into a separate tab',
       genExpTitle: 'Element expression reference table',
       genExpOpenTitle: 'Show the element expressions',
       subMoreBelow: { one: '+{count} more row', other: '+{count} more rows' },
