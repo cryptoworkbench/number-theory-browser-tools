@@ -228,12 +228,15 @@
      keeps its full strength under the padlock; only its grays fade. */
   .group-controls.is-locked .op-tri-shape > :is(.op-tri-track, .op-tri-knob, .op-tri-unit), .group-controls.is-locked .op-tri[data-at="ec"] > .op-tri-name.at-ec, .group-controls.is-locked .op-tri[data-at="additive"] > .op-tri-name.at-add, .group-controls.is-locked .op-tri[data-at="multiplicative"] > .op-tri-name.at-mul{ opacity:1; }
   .group-controls.is-locked > li:not(.fs-row-label){ user-select:none; -webkit-user-select:none; }
-  .group-controls.is-locked > li:not(.fs-row-label)::after{ content:""; position:absolute; inset:0; z-index:1; cursor:not-allowed; }
+  /* The cover keeps the pointer its row's control has unlocked: the text
+     cursor over a number field's row, the hand over the rest. */
+  .group-controls.is-locked > li:not(.fs-row-label)::after{ content:""; position:absolute; inset:0; z-index:1; cursor:pointer; }
+  .group-controls.is-locked > li:is(.n-row, .ec-row)::after{ cursor:text; }
   /* On the operation's row only the pyramid is covered: E = … after it is
      no control, and keeps its own tooltip and cursor. */
   .group-controls.is-locked > li.op-toggle-row::after{ display:none; }
   .group-controls.is-locked .op-tri{ position:relative; }
-  .group-controls.is-locked .op-tri::after{ content:""; position:absolute; inset:0; z-index:1; cursor:not-allowed; }
+  .group-controls.is-locked .op-tri::after{ content:""; position:absolute; inset:0; z-index:1; cursor:pointer; }
   .group-lock{ position:absolute; z-index:2; top:-8px; right:-14px; display:none; width:22px; height:22px; place-items:center; color:var(--text-dim); background:var(--surface); border:1px solid var(--panel-border); border-radius:50%; pointer-events:none; transition:opacity .5s ease; }
   .group-controls.is-locked .group-lock{ display:grid; }
   /* The operation's padlock sits on the pyramid, not on the identity after it. */
@@ -2490,16 +2493,17 @@
   .rel-btn:disabled{ opacity:.4; cursor:default; background:none; }
   /* Locked to the other ring, Divide and Multiply wear a small padlock (the
      group parameters' own, drawLockIcon): a click flashes the padlock red,
-     a double-click opens their table anyway. */
+     a click while it flashes opens their table anyway. */
   .rel-btn{ position:relative; }
   .rel-btn > .rel-lock{ position:absolute; z-index:2; top:-7px; right:-8px; display:none; width:16px; height:16px; place-items:center; color:var(--text-dim); background:var(--surface); border:1px solid var(--panel-border); border-radius:50%; pointer-events:none; }
   .rel-btn.is-locked > .rel-lock{ display:grid; }
   .rel-btn > .rel-lock svg{ width:11px; height:11px; overflow:visible; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
   .rel-btn > .rel-lock .lock-key{ display:none; }
-  .rel-btn.is-locked{ cursor:not-allowed; }
   .rel-btn.is-locked > .rel-mark{ opacity:.55; }
-  .rel-btn > .rel-lock.is-lock-flash{ animation:rel-lock-flash 360ms steps(1) 3; }
-  @keyframes rel-lock-flash{ 0%{ color:var(--role-warn); border-color:var(--role-warn); } 50%{ color:var(--text-dim); border-color:var(--panel-border); } }
+  /* A small padlock's flash (flashPad), Divide's and Multiply's and the
+     group parameters' alike; a click while it lasts is the double-click. */
+  :is(.rel-lock, .group-lock).is-pad-flash{ animation:pad-flash 360ms steps(1) 3; }
+  @keyframes pad-flash{ 0%{ color:var(--role-warn); border-color:var(--role-warn); } 50%{ color:var(--text-dim); border-color:var(--panel-border); } }
   .rel-mark{ font-family:var(--font-math); }
   /* Opened from those buttons, the ring's menu shows its submenu alone. */
   .ring-ctx.is-row-sub{ padding:0; min-width:0; border:0; background:none; box-shadow:none; }
@@ -12138,12 +12142,17 @@ relBtns.forEach(function(btn){
   lock.appendChild(drawLockIcon());
   btn.appendChild(lock);
 });
-function flashRelMark(btn){
-  var mark = btn.querySelector('.rel-lock');
-  mark.classList.remove('is-lock-flash');
-  void mark.offsetWidth;
-  mark.classList.add('is-lock-flash');
+// A small padlock refusing a click flashes red three times; a click while
+// it still flashes is taken as the double-click that gets past it.
+var PAD_FLASH_MS = 1080;
+function flashPad(el){
+  el.classList.remove('is-pad-flash');
+  void el.offsetWidth;
+  el.classList.add('is-pad-flash');
+  el.padFlashAt = performance.now();
 }
+function padFlashing(el){ return el.classList.contains('is-pad-flash') && performance.now() - (el.padFlashAt || 0) < PAD_FLASH_MS; }
+document.addEventListener('animationend', function(e){ if (e.animationName === 'pad-flash') e.target.classList.remove('is-pad-flash'); });
 function relOpenFrom(btn){ return !ringCtxEl.hidden && ringCtxEl.classList.contains('is-row-sub') && (ringDivFrom === btn || ringCopyFrom === btn); }
 function openRelSub(btn, focus){
   if (!drawn || IS_MOBILE) return;
@@ -12164,13 +12173,14 @@ relBtns.forEach(function(btn){
   btn.addEventListener('pointerdown', function(){ wasOpen = relOpenFrom(btn); });
   btn.addEventListener('click', function(e){
     if (wasOpen || relOpenFrom(btn)){ wasOpen = false; setRingCtx(false); return; }
-    // Locked, a click (not the keyboard's) flashes the padlock red; the
-    // double-click opens the table.
-    if (btn.classList.contains('is-locked') && e.detail > 0){ flashRelMark(btn); return; }
+    // Locked, a click (not the keyboard's) flashes the padlock red; a
+    // click while it flashes opens the table.
+    if (btn.classList.contains('is-locked') && e.detail > 0){
+      var lock = btn.querySelector('.rel-lock');
+      if (!padFlashing(lock)){ flashPad(lock); return; }
+      lock.classList.remove('is-pad-flash');
+    }
     openRelSub(btn, e.detail === 0);
-  });
-  btn.addEventListener('dblclick', function(){
-    if (btn.classList.contains('is-locked') && !relOpenFrom(btn)) openRelSub(btn, false);
   });
 });
 // The chip's group takes this ring's place through the isomorphism that
@@ -30717,8 +30727,18 @@ function openGroupLock(told){
     }, 500);
   }, turn);
 }
-groupControlsEl.addEventListener('dblclick', function(e){
-  if (!e.target.closest('#op-id')) openGroupLock(false);
+// A click on a locked parameter flashes its padlock red; a click while
+// it flashes opens the padlocks (on both rings).
+groupControlsEl.addEventListener('click', function(e){
+  if (!groupControlsEl.classList.contains('is-locked')) return;
+  var li = e.target.closest('#group-controls > li');
+  if (!li || li.classList.contains('fs-row-label')) return;
+  // On the operation's row only the pyramid is locked.
+  if (li.classList.contains('op-toggle-row') && !e.target.closest('.op-tri')) return;
+  var icon = li.querySelector('.group-lock');
+  if (!icon) return;
+  if (padFlashing(icon)) openGroupLock(false);
+  else flashPad(icon);
 });
 isoLockEl.addEventListener('animationend', function(e){
   if (e.animationName === 'iso-lock-close') isoLockEl.classList.remove('is-locking');
