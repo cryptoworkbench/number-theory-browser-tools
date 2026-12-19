@@ -12306,6 +12306,83 @@ function syncPanes(){
   syncIsoPane();
 }
 
+/* ---------- the bottom panel: the one place a window docks into ---------- */
+// The strip under the ring (ringSplitEl). A window that can dock registers
+// once with dockPanel.add and says, in its own sync, whether it wants to be
+// in; the panel moves it in and back to its place, keeps its floating size
+// for when it floats again, marks it docked, gives it its share of the
+// panel's width, and fits everything docked whenever the panel changes.
+//   it.name   a name, for its placeholder comment
+//   it.el     its window
+//   it.win()  its plotWindow controller, put back in its room on floating
+//   it.sync() puts it in or out (by dockPanel.place); whether it is in
+//   it.fit()  sizes it to the panel as it stands
+//   it.share  { pane, list }: its share of the panel's width beside the
+//             room kept for another ring's pane, or beside the docked list
+var dockPanel = (function(){
+  var items = [];
+  function add(it){ it.home = null; it.float = null; items.push(it); return it; }
+  // In (on), or out; foot: docked over a merged pane's foot instead, staying
+  // where it is. Whether it is now in the panel.
+  function place(it, on, foot){
+    var el = it.el, inPanel = on && !foot;
+    if (inPanel && el.parentNode !== ringSplitEl){
+      it.home = document.createComment(it.name);
+      el.before(it.home);
+      ringSplitEl.appendChild(el);
+    } else if (!inPanel && it.home){
+      // A placeholder cut loose by leaving full screen needs no window put back.
+      if (it.home.isConnected) it.home.replaceWith(el);
+      it.home = null;
+    }
+    var was = el.classList.contains('is-docked');
+    if (on && !was){
+      // Its floating size kept for when it floats again (its own, not a
+      // maximized one).
+      var w = it.win && it.win();
+      if (w && w.max) w.restore();
+      it.float = { w: el.style.width, h: el.style.maxHeight, hh: el.style.height, sized: el.classList.contains('is-sized'), s: el.style.getPropertyValue('--plot-scale') };
+      el.style.removeProperty('--plot-scale');
+      el.style.maxHeight = el.style.height = '';
+      el.classList.remove('is-sized');
+    }
+    el.classList.toggle('is-docked', on);
+    el.classList.toggle('is-docked-foot', !!(on && foot));
+    if (!foot) el.style.left = el.style.top = '';
+    if (!on && was){
+      var f = it.float || { w: '', h: '', hh: '', sized: false, s: '' };
+      el.style.width = f.w;
+      el.style.maxHeight = f.h;
+      el.style.height = f.hh;
+      el.classList.toggle('is-sized', f.sized);
+      if (f.s) el.style.setProperty('--plot-scale', f.s);
+      it.float = null;
+      var fw = it.win && it.win();
+      if (fw) fw.place(fw.at.x, fw.at.y);
+    }
+    return inPanel;
+  }
+  // Every window's own sync, each run (none skipped); whether any is in.
+  function syncAll(){
+    var any = false;
+    items.forEach(function(it){ if (it.sync()) any = true; });
+    return any;
+  }
+  function fitAll(){ items.forEach(function(it){ it.fit(); }); }
+  // The panel's width inside its side padding.
+  function inner(){
+    var sr = boxOf(ringSplitEl), cs = getComputedStyle(ringSplitEl);
+    return sr.width - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+  }
+  // A window's share of that width: beside the room kept for another ring's
+  // pane, beside the docked list, or all of it.
+  function room(it){
+    return inner() * (paneDockSlot() ? it.share.pane : subgroupsPanelEl.parentNode === ringSplitEl ? it.share.list : 1);
+  }
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fitAll).observe(ringSplitEl);
+  return Object.freeze({ add: add, place: place, syncAll: syncAll, fitAll: fitAll, inner: inner, room: room });
+})();
+
 /* ---------- the Ring window's strip, and the subgroups window ---------- */
 // The page's one subgroups panel is a window of the ring's (subWinOn): the
 // ring's body takes it in, a comment keeping its place, to be dragged by
@@ -12362,12 +12439,12 @@ function syncSplit(){
     subMinSent = subTask;
     tellHost({ isopane: 'submin', min: subTask });
   }
-  var plotIn = syncPlotDock(), cayleyIn = syncCayleyDock(), slot = paneDockSlot();
+  var plotIn = syncPlotDock(), docked = dockPanel.syncAll(), slot = paneDockSlot();
   splitPaneSlotEl.hidden = !slot;
   splitPaneSlotEl.style.width = slot ? paneDock.w + 'px' : '';
-  ringSplitEl.hidden = !(splitOn || plotIn || cayleyIn || slot);
+  ringSplitEl.hidden = !(splitOn || plotIn || docked || slot);
   // Again once the strip has settled into its new layout.
-  if (!ringSplitEl.hidden){ fitDockedPlot(); fitDockedCayley(); requestAnimationFrame(function(){ fitDockedPlot(); fitDockedCayley(); }); }
+  if (!ringSplitEl.hidden){ fitDockedPlot(); dockPanel.fitAll(); requestAnimationFrame(function(){ fitDockedPlot(); dockPanel.fitAll(); }); }
   syncExprSide();
   postIsoShared(false);
 }
@@ -19444,7 +19521,7 @@ cayleyMergeBtnEl.addEventListener('click', function(){
 });
 // Docked (state.cayleyDock): out of its window into the strip at the
 // window's bottom, beside the list, while the bottom panel is open.
-var cayleyHome = null, cayleyFloatSize = null;
+var cayleyDock = dockPanel.add({ name: 'cayley-plot', el: cayleyEl, win: function(){ return cayleyWin; }, sync: syncCayleyDock, fit: fitDockedCayley, share: { pane: 0.3, list: 0.5 } });
 // In a pane merged into the ring holding it, it docks over its foot beside
 // the pane's docked plot, in the room the holder keeps at the right of its
 // strip, while the holder's panel is open.
@@ -19455,39 +19532,10 @@ function cayleyFoot(){ return cayleyDockWanted() && plotDockFoot(); }
 // Whether the table sits in the strip.
 function syncCayleyDock(){
   if (!cayleyEl) return false;
-  var on = cayleyDockWanted(), foot = on && plotDockFoot(), inStrip = on && !foot;
-  if (inStrip && cayleyEl.parentNode !== ringSplitEl){
-    cayleyHome = document.createComment('cayley-plot');
-    cayleyEl.before(cayleyHome);
-    ringSplitEl.appendChild(cayleyEl);
-  } else if (!inStrip && cayleyHome){
-    if (cayleyHome.isConnected) cayleyHome.replaceWith(cayleyEl);
-    cayleyHome = null;
-  }
-  var was = cayleyEl.classList.contains('is-docked');
-  if (on && !was){
-    cayleyFloatSize = { w: cayleyEl.style.width, h: cayleyEl.style.maxHeight, hh: cayleyEl.style.height, sized: cayleyEl.classList.contains('is-sized'), s: cayleyEl.style.getPropertyValue('--plot-scale') };
-    cayleyEl.style.removeProperty('--plot-scale');
-    cayleyEl.style.maxHeight = cayleyEl.style.height = '';
-    cayleyEl.classList.remove('is-sized');
-  }
-  cayleyEl.classList.toggle('is-docked', on);
-  cayleyEl.classList.toggle('is-docked-foot', foot);
+  var on = cayleyDockWanted(), foot = on && plotDockFoot();
+  var inStrip = dockPanel.place(cayleyDock, on, foot);
   if (!on || foot) cayleyEl.classList.remove('is-docked-alone');
-  if (!foot){
-    cayleyEl.style.left = cayleyEl.style.top = '';
-    if (on) cayleyEl.style.height = '';
-  }
-  if (!on && was){
-    var f = cayleyFloatSize || { w: '', h: '', hh: '', sized: false, s: '' };
-    cayleyEl.style.width = f.w;
-    cayleyEl.style.maxHeight = f.h;
-    cayleyEl.style.height = f.hh;
-    cayleyEl.classList.toggle('is-sized', f.sized);
-    if (f.s) cayleyEl.style.setProperty('--plot-scale', f.s);
-    cayleyFloatSize = null;
-    cayleyWin.place(cayleyWin.at.x, cayleyWin.at.y);
-  }
+  if (on && !foot) cayleyEl.style.height = '';
   syncCayleyBtns(cayleyMerged());
   if (IS_ISOPANE) tellHostPlotDock();
   return inStrip;
@@ -19510,11 +19558,7 @@ function fitDockedCayley(){
     // holder keeps for the pane.
     if (!hostDock) return;
     room = hostDock.maxW;
-  } else {
-    var sr = boxOf(ringSplitEl), cs = getComputedStyle(ringSplitEl);
-    var inner = sr.width - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
-    room = inner * (paneDockSlot() ? 0.3 : subgroupsPanelEl.parentNode === ringSplitEl ? 0.5 : 1);
-  }
+  } else room = dockPanel.room(cayleyDock);
   // Over the foot its share is its own, beside the plot's; in the strip
   // the plot's comes out of it.
   var foot = cayleyEl.classList.contains('is-docked-foot');
@@ -19541,7 +19585,6 @@ cayleyDockBtnEl.addEventListener('click', function(){
   if (drawn){ drawCayley(drawn.G); mirrorToUrl(drawn.G); }
   cayleyDockBtnEl.focus({ preventScroll: true });
 });
-if (typeof ResizeObserver === 'function') new ResizeObserver(function(){ fitDockedCayley(); }).observe(ringSplitEl);
 // Minimized, it is a task in the bottom bar, as the polygon is.
 $('cayley-min').addEventListener('click', function(){
   cayleyOpen = false;
