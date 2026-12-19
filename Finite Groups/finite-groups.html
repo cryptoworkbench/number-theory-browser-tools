@@ -218,7 +218,7 @@
      which fades, and only then are they let go. The rows are covered so a
      click reaches neither the field nor the switch. */
   .group-controls > li{ position:relative; }
-  .group-controls.is-locked > li:not(.fs-row-label) > :not(.group-lock, .op-tri, .op-id), .group-controls.is-locked .op-tri > :not(.op-tri-shape), .group-controls.is-locked .op-tri-shape > :not(.group-lock){ opacity:.45; }
+  .group-controls.is-locked > li:not(.fs-row-label) > :not(.group-lock, .op-tri, .op-id, .ring-wheel-btns), .group-controls.is-locked .op-tri > :not(.op-tri-shape), .group-controls.is-locked .op-tri-shape > :not(.group-lock){ opacity:.45; }
   /* Under the padlock the modulus' number, its box with it, fades with
      the rest and lights up to the text's full colour under the pointer. */
   .group-controls.is-locked > li:not(.fs-row-label) > .n-spin{ transition:opacity .15s; }
@@ -1308,17 +1308,16 @@
   /* On the ring's rotation row, a size up, the congruence wheel's switch
      and the raw results' just right of the forward turn button but out of
      the row's flow, so the speed track keeps its width. */
-  .spin-ruler:has(> .spin-extra){ position:relative; }
-  .spin-ruler > .spin-extra{ position:absolute; left:calc(100% + 8px); top:50%; transform:translateY(-50%); display:flex; align-items:center; gap:6px; }
-  .spin-extra > .letter-btn{ height:1.45em; min-width:1.75em; font-size:.75em; }
+  /* The congruence wheel's two switches, right of E in the group's row. */
+  .ring-wheel-btns{ display:inline-flex; align-items:center; gap:6px; }
+  .ring-wheel-btns:not(:has(> :not([hidden]))){ display:none; }
+  .ring-wheel-btns > .letter-btn{ height:1.45em; min-width:1.75em; font-size:.75em; }
   #ring-wheel-btn{ padding:0 4px; }
   /* The mark in the button's own colour, as R is, not the menu's accent. */
   #ring-wheel-btn > .fs-icon{ display:grid; place-items:center; min-width:0; color:inherit; }
   #ring-wheel-btn svg{ display:block; width:1.05em; height:1.05em; }
   /* The row as its own card keeps its track's width and holds them in its
      padding (see hugBottomCluster). */
-  .fs-win-body.is-ring > #spin-ruler.is-own-card:has(> .spin-extra > :not([hidden])){ box-sizing:content-box; padding-right:calc(10px + var(--spin-extra-w, 0px)); }
-  #spin-ruler.is-own-card > .spin-extra{ left:auto; right:10px; }
   /* Values on (the filled window only): each full slice's beads in the ring's
      own colours, each carrying its natural value, set flat to the screen. */
   .dhc-bead.is-coloured{ fill:var(--ord, var(--text-dim)); }
@@ -3747,7 +3746,6 @@
             <span class="gear-knob" id="gear-knob" aria-hidden="true"></span>
           </div>
           <button type="button" class="spin-step" id="spin-fwd" aria-label="Rotate one element clockwise" data-i18n-aria-label="cyclicGroups.rotateForward" title="Rotate one element clockwise" data-i18n-title="cyclicGroups.rotateForward">&#x27F3;</button>
-          <span class="spin-extra"><button type="button" class="letter-btn" id="ring-wheel-btn" aria-pressed="false" title="Show the congruence wheel" aria-label="Show the congruence wheel" data-i18n-title="cyclicGroups.ringWheelShow" data-i18n-aria-label="cyclicGroups.ringWheelShow" hidden></button><button type="button" class="letter-btn" id="ring-raw-btn" aria-pressed="false" title="Show ‘raw’ results before reduction" aria-label="Show ‘raw’ results before reduction" data-i18n-title="cyclicGroups.dhCylRawTip" data-i18n-aria-label="cyclicGroups.dhCylRawTip" hidden>R</button></span>
         </div>
         <div class="fs-menu ring-ctx" id="plot-ctx" role="menu" hidden></div>
         <div class="fs-menu ring-ctx" id="dhc-ctx" role="menu" aria-label="Time cylinder" data-i18n-aria-label="cyclicGroups.dhCylMenu" hidden></div>
@@ -3930,6 +3928,7 @@
             </span>
             <button type="button" class="gen-switch units-switch" id="units-switch" role="switch" aria-checked="false" title="Mark the units, the members of the multiplicative group, with a red halo" aria-label="Mark the units, the members of the multiplicative group, with a red halo" data-i18n-title="cyclicGroups.unitsSwitch" data-i18n-aria-label="cyclicGroups.unitsSwitch"><span class="gen-switch-track" aria-hidden="true"></span></button>
             <span class="op-id" id="op-id"></span>
+            <span class="ring-wheel-btns"><button type="button" class="letter-btn" id="ring-wheel-btn" aria-pressed="false" title="Show the congruence wheel" aria-label="Show the congruence wheel" data-i18n-title="cyclicGroups.ringWheelShow" data-i18n-aria-label="cyclicGroups.ringWheelShow" hidden></button><button type="button" class="letter-btn" id="ring-raw-btn" aria-pressed="false" title="Show ‘raw’ results before reduction" aria-label="Show ‘raw’ results before reduction" data-i18n-title="cyclicGroups.dhCylRawTip" data-i18n-aria-label="cyclicGroups.dhCylRawTip" hidden>R</button></span>
           </li>
         </ul>
         <ul class="facts" id="facts"></ul>
@@ -13628,7 +13627,7 @@ function ringRawLive(path){
   return ringRawOn[path] || !!ringRawMorph[path];
 }
 function ringRawShown(G, path){ return (path ? ringRawLive(path) : ringRawLive('el') || ringRawLive('inv')) && ringWheelShown(G); }
-// The rotation row's two switches. The wheel's, its mark in it, turns the
+// The group row's two wheel switches, right of E. The wheel's, its mark in it, turns the
 // congruence wheel on and off, shown wherever the wheel fits the group
 // (not on a curve). The R button, shown while the wheel is: on while any
 // path shows its raw results; a click turns them all off then, else all on.
@@ -15387,16 +15386,10 @@ function hugBottomCluster(){
     if (lo <= hi) rs.push({ left: lo, right: hi, top: top.top, bottom: top.bottom });
   }
   var slider = rs.length;
-  // The rotation row's wheel and R buttons hang just right of it, out of
-  // its flow (see .spin-extra): the card takes them in too, and the row as
-  // its own card pads its right side by their width (--spin-extra-w).
-  var extra = spinRulerEl.querySelector('.spin-extra'), extraOn = !!extra && !!extra.querySelector('.letter-btn:not([hidden])');
-  spinRulerEl.style.setProperty('--spin-extra-w', extraOn ? (extra.offsetWidth + 8) + 'px' : '0px');
   function under(el){
     var r = boxOf(el), mid = (r.left + r.right) / 2;
     if (slider && mid >= lo && mid <= hi){
       rs.push(r);
-      if (el === spinRulerEl && extraOn) rs.push(boxOf(extra));
       return false;
     }
     return true;
@@ -15796,7 +15789,6 @@ if (window.MutationObserver){
   });
   clusterMo.observe(exprSlotEl, { attributes: true, attributeFilter: ['hidden', 'class'], childList: true, characterData: true, subtree: true });
   [spinRulerEl].forEach(function(el){ if (el) clusterMo.observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
-  clusterMo.observe(spinRulerEl.querySelector('.spin-extra'), { attributes: true, attributeFilter: ['hidden'], subtree: true });
   clusterMo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   clusterMo.observe(ringSvgEl, { attributes: true, attributeFilter: ['class', 'viewBox'] });
   var overlapMo = new MutationObserver(syncRingOverlap);
