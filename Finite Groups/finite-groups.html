@@ -16821,7 +16821,7 @@ function comboLive(G){ return combo.key === comboKey(G) && G.els.indexOf(combo.a
 function hybridOn(G){ return !!G && !G.pts && !state.ec && G.mode === 'additive' && state.unitHalos; }
 function comboMul(G){ return hybridOn(G) && combo.op === 'mul'; }
 function comboResult(G){ return comboMul(G) ? (combo.a * combo.b) % G.n : G.combine(combo.a, combo.b); }
-// Its lines write a ∗ b both ways, + over ×.
+// Picked as ×, its lines are the product's one line.
 function hybridAb(G){ return hybridOn(G) && comboLive(G) && combo.k === null && combo.b !== null && G.els.indexOf(combo.b) !== -1 && !sqmOn(G); }
 function comboBOnly(G){ return combo.a === null && combo.b !== null && combo.key === comboKey(G) && G.els.indexOf(combo.b) !== -1; }
 // a combined with itself k times.
@@ -21107,7 +21107,8 @@ function combineExtraLines(G){
     var kind = curveSumKind(G, combo.a, combo.b);
     return ex + ({ vertical: 1, chord: 3, stuck: 3, split: 2 }[kind] || 0);
   }
-  return ((G.cyclic && exprBy(G) !== null) || (combo.k !== null && comboLive(G)) ? 1 : 0) + unfoldLines(G) + (hybridAb(G) ? 1 : 0);
+  if (hybridAb(G) && comboMul(G)) return 0;
+  return ((G.cyclic && exprBy(G) !== null) || (combo.k !== null && comboLive(G)) ? 1 : 0) + unfoldLines(G);
 }
 // The lines the ring's view makes room for under it: aᵏ's hang below the
 // view as it was before a was picked, so picking a never shrinks the ring.
@@ -21123,7 +21124,7 @@ function combineViewLines(G){
 // Right-clicking the line switches them: Keep general, on until switched
 // off. A curve's group has the powers alone.
 function unfoldShown(G){
-  return !G.pts && comboLive(G) && (combo.k !== null || combo.b !== null) && exprBy(G) !== null && !sqmOn(G);
+  return !G.pts && comboLive(G) && (combo.k !== null || combo.b !== null) && exprBy(G) !== null && !sqmOn(G) && !(combo.k === null && comboMul(G));
 }
 function combineGeneral(G){ return unfoldShown(G) && state.combineGen; }
 // The ∏ or ∑ version, the one with the big operator's limits under it.
@@ -21135,6 +21136,7 @@ function foldShown(G){ return unfoldShown(G) && !combineGeneral(G); }
 var POWERS_FORMS = ['prod', 'sum', 'general'];
 function powersForm(G){
   if (!G || !comboLive(G) || (combo.k === null && combo.b === null) || exprBy(G) === null) return null;
+  if (combo.k === null && comboMul(G)) return null;
   return !foldShown(G) ? 'general' : G.mode === 'multiplicative' ? 'prod' : 'sum';
 }
 var isoPanePowers = null, powersFormSent;
@@ -21758,16 +21760,16 @@ function drawCombineLine(G, y){
         { g: E(g), i: signed(i), j: R(j), sum: signed(sum), n: n, k: signed(kc), gn: pow(n), gsum: pow(sum), gk: pow(kc) });
     }
     r0.push(['c', E(c)], [null, mod]);
-    // In hybrid mode the same, ∗ read as ×, on a line under the + ones,
-    // every line padded to the columns of the longest.
-    if (hybridAb(G)){
-      var cx = (a * b) % G.n, rawx = V(a) * V(b);
+    // In hybrid mode with ∗ picked as ×, the line reads it so, alone: the
+    // additive generator's powers say nothing of a product.
+    if (comboMul(G)){
+      var cx = comboResult(G), rawx = V(a) * V(b);
       var rx = [['a', E(a)], [null, '∗'], ['b', R(V(b))], [null, '≡'], ['a', E(a)], [null, '×'], ['b', R(V(b))], [null, '≡']];
       if (rawx !== V(cx)) rx.push(['c', signed(rawx)], [null, '≡']);
       rx.push(['c', E(cx)], [null, mod]);
-      rows.push(rx);
-      var longest = Math.max.apply(null, rows.map(function(row){ return row.length; }));
-      rows.forEach(function(row){ while (row.length < longest) row.splice(row.length - 2, 0, [null, '']); });
+      rows = [rx];
+      tip = null;
+      switchRow = -1;
     }
   }
   var box = svgEl('g', { 'class': 'ring-combine-box' });
