@@ -2320,8 +2320,8 @@
   :root.is-sub-merged .ring-split .sub-ctls-mid{ flex-wrap:nowrap; }
   /* Narrowed by a docked plot, the merged list's shared controls take a line
      of their own under the two groups' expressions. */
-  :root.is-sub-merged .ring-split:has(> .curve-plot.is-docked, > .split-pane-slot:not([hidden])) > #subgroups-list-panel{ grid-template-rows:auto auto minmax(0, 1fr); grid-template-areas:"l . r" "mid mid mid" "list list list"; }
-  :root.is-sub-merged .ring-split:has(> .curve-plot.is-docked, > .split-pane-slot:not([hidden])) .sub-ctls-mid{ flex-wrap:wrap; }
+  :root.is-sub-merged .ring-split:has(> .curve-plot.is-docked, > .split-pane-slot:not([hidden])) > #subgroups-list-panel:not(.is-ctls-one-line){ grid-template-rows:auto auto minmax(0, 1fr); grid-template-areas:"l . r" "mid mid mid" "list list list"; }
+  :root.is-sub-merged .ring-split:has(> .curve-plot.is-docked, > .split-pane-slot:not([hidden])) > #subgroups-list-panel:not(.is-ctls-one-line) .sub-ctls-mid{ flex-wrap:wrap; }
   :root:not(.is-sub-merged) .ring-split > #subgroups-list-panel{ position:relative; }
   :root:not(.is-sub-merged) .ring-split > #subgroups-list-panel > .panel-head{ position:absolute; top:0; right:0; z-index:1; margin:0; }
   /* Docked, the head's buttons (Dock, Fill, Maximize, Minimize: 24px each,
@@ -20347,6 +20347,31 @@ function subFitW(){
     widest = Math.max(widest, natural($('sub-expr-row')) + natural($('sub-expr-row-r')) + 2 * gap, natural(p.querySelector('.sub-ctls-mid')));
   }
   return Math.ceil(frame + widest) + 1;
+}
+// Docked and merged beside a docked plot, the controls both groups share
+// keep to the line of the two groups' expressions, between them, while the
+// three fit there unwrapped; only when they do not, take a line of their own.
+function syncSubCtlsLine(){
+  var p = subgroupsPanelEl, one = false;
+  if (document.documentElement.classList.contains('is-sub-merged') && p.parentNode === ringSplitEl && !p.hidden){
+    var mid = p.querySelector('.sub-ctls-mid'), cs = getComputedStyle(p);
+    var natural = function(c){
+      if (!c || c.hidden || !c.offsetParent) return 0;
+      var was = c.style.width;
+      c.style.width = 'max-content';
+      var w = exactSize(c, p).w;
+      c.style.width = was;
+      return w;
+    };
+    var room = p.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+    var need = natural($('sub-expr-row')) + natural(mid) + natural($('sub-expr-row-r')) + 2 * (parseFloat(cs.columnGap) || 0);
+    one = need <= room;
+  }
+  if (p.classList.contains('is-ctls-one-line') !== one) p.classList.toggle('is-ctls-one-line', one);
+}
+if (window.ResizeObserver){
+  var subCtlsLineWatch = new ResizeObserver(function(){ requestAnimationFrame(syncSubCtlsLine); });
+  [subgroupsPanelEl, $('sub-expr-row'), $('sub-expr-row-r'), subgroupsPanelEl.querySelector('.sub-ctls-mid')].forEach(function(c){ if (c) subCtlsLineWatch.observe(c); });
 }
 // Merged across both rings, it may go over the pane too.
 subWin = plotWindow(subgroupsPanelEl, $('sub-grip'), true, subFitW, true);
