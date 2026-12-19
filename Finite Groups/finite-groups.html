@@ -20388,7 +20388,9 @@ function bottomPanelTop(body){
 // The tiles a window smashed into an edge or a corner takes (see showTile):
 // left, top, width and height, as shares of the tiles' room, which runs
 // over the rows but stops above the bottom bar (and the bottom panel).
-var WIN_TILES = { top: [0, 0, 1, 1], left: [0, 0, 0.5, 1], right: [0.5, 0, 0.5, 1], tl: [0, 0, 0.5, 0.5], tr: [0.5, 0, 0.5, 0.5], bl: [0, 0.5, 0.5, 0.5], br: [0.5, 0.5, 0.5, 0.5] };
+// The two marked as the ring's (a fifth entry, true) are quarters of the
+// ring's own room instead: under the rows, the room Fill fills.
+var WIN_TILES = { top: [0, 0, 1, 1], left: [0, 0, 0.5, 1], right: [0.5, 0, 0.5, 1], tl: [0, 0, 0.5, 0.5], tr: [0.5, 0, 0.5, 0.5], bl: [0, 0.5, 0.5, 0.5], br: [0.5, 0.5, 0.5, 0.5], ringTl: [0, 0, 0.5, 0.5, true], ringTr: [0.5, 0, 0.5, 0.5, true] };
 function plotWindow(el, gripEl, acrossLocked, fitW, free){
   var win = { el: el, at: { x: 0, y: 0 }, max: null }, moving = null, sizing = null;
   (plotWindow.all || (plotWindow.all = [])).push(win);
@@ -20483,7 +20485,7 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
     if (!win.max) win.max = { at: win.at, w: el.style.width, h: el.style.height, mh: el.style.maxHeight, sized: el.classList.contains('is-sized') };
     win.max.kind = kind;
     var t = WIN_TILES[kind], maxed = kind === 'max' || !!t, left = roomLeft(body), right = roomRight(body);
-    var room = maxRoom(body, maxed, !!t), top = room.top, bottom = room.bottom;
+    var room = t ? tileRoom(body, t) : maxRoom(body, maxed), top = room.top, bottom = room.bottom;
     // A tile: its share of the maximized room, a half or a quarter.
     if (t){
       var w = right - left, h = bottom - top;
@@ -20514,7 +20516,9 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
   // ways: against the top, the whole of the tiles' room (see WIN_TILES),
   // never over the bottom bar; against the left or the right side,
   // that half of the room; into a corner, that quarter. Against the bottom
-  // alone, nothing. While one is armed, an outline shows where it will lie.
+  // alone, nothing. And at a side where it meets the rows' foot, the corner
+  // the ring's own room begins at, that quarter of the ring's room. While
+  // one is armed, an outline shows where it will lie.
   var tileGhost = null;
   var showTile = function(kind){
     var body = el.closest('.fs-win-body');
@@ -20525,7 +20529,7 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
       tileGhost.setAttribute('aria-hidden', 'true');
     }
     if (tileGhost.parentNode !== body) body.insertBefore(tileGhost, el);
-    var t = WIN_TILES[kind], room = maxRoom(body, true, true), left = roomLeft(body), w = roomRight(body) - left, h = room.bottom - room.top;
+    var t = WIN_TILES[kind], room = tileRoom(body, t), left = roomLeft(body), w = roomRight(body) - left, h = room.bottom - room.top;
     var op = tileGhost.offsetParent || body, ob = boxOf(op), st = tileGhost.style;
     st.left = num(left + t[0] * w - ob.left - op.clientLeft) + 'px';
     st.top = num(room.top + t[1] * h - ob.top - op.clientTop) + 'px';
@@ -20536,8 +20540,9 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
   };
   // As KDE goes by the pointer: at an edge of the room (TILE_EDGE px from
   // it, or past it), that edge; at an edge near a corner (TILE_CORNER px
-  // from the other edge), that corner.
-  var TILE_EDGE = 10, TILE_CORNER = 60;
+  // from the other edge), that corner; at a side near the rows' foot
+  // (RING_CORNER px above or below it), the ring's room's corner there.
+  var TILE_EDGE = 10, TILE_CORNER = 60, RING_CORNER = 40;
   var tileFor = function(body, e){
     var b = maxRoom(body, true, true), x = ptX(e), y = ptY(e), l = roomLeft(body), r = roomRight(body);
     var L = x <= l + TILE_EDGE, R = x >= r - TILE_EDGE, T = y <= b.top + TILE_EDGE, B = y >= b.bottom - TILE_EDGE;
@@ -20547,12 +20552,18 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
     if ((R && nt) || (T && nr)) return 'tr';
     if ((L && nb) || (B && nl)) return 'bl';
     if ((R && nb) || (B && nr)) return 'br';
+    var rows = topRowsBottom(body), ringCorner = rows > b.top + TILE_CORNER && Math.abs(y - rows) <= RING_CORNER;
+    if (L && ringCorner) return 'ringTl';
+    if (R && ringCorner) return 'ringTr';
     return T ? 'top' : L ? 'left' : R ? 'right' : null;
   };
   // The room a filled window fills (under the rows, above the bottom bar),
   // a maximized one (the room's whole height) or a tiled one (from the
   // room's top, over the rows, down to the bottom bar): never over the
   // bottom panel while it is open.
+  // A tile's room: the ring's own (as Fill's) for the ring's quarters,
+  // else the tiles' room (see WIN_TILES).
+  var tileRoom = function(body, t){ return maxRoom(body, !t[4], true); };
   var maxRoom = function(body, maxed, tiled){
     var b = boxOf(body), top = maxed ? b.top : topRowsBottom(body), bottom = maxed && !tiled ? b.bottom : plotFloor(body);
     var panel = bottomPanelTop(body);
