@@ -12320,6 +12320,9 @@ function syncPanes(){
 //   it.share  { pane, list }: its share of the panel's width beside the
 //             room kept for another ring's pane, or beside the docked list
 //   it.away() optional: where it lives when not docked, if not its own place
+// Whether the Subgroups list shows in the bottom panel: docked there and
+// not minimized to the bar, where it stays in the panel, hidden.
+function subListInPanel(){ return subgroupsPanelEl.parentNode === ringSplitEl && !subgroupsPanelEl.hidden; }
 var dockPanel = (function(){
   var items = [];
   function add(it){ it.home = null; it.float = null; items.push(it); return it; }
@@ -12384,7 +12387,7 @@ var dockPanel = (function(){
   // A window's share of that width: beside the room kept for another ring's
   // pane, beside the docked list, or all of it.
   function room(it){
-    return inner() * (paneDockSlot() ? it.share.pane : subgroupsPanelEl.parentNode === ringSplitEl ? it.share.list : 1);
+    return inner() * (paneDockSlot() ? it.share.pane : subListInPanel() ? it.share.list : 1);
   }
   if (typeof ResizeObserver === 'function') new ResizeObserver(fitAll).observe(ringSplitEl);
   return Object.freeze({ add: add, place: place, syncAll: syncAll, fitAll: fitAll, inner: inner, room: room });
@@ -19543,7 +19546,7 @@ function fitDockedCayley(){
   // the plot's comes out of it.
   var foot = cayleyEl.classList.contains('is-docked-foot');
   // Alone in the strip (no list, plot or pane beside it) it fills the strip.
-  var alone = !foot && !plotIn && subgroupsPanelEl.parentNode !== ringSplitEl && !paneDockSlot();
+  var alone = !foot && !plotIn && !subListInPanel() && !paneDockSlot();
   // Its cells widen with it, so the table itself fills it, not just its frame.
   cayleyEl.classList.toggle('is-docked-alone', alone);
   var w = Math.max(160, alone ? room : Math.min(cayleyGridEl.offsetWidth + chrome + 2, room - (foot ? 0 : used) - 12));
