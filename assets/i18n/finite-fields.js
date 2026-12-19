@@ -630,7 +630,17 @@
       svgAriaLabel: 'Necklace diagram of {group}',
       exportPng: 'Download ring PNG',
       exportSaved: 'Saved {filename}.',
-      exportFailed: 'The picture could not be exported in this browser.'
+      exportFailed: 'The picture could not be exported in this browser.',
+      bezoutItem: 'Calculate Bezout identity',
+      bezoutNoArrange: 'Only with the beads in sequence: arranged by the generator 1 or by {last}',
+      bezoutZero: 'Adding 0 never leaves 0, so there is nothing to search for',
+      bezoutHead: 'Bezout identity: x · {a} + y · {n} = gcd({a}, {n})',
+      bezoutX: 'x = {x}',
+      bezoutY: 'y = {y}',
+      bezoutSum: '{x} · {a} + {y} · {n} = {v}',
+      bezoutGoal: 'Searching for the cell holding gcd({a}, {n}) = {d}',
+      bezoutDone: 'Reached the cell holding gcd({a}, {n}) = {d}',
+      bezoutClose: 'Close'
     }
   });
 })();
