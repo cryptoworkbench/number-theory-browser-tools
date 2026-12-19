@@ -3258,7 +3258,7 @@
   .bar-btn:hover{ border-color:var(--panel-border-strong); }
   .bar-btn svg{ width:10px; height:10px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
   /* A minimized curve plot, a task in the bar: its icon, then its curve. */
-  .bar-task{ font-family:var(--font-math); font-size:.82rem; }
+  .bar-task{ justify-content:center; width:24px; padding:0; }
   /* A window lying under the zoomed ring: its task drawn dashed, as behind. */
   .bar-task svg{ width:12px; height:12px; stroke-width:1.2; }
   .bar-task svg .icon-fill{ fill:currentColor; stroke:none; }
@@ -6894,61 +6894,56 @@ function barPlotTasks(i, G){
   // at the left of the group's place, where its formulas button used to be.
   if (!IS_MOBILE && !fsetShownNow(i) && (i === 0 ? fmapUsed() : paneFmapUsed()).length === 0){
     var fsetName = translate('cyclicGroups.fsetWinTitleGroup', { group: G.label });
-    tasks.push(barTask(tNode('cyclicGroups.fsetWinTitleGroup', { group: groupNameNode(G) }), fsetName, fsetName, 'fset', function(){ openFset(i); }));
+    tasks.push(barTask(fsetName, fsetName, 'fset', function(){ openFset(i); }));
   }
   if (G.pts && (i === 0 ? !curvePlotOpen : isoPanePlotMin)){
-    // Titled as the plot is: the pane's by the pane's own naming and view.
+    // Named as the plot is: the pane's by the pane's own naming.
     var pq = i === 0 ? null : new URLSearchParams(isoPane.q);
     var byEq = i === 0 ? ecByEquation() : pq.get('ecname') === 'eq';
-    var curve = curvePlotTitleInto(document.createElement('span'), G, byEq);
-    tasks.push(barTask(curve, translate('cyclicGroups.curvePlotShow'), translate('cyclicGroups.curvePlotTask', { curve: titleName(G, byEq) }), 'curve', function(){
+    tasks.push(barTask(translate('cyclicGroups.curvePlotShow'), translate('cyclicGroups.curvePlotTask', { curve: titleName(G, byEq) }), 'curve', function(){
       if (i === 0){ openCurvePlot(); blinkLinked(curvePlotEl); return; }
       tellPane({ ringhost: 'plotopen' });
     }));
   }
   if (i === 0 ? polyAvail(G) && !polyOpen : isoPanePolyMin){
-    var name = translate('cyclicGroups.polyTitle', { n: G.order });
-    tasks.push(barTask(name, translate('cyclicGroups.polyShow'), translate('cyclicGroups.polyTask', { n: G.order }), 'poly', function(){
+    tasks.push(barTask(translate('cyclicGroups.polyShow'), translate('cyclicGroups.polyTask', { n: G.order }), 'poly', function(){
       if (i === 0){ openPolyPlot(); blinkLinked(polyPlotEl); return; }
       tellPane({ ringhost: 'polyopen' });
     }));
   }
   if (i === 0 ? cayleyAvail(G) && !cayleyOpen : isoPaneCayleyMin){
-    var cay = translate('cyclicGroups.cayleyShort');
-    tasks.push(barTask(cay, translate('cyclicGroups.cayleyShow'), translate('cyclicGroups.cayleyTask', { group: G.label }), 'cayley', function(){
+    tasks.push(barTask(translate('cyclicGroups.cayleyShow'), translate('cyclicGroups.cayleyTask', { group: G.label }), 'cayley', function(){
       if (i === 0){ openCayley(); blinkLinked(cayleyEl); return; }
       tellPane({ ringhost: 'cayleyopen' });
     }));
   }
   if (i === 0 ? flogTaskShown : isoPaneFlogMin){
-    var flog = translate('cyclicGroups.flogTitle');
-    tasks.push(barTask(flog, translate('cyclicGroups.flogShow'), translate('cyclicGroups.flogShow'), 'flog', function(){
+    tasks.push(barTask(translate('cyclicGroups.flogShow'), translate('cyclicGroups.flogShow'), 'flog', function(){
       if (i === 0){ openFlog(); return; }
       tellPane({ ringhost: 'flogopen' });
     }));
   }
   if (i === 0 && combineTaskShown){
-    var cname = translate(combineTaskShown === 'ak' ? 'cyclicGroups.combineWinAk' : 'cyclicGroups.combineWinAb');
     var cshow = translate(combineTaskShown === 'ak' ? 'cyclicGroups.combineWinShowAk' : 'cyclicGroups.combineWinShowAb');
-    tasks.push(barTask(cname, cshow, cshow, 'combine', function(){ setCombineCard(combineCardBack[combineCardKind()]); }));
+    tasks.push(barTask(cshow, cshow, 'combine', function(){ setCombineCard(combineCardBack[combineCardKind()]); }));
   }
   if (i === 0 ? subWinOn() && !subWinOpen : isoPaneSubMin){
-    var subs = translate('cyclicGroups.subWinShort');
-    tasks.push(barTask(subs, translate('cyclicGroups.subWinShow'), translate('cyclicGroups.subWinShow'), 'sub', function(){
+    tasks.push(barTask(translate('cyclicGroups.subWinShow'), translate('cyclicGroups.subWinShow'), 'sub', function(){
       if (i === 0){ setSubWin(true); return; }
       tellPane({ ringhost: 'subopen' });
     }));
   }
   if (i === 0 && lapKeyOn && !lapKeyOpen){
-    var laps = translate('cyclicGroups.lapKeyTitle');
-    tasks.push(barTask(laps, translate('cyclicGroups.lapKeyShow'), translate('cyclicGroups.lapKeyShow'), 'lap', function(){ openLapKey(); blinkLinked(lapKeyEl); }));
+    tasks.push(barTask(translate('cyclicGroups.lapKeyShow'), translate('cyclicGroups.lapKeyShow'), 'lap', function(){ openLapKey(); blinkLinked(lapKeyEl); }));
   }
   return tasks;
 }
 function tellPane(msg){
   try { isoPaneFrame.contentWindow.postMessage(msg, '*'); } catch (e) { /* a frame that is gone needs nothing */ }
 }
-function barTask(text, title, label, kind, open){
+// A task is its window's icon alone, the window named by its tooltip and
+// its accessible name.
+function barTask(title, label, kind, open){
   var btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'bar-btn bar-task is-' + kind;
@@ -6979,10 +6974,6 @@ function barTask(text, title, label, kind, open){
     [[4.5, 7], [7, 4.5], [9, 8]].forEach(function(c){ icon.appendChild(svgEl('circle', { 'class': 'icon-fill', cx: c[0], cy: c[1], r: 1 })); });
   }
   btn.appendChild(icon);
-  var name = document.createElement('span');
-  if (typeof text === 'string') name.textContent = text;
-  else name.appendChild(text);
-  btn.appendChild(name);
   btn.addEventListener('click', open);
   return btn;
 }
