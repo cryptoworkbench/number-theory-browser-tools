@@ -2589,7 +2589,7 @@
      the middle, it sits centred in its ring. */
   .expr-id-e{ font-family:var(--font-math); font-style:italic; font-weight:400; font-size:.82rem; }
   .expr-id-e > .expr-id-e-glyph{ display:block; translate:-1px 2px; }
-  .bead-label.is-id-e{ font-family:var(--font-math); font-style:italic; font-weight:400; }
+  .bead-label.is-id-e{ font-family:var(--font-math); font-style:italic; font-weight:400; text-anchor:start; dominant-baseline:alphabetic; }
   .bead-label .bead-sub{ font-style:normal; }
   .expr-sign-exp sup{ font-size:.62rem; line-height:1; margin-left:1px; translate:0 -.35em; vertical-align:baseline; }
   /* On a curve written as multiples kP, it reads ℕP, or lit ℤP. */
@@ -6430,7 +6430,10 @@ function drawRing(parent, G, beads, box, paint){
       var size = beadR * 1.05 * (shrink ? Math.min(1, 2.2 / text.length) : 1);
       var ptPow = !!(G.pts && !(elog && ecMult(G)));
       if (ptPow) size = ptPowSize(text);
-      var label = svgEl('text', { 'class': ((coset && !coset.members[a]) || (dhIn && !dhIn[a]) ? 'bead-label is-dim' : 'bead-label') + (ptPow ? ' is-pt-pow' : ''), x: num(p[0]), y: num(p[1]), 'font-size': Math.round(shrink ? Math.max(size, 7) : size), 'data-el': a });
+      // E in its bead as in the slider's E button (idEFit).
+      var idE = ID_E_RE.test(text);
+      if (idE){ size = beadR * ID_E_SIZE; ptPow = false; }
+      var label = svgEl('text', { 'class': ((coset && !coset.members[a]) || (dhIn && !dhIn[a]) ? 'bead-label is-dim' : 'bead-label') + (ptPow ? ' is-pt-pow' : ''), x: num(p[0]), y: num(p[1]), 'font-size': idE ? num(size) : Math.round(shrink ? Math.max(size, 7) : size), 'data-el': a });
       beadText(label, text);
       label.setAttribute('data-text', text);
       // The label the reveal shows: the natural number, or the picked
@@ -6442,7 +6445,7 @@ function drawRing(parent, G, beads, box, paint){
         label.setAttribute('data-expr', text);
         label.setAttribute('data-expr-size', label.getAttribute('font-size'));
         label.setAttribute('data-nat', nat);
-        label.setAttribute('data-nat-size', Math.round(natShrink ? Math.max(natSize, 7) : natSize));
+        label.setAttribute('data-nat-size', ID_E_RE.test(nat) ? num(beadR * ID_E_SIZE) : Math.round(natShrink ? Math.max(natSize, 7) : natSize));
         if (ptPow) label.setAttribute('data-expr-pt', '1');
         // A curve's point revealed, (x,y) or its power, is in the sans.
         if (G.pts && !(rlog && ecMult(G))){ label.setAttribute('data-nat-pt', '1'); label.setAttribute('data-nat-size', ptPowSize(nat)); }
@@ -6626,12 +6629,42 @@ function idEText(G, a){
 // the superscript characters' ¹ ² ³ (Latin-1) sit lower than the others,
 // so an exponent written with them would droop.
 var SUP_PLAIN = { '⁻': '−', '⁺': '+' };
+// The identity written E (E₊, E× in hybrid mode) sits in its bead as the
+// E sits in the expression slider's E button: the same size against its
+// circle (the button's .82rem in its 26px), and its ink, the glyphs as
+// drawn (the italic E runs past its advance), centred in it.
+var ID_E_RE = /^E[₊×]?$/, ID_E_SIZE = 0.82 * 16 / 13, idEFits = {};
+function idEFit(sub){
+  if (idEFits[sub]) return idEFits[sub];
+  var c = document.createElement('canvas').getContext('2d');
+  var fam = getComputedStyle(document.querySelector('.app')).getPropertyValue('--font-math').trim();
+  c.font = 'italic 400 100px ' + fam;
+  // Measured only once the font is in (until then, fit as it comes).
+  var keep = document.fonts.check(c.font, 'E');
+  var m = c.measureText('E');
+  var l = -m.actualBoundingBoxLeft, r = m.actualBoundingBoxRight, top = -m.actualBoundingBoxAscent, bot = m.actualBoundingBoxDescent;
+  if (sub){
+    // The operation after it, at 64% and 0.3 of its own em lower.
+    c.font = '400 64px ' + fam;
+    var s = c.measureText(sub), sx = m.width, sy = 0.3 * 64;
+    l = Math.min(l, sx - s.actualBoundingBoxLeft);
+    r = Math.max(r, sx + s.actualBoundingBoxRight);
+    top = Math.min(top, sy - s.actualBoundingBoxAscent);
+    bot = Math.max(bot, sy + s.actualBoundingBoxDescent);
+  }
+  var fit = { dx: -(l + r) / 200, dy: -(top + bot) / 200 };
+  if (keep) idEFits[sub] = fit;
+  return fit;
+}
 function beadText(t, text){
-  var idE = /^E([₊×])?$/.exec(text);
-  t.classList.toggle('is-id-e', !!idE);
+  var idE = ID_E_RE.test(text);
+  t.classList.toggle('is-id-e', idE);
   if (idE){
-    t.textContent = 'E';
-    if (idE[1]) t.appendChild(svgEl('tspan', { 'class': 'bead-sub', dy: '0.3em', 'font-size': '64%' })).textContent = idE[1] === '₊' ? '+' : '×';
+    var sub = text.length > 1 ? (text.charAt(1) === '₊' ? '+' : '×') : '';
+    var fit = idEFit(sub);
+    t.textContent = '';
+    t.appendChild(svgEl('tspan', { dx: num(fit.dx) + 'em', dy: num(fit.dy) + 'em' })).textContent = 'E';
+    if (sub) t.appendChild(svgEl('tspan', { 'class': 'bead-sub', dy: '0.3em', 'font-size': '64%' })).textContent = sub;
     return;
   }
   var at = text.search(/[⁰¹²³⁴-⁹⁻⁺]/);
