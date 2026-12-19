@@ -288,7 +288,8 @@
    right-click menus of the control rows, keeping all three frosted or all
    three opaque, and of the cards under the ring: the expression slider's,
    the turning ruler's and the arrow key's), and liftMenu, liftModeHint,
-   liftReset and liftDone (Change height, in the ring's right-click menu,
+   liftKeys, liftReset and liftDone (Change height, in the ring's right-click menu,
+   with its shortcut Ctrl + h at the right,
    and the bar over the ring in the height mode it turns on, with its Reset
    and its Done, which turns the mode off), and
    relatedRowLabel, relSwap and relReduce (the Related groups row, the
@@ -1426,6 +1427,7 @@
       winKeepSolid: 'Keep solid',
       winKeepFrosted: 'Keep frosted',
       liftMenu: 'Change height',
+      liftKeys: 'Ctrl + h',
       liftModeHint: 'Height mode: drag the ring up or down',
       liftReset: 'Reset',
       liftDone: 'Done',

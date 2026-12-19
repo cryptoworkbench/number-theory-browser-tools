@@ -426,6 +426,7 @@
       winKeepSolid: 'Keep solid',
       winKeepFrosted: 'Keep frosted',
       liftMenu: 'Change height',
+      liftKeys: 'Ctrl + h',
       liftModeHint: 'Height mode: drag the ring up or down',
       liftReset: 'Reset',
       liftDone: 'Done',
