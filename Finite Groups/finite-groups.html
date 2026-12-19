@@ -2488,6 +2488,17 @@
   .rel-btn[hidden]{ display:none; }
   .rel-btn[aria-expanded="true"]{ color:var(--text); background:color-mix(in srgb, var(--accent) 24%, transparent); }
   .rel-btn:disabled{ opacity:.4; cursor:default; background:none; }
+  /* Locked to the other ring, Divide and Multiply wear a small padlock (the
+     group parameters' own, drawLockIcon): a click flashes their symbol red,
+     a double-click opens their table anyway. */
+  .rel-btn{ position:relative; }
+  .rel-btn > .rel-lock{ position:absolute; z-index:2; top:-7px; right:-8px; display:none; width:16px; height:16px; place-items:center; color:var(--text-dim); background:var(--surface); border:1px solid var(--panel-border); border-radius:50%; pointer-events:none; }
+  .rel-btn.is-locked > .rel-lock{ display:grid; }
+  .rel-btn > .rel-lock svg{ width:11px; height:11px; overflow:visible; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+  .rel-btn > .rel-lock .lock-key{ display:none; }
+  .rel-btn.is-locked{ cursor:not-allowed; }
+  .rel-btn.is-locked > .rel-mark{ opacity:.55; }
+  .rel-btn > .rel-mark.is-lock-flash{ opacity:1; animation:lock-flash 360ms steps(1) 3; }
   .rel-mark{ font-family:var(--font-math); }
   /* Opened from those buttons, the ring's menu shows its submenu alone. */
   .ring-ctx.is-row-sub{ padding:0; min-width:0; border:0; background:none; box-shadow:none; }
@@ -3999,9 +4010,9 @@
             </span>
           </span>
           <span class="rel-ctls">
-            <button type="button" class="gen-beads rel-btn" id="rel-reduce" data-op="reduce" hidden title="Reduce to structure" aria-label="Reduce to structure" data-i18n-title="cyclicGroups.relReduce" data-i18n-aria-label="cyclicGroups.relReduce"><span class="rel-mark" aria-hidden="true">⇩</span></button>
-            <button type="button" class="gen-beads rel-btn" id="rel-div" data-op="div" aria-haspopup="menu" aria-expanded="false" title="Divide" aria-label="Divide" data-i18n-title="cyclicGroups.cardDivide" data-i18n-aria-label="cyclicGroups.cardDivide"><span class="rel-mark" aria-hidden="true">÷</span></button>
-            <button type="button" class="gen-beads rel-btn" id="rel-mul" data-op="mul" aria-haspopup="menu" aria-expanded="false" title="Multiply" aria-label="Multiply" data-i18n-title="cyclicGroups.cardMultiply" data-i18n-aria-label="cyclicGroups.cardMultiply"><span class="rel-mark" aria-hidden="true">×</span></button>
+            <button type="button" class="gen-beads rel-btn" id="rel-reduce" data-op="reduce" hidden title="Reduce to structure" aria-label="Reduce to structure" data-i18n-aria-label="cyclicGroups.relReduce"><span class="rel-mark" aria-hidden="true">⇩</span></button>
+            <button type="button" class="gen-beads rel-btn" id="rel-div" data-op="div" aria-haspopup="menu" aria-expanded="false" title="Divide" aria-label="Divide" data-i18n-aria-label="cyclicGroups.cardDivide"><span class="rel-mark" aria-hidden="true">÷</span></button>
+            <button type="button" class="gen-beads rel-btn" id="rel-mul" data-op="mul" aria-haspopup="menu" aria-expanded="false" title="Multiply" aria-label="Multiply" data-i18n-aria-label="cyclicGroups.cardMultiply"><span class="rel-mark" aria-hidden="true">×</span></button>
             <button type="button" class="gen-beads rel-btn" id="rel-swap" data-op="swap" aria-haspopup="menu" aria-expanded="false" title="Swap" aria-label="Swap" data-i18n-title="cyclicGroups.relSwap" data-i18n-aria-label="cyclicGroups.relSwap"><span class="rel-mark" aria-hidden="true">⇆</span></button>
           </span>
           <span class="gen-super" id="gen-super"></span>
@@ -12093,7 +12104,7 @@ function setRingSwap(from, focus){
 // itself shown with that table alone (is-row-sub). Greyed, saying why, as
 // those entries are. Before them, while G is not its own structure
 // ⟨ℤ/|G|ℤ, +⟩, Reduce to structure takes it at once, as the menus' Reduce
-// to does, and is gone otherwise, as that entry is.
+// to does; G its own structure, it stays, greyed, saying so.
 var relBtns = [$('rel-div'), $('rel-mul'), $('rel-swap')], relReduceEl = $('rel-reduce');
 relReduceEl.addEventListener('click', function(){
   var red = reduceSpec();
@@ -12101,15 +12112,36 @@ relReduceEl.addEventListener('click', function(){
 });
 function syncRelBtns(G){
   var red = reduceSpec();
-  relReduceEl.hidden = !red || IS_MOBILE;
+  relReduceEl.hidden = IS_MOBILE;
+  relReduceEl.disabled = !red;
+  // Greyed, it names the ring's group (not G, its subgroup on show).
+  relReduceEl.title = red ? translate('cyclicGroups.relReduce') : translate('cyclicGroups.relReduceNone', { group: G.label });
+  var locked = relLocked();
   relBtns.forEach(function(btn){
     var op = btn.getAttribute('data-op');
     if (op === 'swap'){ btn.disabled = !swapSpecs().length; return; }
     var none = !factorRows(G, op).length;
     btn.disabled = none;
-    // Their tooltip names them, or, greyed, says why.
-    btn.title = translate(none ? (G.cyclic ? FACTOR_KEYS[op].none : 'cyclicGroups.cardDivideCyclic') : FACTOR_KEYS[op].item);
+    btn.classList.toggle('is-locked', locked && !none);
+    // Their tooltip names them, or, greyed, says why; locked, how to open them.
+    btn.title = translate(none ? (G.cyclic ? FACTOR_KEYS[op].none : 'cyclicGroups.cardDivideCyclic') : locked ? 'cyclicGroups.relLockedTitle' : FACTOR_KEYS[op].item);
   });
+}
+// (Set further down, the group controls may not be there yet at the first draw.)
+function relLocked(){ return !!groupControlsEl && groupControlsEl.classList.contains('is-locked'); }
+relBtns.forEach(function(btn){
+  if (btn.getAttribute('data-op') === 'swap') return;
+  var lock = document.createElement('span');
+  lock.className = 'rel-lock';
+  lock.setAttribute('aria-hidden', 'true');
+  lock.appendChild(drawLockIcon());
+  btn.appendChild(lock);
+});
+function flashRelMark(btn){
+  var mark = btn.querySelector('.rel-mark');
+  mark.classList.remove('is-lock-flash');
+  void mark.offsetWidth;
+  mark.classList.add('is-lock-flash');
 }
 function relOpenFrom(btn){ return !ringCtxEl.hidden && ringCtxEl.classList.contains('is-row-sub') && (ringDivFrom === btn || ringCopyFrom === btn); }
 function openRelSub(btn, focus){
@@ -12131,7 +12163,13 @@ relBtns.forEach(function(btn){
   btn.addEventListener('pointerdown', function(){ wasOpen = relOpenFrom(btn); });
   btn.addEventListener('click', function(e){
     if (wasOpen || relOpenFrom(btn)){ wasOpen = false; setRingCtx(false); return; }
+    // Locked, a click (not the keyboard's) flashes the symbol red; the
+    // double-click opens the table.
+    if (btn.classList.contains('is-locked') && e.detail > 0){ flashRelMark(btn); return; }
     openRelSub(btn, e.detail === 0);
+  });
+  btn.addEventListener('dblclick', function(){
+    if (btn.classList.contains('is-locked') && !relOpenFrom(btn)) openRelSub(btn, false);
   });
 });
 // The chip's group takes this ring's place through the isomorphism that
@@ -30390,6 +30428,7 @@ function setGroupLock(on){
     isoLockEl.classList.add('is-locking');
   }
   syncOpenLock();
+  if (drawn) syncRelBtns(drawn.G);
   // Locked, the rings turn as one and the direction button shows one circle.
   syncDirAxis();
   if (IS_ISOPANE) syncZoomCtl(); else matchPaneZoom();

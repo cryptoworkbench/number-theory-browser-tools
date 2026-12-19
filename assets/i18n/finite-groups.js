@@ -959,6 +959,8 @@
       relatedRowLabel: 'Related groups',
       relSwap: 'Swap',
       relReduce: 'Reduce to structure',
+      relReduceNone: '{group} is its own structure already',
+      relLockedTitle: 'Locked with the other ring: double-click to open it anyway',
       arrangeSequential: 'Sequential',
       arrangeSequentialTitle: 'Low to high',
       arrangeSequentialCurve: 'Not available on an elliptic curve: its beads always follow the powers of a generating point',
