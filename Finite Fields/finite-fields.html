@@ -3436,7 +3436,7 @@
     </svg>
     <figcaption data-i18n="finiteFields.introQrCaption">Scan to open this page on your phone</figcaption>
   </figure>
-  <p class="cg-intro-about" data-i18n="finiteFields.introAbout">Finite Fields turns a group into a ring of beads, one bead for each element. Choose a modulus and an operation — addition modulo n, or multiplication of the units modulo n — then pick an element: its chords walk around the ring, and when they reach every bead that element generates the whole group, which makes the group cyclic. The ring fills the screen with the group's controls above it. The Numerical list shows the subgroup each element generates, and an isomorphic group can be opened beside the ring and locked to it with the padlock, so the two turn, colour and highlight as one.</p>
+  <p class="cg-intro-about" data-i18n="finiteFields.introAbout">Finite Fields shows the integers modulo n as a ring of beads, one bead for each residue: the additive group of ℤ/nℤ. The residues with an inverse under multiplication, the units, wear a red halo: together they are the multiplicative group, so one ring shows both. When n is prime every bead but 0 is haloed, and ℤ/nℤ is a field. Choose a modulus, then pick an element: its chords walk around the ring, and the Numerical list shows the subgroup each element generates.</p>
   <p data-i18n="finiteFields.introFullscreen">Because this tool has so many controls, it is really a full-screen application. It is best used in full screen, and the website's usual header is hidden either way. To get back to the rest of the website, use your browser's Back and Forward buttons instead of the header. Have fun!</p>
   <button type="button" class="cg-enter" id="cg-enter">
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
@@ -3649,12 +3649,6 @@
               <div class="iso-chips" id="iso-mul-chips"></div>
             </div>
           </div>
-          <div class="iso-tile is-ec" id="iso-ec" hidden>
-            <svg class="iso-logo" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><circle class="iso-ring" cx="20" cy="20" r="14"/><circle class="iso-bead" cx="20" cy="6" r="2.2"/><circle class="iso-bead" cx="32.1" cy="13" r="2.2"/><circle class="iso-bead" cx="32.1" cy="27" r="2.2"/><circle class="iso-bead" cx="20" cy="34" r="2.2"/><circle class="iso-bead" cx="7.9" cy="27" r="2.2"/><circle class="iso-bead" cx="7.9" cy="13" r="2.2"/><path d="M14 13C19 16 19 24 14 27M19 20C22 17 25 15 27 13M19 20C22 23 25 25 27 27"/></svg>
-            <div class="iso-body">
-              <span class="iso-kind" data-i18n="finiteFields.iso.elliptic">elliptic curve</span>
-              <div class="iso-chips" id="iso-ec-chips"></div>
-            </div>
           </div>
         </div>
       </section>
@@ -4548,144 +4542,8 @@ function buildGroup(mode, n){
   return G;
 }
 
-// The elliptic curve mode: the points of y² = x³ + ax + b over 𝔽ₚ, the
-// point at infinity 𝒪 the identity. Each point is known by its index,
-// 0 for 𝒪 and then x-ascending, so the ring and its walks treat it like any
-// element; G.pts holds the coordinates (null for 𝒪).
-// Modulo n = pq, two primes, the group is the two curves' side by side:
-// see buildCompositeCurve.
-var EC_MIN_P = 5, EC_MAX_P = 1000, EC_COEF_MAX = 96;
-// A curve's modulus: a prime from 5 up to EC_MAX_P, or a product of two
-// different such primes up to it (y² = x³ + ax + b breaks down mod 2 and 3).
-// Its point count has no limit: past MAX_DRAW the ring is not drawn.
-function ecModulusOk(n){
-  if (!Number.isInteger(n) || n < EC_MIN_P || n > EC_MAX_P) return false;
-  var f = primeFactors(n);
-  return f.every(function(q, i){ return q >= EC_MIN_P && f.indexOf(q) === i; });
-}
-// The first of n's primes the curve is singular at, or null.
-function ecSingularAt(a, b, n){
-  var f = primeFactors(n);
-  for (var i = 0; i < f.length; i++) if (!ecIsNonSingular(a, b, f[i])) return f[i];
-  return null;
-}
-function ecValid(n, a, b){ return ecModulusOk(n) && ecSingularAt(a, b, n) === null; }
-function buildCurveGroup(p, a, b){
-  if (!isPrime(p)) return buildCompositeCurve(p, a, b);
-  var pts = [null].concat(ecPoints(a, b, p).map(function(P){ return { x: P.x, y: P.y, p: p }; })), at = {};
-  pts.forEach(function(P, i){ if (P) at[P.x + ',' + P.y] = i; });
-  var N = pts.length, table = {};
-  var G = {
-    mode: 'elliptic',
-    n: p, a: a, b: b, pts: pts,
-    els: pts.map(function(P, i){ return i; }),
-    identity: 0,
-    order: N,
-    key: 'elliptic ' + p + ' ' + a + ' ' + b,
-    get label(){ return ecGroupLabel('𝔽' + subscript(p), a, b); },
-    combine: function(x, y){
-      var k = x * N + y;
-      if (!(k in table)){ var R = ecAdd(pts[x], pts[y], a, p); table[k] = R ? at[R.x + ',' + R.y] : 0; }
-      return table[k];
-    },
-    orders: {},
-    generators: [],
-    longest: 1
-  };
-  G.inv = {};
-  G.els.forEach(function(x){ G.inv[x] = x ? at[pts[x].x + ',' + ((p - pts[x].y) % p)] : 0; });
-  return curveOrders(G);
-}
-// Each point's order divides |E|: it is |E| with each prime q taken out
-// while (|E|/q)·x is still 𝒪, the multiples by double-and-add, so a curve
-// of a thousand points needs some thousands of additions, not a million.
-function curveOrders(G){
-  var N = G.order, qs = primeFactors(N).filter(function(q, i, all){ return all.indexOf(q) === i; });
-  var times = function(x, k){ var r = 0, d = x; while (k > 0){ if (k & 1) r = G.combine(r, d); d = G.combine(d, d); k = Math.floor(k / 2); } return r; };
-  G.els.forEach(function(x){
-    var steps = N;
-    qs.forEach(function(q){ while (steps % q === 0 && times(x, steps / q) === 0) steps /= q; });
-    G.orders[x] = steps;
-    if (steps === G.order) G.generators.push(x);
-    if (steps > G.longest) G.longest = steps;
-  });
-  G.cyclic = G.generators.length > 0;
-  return G;
-}
-// Modulo n = pq (or pqr) the Chinese remainder theorem makes E(ℤ/nℤ) the
-// tuples of a point mod each prime, added each mod its own prime. A tuple
-// of points only is one point (x, y) mod n; one holding an 𝒪 (not only
-// 𝒪s) has none, and is written in projective coordinates (X : Y : Z), 𝒪
-// being (0 : 1 : 0) and (x, y) being (x : y : 1): its Z then shares a
-// prime with n. 𝒪 comes first, then the points (x, y), x-ascending, then
-// those (X : Y : Z).
-function buildCompositeCurve(n, a, b){
-  var f = primeFactors(n), parts = f.map(function(q){ return buildCurveGroup(q, a, b); });
-  // The number mod n that is r[k] mod each prime f[k].
-  var crt = function(r){
-    var x = r[0], M = f[0];
-    for (var k = 1; k < f.length; k++){
-      while (x % f[k] !== r[k]) x += M;
-      M *= f[k];
-    }
-    return x;
-  };
-  var proj = function(P){ return P ? [P.x, P.y, 1] : [0, 1, 0]; };
-  // A tuple's place among all of them, the first prime's index the most
-  // significant.
-  var stride = f.map(function(_, k){ return parts.slice(k + 1).reduce(function(m, H){ return m * H.order; }, 1); });
-  var keyOf = function(t){ return t.reduce(function(sum, i, k){ return sum + i * stride[k]; }, 0); };
-  var tuples = [[]];
-  parts.forEach(function(H){
-    var next = [];
-    tuples.forEach(function(t){ H.els.forEach(function(i){ next.push(t.concat([i])); }); });
-    tuples = next;
-  });
-  var items = tuples.map(function(t){
-    var Ps = t.map(function(i, k){ return parts[k].pts[i]; }), pt = null;
-    if (Ps.every(Boolean)) pt = { x: crt(Ps.map(function(P){ return P.x; })), y: crt(Ps.map(function(P){ return P.y; })), p: n };
-    else if (Ps.some(Boolean)){
-      var u = Ps.map(proj);
-      pt = { X: crt(u.map(function(c){ return c[0]; })), Y: crt(u.map(function(c){ return c[1]; })), Z: crt(u.map(function(c){ return c[2]; })), p: n, proj: true };
-    }
-    return { t: t, pt: pt };
-  });
-  var rank = function(t){ return !t.pt ? [0, 0, 0, 0] : t.pt.proj ? [2, t.pt.Z, t.pt.X, t.pt.Y] : [1, t.pt.x, t.pt.y, 0]; };
-  items.sort(function(s, t){
-    var r = rank(s), q = rank(t);
-    for (var k = 0; k < 4; k++) if (r[k] !== q[k]) return r[k] - q[k];
-    return 0;
-  });
-  var at = {};
-  items.forEach(function(t, k){ at[keyOf(t.t)] = k; });
-  var G = {
-    mode: 'elliptic',
-    n: n, a: a, b: b, pts: items.map(function(t){ return t.pt; }),
-    factors: f, parts: parts, split: items.map(function(t){ return t.t; }),
-    els: items.map(function(t, k){ return k; }),
-    identity: 0,
-    order: items.length,
-    key: 'elliptic ' + n + ' ' + a + ' ' + b,
-    get label(){ return ecGroupLabel('ℤ/' + n + 'ℤ', a, b); },
-    combine: function(x, y){
-      var s = G.split[x], t = G.split[y];
-      return at[keyOf(parts.map(function(H, k){ return H.combine(s[k], t[k]); }))];
-    },
-    orders: {},
-    generators: [],
-    longest: 1
-  };
-  G.inv = {};
-  G.els.forEach(function(x){ var s = G.split[x]; G.inv[x] = at[keyOf(parts.map(function(H, k){ return H.inv[s[k]]; }))]; });
-  return curveOrders(G);
-}
-// The group shown: the curve's in the elliptic curve mode, ℤ/nℤ's otherwise.
+// The group shown: ⟨ℤ/nℤ, +⟩.
 function currentGroup(){ return buildGroup('additive', state.n); }
-// A query's valid curve=p,a,b as [p, a, b], or null.
-function curveOf(q){
-  var m = /^(\d+),(\d+),(\d+)$/.exec(q.get('curve') || '');
-  return m && ecValid(+m[1], +m[2], +m[3]) && +m[2] <= EC_COEF_MAX && +m[3] <= EC_COEF_MAX ? [+m[1], +m[2], +m[3]] : null;
-}
 // The signed forms, each with its own switch: an element above n/2 written
 // x − n (state.signed), an exponent above ord/2 written k − ord
 // (state.signedExp), so each reads as its representative nearest 0.
@@ -4735,7 +4593,7 @@ function baseText(G, g, tight){
   return G ? signed(balEl(G, g)) : String(g);
 }
 function baseMn(G, g){ return mn(baseText(G, g)); }
-// An element as the page writes it: a point (x, y), 𝒪, or the number.
+// An element as the page writes it.
 function elText(G, x, tight){
   return signed(balEl(G, x));
 }
@@ -6324,33 +6182,10 @@ function mgcd(a, b){ return mrow(mi('gcd'), mo('\u2061'), mo('(', true), a, comm
 function mlcm(a, b){ return mrow(mi('lcm'), mo('\u2061'), mo('(', true), a, comma(), b, mo(')', true)); }
 
 // ⟨ℤ/nℤ, +⟩ or ⟨ℤ/nℤ, ×⟩; n is a number, a letter or a math node.
-function mGroupOf(mode, n, a, b){
-  // A curve's points under point addition, ⟨E_{a,b}(𝔽ₚ), +_E⟩, the curve
-  // y² = x³ + ax + b named by its coefficients: over the field 𝔽ₚ, or
-  // modulo a composite n over the ring ℤ/nℤ.
-  // By its equation instead (ecByEquation), E(𝔽ₚ), the equation written
-  // after it where the name is in full (mGroupFull).
-  if (mode === 'elliptic' && ecByEquation()){
-    if (typeof n === 'number' && !isPrime(n)) return mrow(mi('E'), mo('(', true), mi('ℤ'), mo('/', true), mn(n), mi('ℤ'), mo(')', true));
-    return mrow(mi('E'), mo('(', true), mEl('msub', [mi('𝔽'), typeof n === 'number' ? mn(n) : mi(n)]), mo(')', true));
-  }
-  if (mode === 'elliptic'){
-    var over = typeof n === 'number' && !isPrime(n) ? [mi('ℤ'), mo('/', true), mn(n), mi('ℤ')] : [mEl('msub', [mi('𝔽'), typeof n === 'number' ? mn(n) : mi(n)])];
-    var E = mEl('msub', [mi('E'), mrow(mn(a), mEl('mo', [','], { lspace: '0', rspace: '0' }), mn(b))]);
-    // +_E, point addition on E, named in its tooltip: a bare + would read
-    // as the addition of numbers.
-    var pa = mEl('msub', [mo('+', true), mi('E')], { 'data-title': translate('finiteFields.opAbbrPa') });
-    return angle(mrow.apply(null, [E, mo('(', true)].concat(over, [mo(')', true), comma(), pa])));
-  }
+function mGroupOf(mode, n){
   return angle(mrow(mi('ℤ'), mo('/', true), typeof n === 'number' ? mn(n) : typeof n === 'string' ? mi(n) : n, mi('ℤ'), comma(), mo(mode === 'additive' ? '+' : '×', true)));
 }
-function mGroup(G){ return mGroupOf(G.mode, G.n, G.a, G.b); }
-// The same as plain text, over what (𝔽ₚ or ℤ/nℤ): ⟨E₂,₂(𝔽₁₇), +ₑ⟩, or by
-// its equation, E(𝔽₁₇) (byEq, else as the notation in use writes it).
-function ecGroupLabel(over, a, b, byEq){ return (byEq === undefined ? ecByEquation() : byEq) ? 'E(' + over + ')' : '⟨E' + subscript(a) + ',' + subscript(b) + '(' + over + '), +ₑ⟩'; }
-// A curve's group is named by its coefficients, ⟨E₂,₂(𝔽₁₇), +_E⟩, or, picked
-// from the ring's menu, by its equation, E(𝔽₁₇): y² = x³ + 2x + 2.
-function ecByEquation(){ return state.ecName === 'eq'; }
+function mGroup(G){ return mGroupOf(G.mode, G.n); }
 // A group's name in full: by its equation, the equation follows the name.
 function mGroupFull(G){ return mGroup(G); }
 // A group's name to set in text: a curve's, named in general, as math, so
@@ -7713,7 +7548,7 @@ if (IS_DESKTOP){
 // The group a ring's query shows: its curve's, when it names one, else
 // ℤ/nℤ's; null when it names neither.
 function queryGroup(q){
-  var p = new URLSearchParams(q), c = curveOf(p), mode = p.get('mode'), n = parseInt(p.get('n'), 10);
+  var p = new URLSearchParams(q), mode = p.get('mode'), n = parseInt(p.get('n'), 10);
   if ((mode !== 'additive' && mode !== 'multiplicative') || !isFinite(n)) return null;
   return buildGroup(mode, clamp(n, MIN_N, maxN(mode)));
 }
@@ -7902,13 +7737,11 @@ var ringDivEl = $('ring-ctx-div'), ringDivFrom = null;
 function divideItem(G){ return factorItem(G, 'div'); }
 function multiplyItem(G){ return factorItem(G, 'mul'); }
 var FACTOR_KEYS = {
-  div: { item: 'finiteFields.cardDivide', mark: '\u00f7', none: 'finiteFields.cardDivideNone', row: 'finiteFields.cardDivideRow', warn: 'finiteFields.cardDivideWarn', lock: 'finiteFields.cardDivideWarnLock', both: 'finiteFields.cardDivideWarnBoth', same: 'finiteFields.cardDivideWarnLockSame' },
-  mul: { item: 'finiteFields.cardMultiply', mark: '\u00d7', none: 'finiteFields.cardMultiplyNone', row: 'finiteFields.cardMultiplyRow', warn: 'finiteFields.cardMultiplyWarn', lock: 'finiteFields.cardMultiplyWarnLock', both: 'finiteFields.cardMultiplyWarnBoth', same: 'finiteFields.cardMultiplyWarnLockSame' }
+  div: { item: 'finiteFields.cardDivide', mark: '\u00f7', none: 'finiteFields.cardDivideNone', row: 'finiteFields.cardDivideRow' },
+  mul: { item: 'finiteFields.cardMultiply', mark: '\u00d7', none: 'finiteFields.cardMultiplyNone', row: 'finiteFields.cardMultiplyRow' }
 };
 // The table's rows: for each divisor (or factor 2, 3, 5, 7) d, the cardinality
-// m it gives, ℤ/mℤ under + while this tool shows it, the groups of units of
-// order m and the curves with m points (curves(n): at least the first n of
-// them, while there are, found as they are asked for).
+// m it gives and ℤ/mℤ under +, kept only while this tool shows that modulus.
 function factorRows(G, op){
   if (!G.cyclic) return [];
   var ds = op === 'mul' ? [2, 3, 5, 7] : divisorsOf(G.order).filter(function(d){ return d > 1 && d < G.order; });
@@ -10942,18 +10775,11 @@ function wheelMark(){
 function syncWheelCtx(on){
   ringCtxEl.querySelectorAll(':scope > .ring-ctx-wheel').forEach(function(el){ el.remove(); });
   if (!on || !drawn) return null;
-  var fits = dhcWheelFits(drawn.G);
-  var it = ctxItem('menuitem', translate('finiteFields.ringWheel'), fits);
+  var it = ctxItem('menuitem', translate('finiteFields.ringWheel'), true);
   var item = it.item;
   item.replaceChild(wheelMark(), it.mark);
   item.classList.add('ring-ctx-wheel');
   ringCtxEl.insertBefore(item, ringCtxItems[0].item);
-  if (!fits){
-    item.setAttribute('aria-disabled', 'true');
-    item.title = translate('finiteFields.ringWheelNoCurve');
-    item.addEventListener('pointerenter', function(){ setRingCopy(null); });
-    return item;
-  }
   var open = function(focus){
     setRingCopy(null);
     ringCopyFrom = item;
@@ -11062,15 +10888,8 @@ function ringCopyPair(from, copy, save){
   from.addEventListener('pointerenter', function(){ open(false); });
   from.addEventListener('click', function(){ open(true); });
 }
-// A group's full name: a curve's by its coefficients, ⟨E_{a,b}(𝔽ₚ), +_E⟩, or
-// with its equation, E(𝔽ₚ): y² = ….
-function swapName(spec){
-  var c = spec.curve ? spec.curve.split(',').map(Number) : null;
-  if (!c) return mInline(mGroupOf(spec.mode, spec.n), spec.label);
-  var m = mGroupOf(spec.mode, spec.n, c[1], c[2]);
-  if (ecByEquation()) m = mrow(m, mEl('mo', [':'], { lspace: '0', rspace: '0.3em' }), mEcEquation(c[1], c[2]));
-  return mInline(m, ecChipLabel(c[0], c[1], c[2]));
-}
+// A group's full name.
+function swapName(spec){ return mInline(mGroupOf(spec.mode, spec.n), spec.label); }
 function syncSwapCtx(on){
   ringCtxEl.querySelectorAll(':scope > .ring-ctx-swap').forEach(function(el){ el.remove(); });
   if (!on || !drawn || IS_MOBILE) return null;
@@ -12125,7 +11944,7 @@ var ringWheelDepth = 6, ringWheelClip = null;
 // past the rings drawn; with the places they were drawn at, for
 // fitRingZoom.
 var rawReach = { walks: [], combo: [], place: null, m: 0 };
-function ringWheelShown(G){ return ringWheelOn && !IS_PREVIEW && dhcWheelFits(G); }
+function ringWheelShown(G){ return ringWheelOn && !IS_PREVIEW && true; }
 // Show raw results before reduction, for every path at once by the R
 // button on the rotation row while the wheel is on (see setRingRawAll),
 // each path kept on its own all the same: the forward path (the walk by
@@ -12198,7 +12017,7 @@ function ringRawShown(G, path){ return (path ? ringRawLive(path) : ringRawLive('
 function ringRawAny(){ return Object.keys(RING_RAW).some(function(path){ return ringRawOn[path]; }); }
 function syncRingSpinBtns(G){
   var w = $('ring-wheel-btn'), b = $('ring-raw-btn');
-  w.hidden = !(ringDrawn(G) && !IS_PREVIEW && dhcWheelFits(G));
+  w.hidden = !((ringDrawn(G) && !IS_PREVIEW));
   w.setAttribute('aria-pressed', ringWheelOn ? 'true' : 'false');
   b.hidden = !(ringDrawn(G) && ringWheelShown(G));
   b.setAttribute('aria-pressed', ringRawAny() ? 'true' : 'false');
@@ -12317,7 +12136,7 @@ window.addEventListener('keydown', function(e){
   if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.code !== 'KeyW') return;
   if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
   e.preventDefault();
-  if (dhcWheelFits(drawn.G)) toggleRingWheel();
+  toggleRingWheel();
 });
 // The main area in the ring's own units (ringWheelClip), and rings enough to
 // reach its farthest corner from the ring's centre (as it is unzoomed, when
@@ -12956,7 +12775,7 @@ function openReduceAsk(){
   if (units) reduceAsk.hint.textContent = translate('finiteFields.reduceAskCoprime', { n: drawn.G.n });
   reduceAsk.input.setAttribute('aria-label', translate('finiteFields.reduceAskLabel'));
   reduceAsk.go.textContent = translate('finiteFields.reduceAskGo');
-  setReduceNote(drawn && !dhcWheelFits(drawn.G) ? { key: 'finiteFields.ringWheelNoCurve' } : null);
+  setReduceNote(null);
   var host = document.fullscreenElement || document.body;
   if (reduceAskEl.parentNode !== host) host.appendChild(reduceAskEl);
   if (reduceAskEl.hidden) reduceAskReturn = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -12978,7 +12797,6 @@ function setReduceNote(n){
 function runReduceAsk(){
   var G = drawn && drawn.G, raw = reduceAsk.input.value.trim();
   if (!G) return;
-  if (!dhcWheelFits(G)){ setReduceNote({ key: 'finiteFields.ringWheelNoCurve' }); return; }
   if (!/^\d+$/.test(raw) || !Number.isSafeInteger(+raw)){ setReduceNote({ key: 'finiteFields.reduceAskWhole' }); return; }
   var v = +raw, r = v % G.n, j = (v - r) / G.n;
   if (G.els.indexOf(r) === -1){ setReduceNote({ key: 'finiteFields.reduceAskOut', params: { v: v, r: r, n: G.n } }); return; }
@@ -16332,7 +16150,6 @@ function dhcTimeline(G){
 // cylinders a line down the middle of the floor parts their two wheels,
 // each stopping there. Only for ℤ/nℤ, not a curve's points.
 var DHC_WHEEL_RING = 0.24;
-function dhcWheelFits(G){ return !!G && true && G.n > 0; }
 // How many rings the floor has: as many as the hops shown so far (up to
 // the step upTo, the one on show unless given) reach out to before
 // reduction, the floor growing with the exchange.
@@ -16448,7 +16265,7 @@ function dhcPolyFits(G, place, m){
 var DHC_AUTO_GAP = 12, DHC_AUTO_MARGIN = 8, DHC_AUTO_PAD = 8, DHC_APART_MS = 500, DHC_ZOOM_TAU = 120;
 function dhcAutoView(G, tl){
   var two = dhc.cyls === 'split', baseR = two ? 78 : 100;
-  var wheel = dhc.wheel && dhcWheelFits(G), raw = wheel && (dhc.wheelRaw || !!dhc.rawMorph);
+  var wheel = dhc.wheel && true, raw = wheel && (dhc.wheelRaw || !!dhc.rawMorph);
   // How far out, in rings, the floor and the raw results reach at the step
   // on show.
   var floorRings = 0, rawRings = 0;
@@ -16553,7 +16370,7 @@ function drawDhCyl(){
   };
   // Stacked polygons: no cylinder, but a tier for each layer, its polygon
   // risen on ribs from the layer below, like a wedding cake's.
-  var cake = poly && dhc.polyStack, wheel = dhc.wheel && dhcWheelFits(G), rawMix = wheel ? dhcRawMix() : 0, rawOn = rawMix > 0;
+  var cake = poly && dhc.polyStack, wheel = dhc.wheel && true, rawMix = wheel ? dhcRawMix() : 0, rawOn = rawMix > 0;
   var rings = wheel ? dhcWheelRings(G, tl) : 0, wheelReach = 0;
   // The Raw results toggle, shown while the floor is (raw results need it).
   $('dhc-raw').hidden = !wheel;
@@ -17654,16 +17471,13 @@ function setDhcCtx(open, x, y){
     }
     dhcCtxEl.appendChild(item);
   });
-  var wheelFits = !!L && dhcWheelFits(L.G);
+  var wheelFits = !!L && true;
   var wheelItem = menuTick('menuitemcheckbox', translate('finiteFields.dhCylWheel'), dhc.wheel && wheelFits, flip(function(){ return (dhc.wheel = !dhc.wheel); }, DHC_WHEEL_KEY));
-  if (!wheelFits){
-    wheelItem.disabled = true;
-    wheelItem.title = translate('finiteFields.dhCylWheelNo');
-  }
+  if (!wheelFits) wheelItem.disabled = true;
   var rawItem = menuTick('menuitemcheckbox', translate('finiteFields.dhCylWheelRaw'), dhc.wheelRaw && dhc.wheel && wheelFits, function(){ setDhcCtx(false); toggleDhcRaw(); });
   if (!wheelFits || !dhc.wheel){
     rawItem.disabled = true;
-    rawItem.title = translate(wheelFits ? 'finiteFields.dhCylWheelRawNo' : 'finiteFields.dhCylWheelNo');
+    if (wheelFits) rawItem.title = translate('finiteFields.dhCylWheelRawNo');
   }
   dhcCtxEl.append(subCtxRule(), wheelItem, rawItem);
   // Arrows, as in the aᵏ button's menu: drawn at once, or growing in.
@@ -21981,13 +21795,6 @@ function isoHref(mode, n, gen, curve){
   return location.pathname + '?' + q.toString();
 }
 
-// A curve's group named in full, as the notation in use writes it (byEq
-// forcing one): ⟨E₂,₂(𝔽₁₇), +_E⟩, or E(𝔽₁₇): y² = x³ + 2x + 2.
-function ecChipLabel(p, a, b, byEq){
-  var eq = byEq === undefined ? ecByEquation() : byEq;
-  var label = ecGroupLabel(isPrime(p) ? '𝔽' + subscript(p) : 'ℤ/' + p + 'ℤ', a, b, eq);
-  return eq ? label + ': ' + ecEquation(a, b) : label;
-}
 
 
 
@@ -22153,7 +21960,7 @@ function endIsoPick(){
 function titleName(G, byEq){ return G.label; }
 function ringTitle(){
   if (!drawn) return null;
-  var left = titleName(drawn.G, ecByEquation());
+  var left = titleName(drawn.G, false);
   return left;
 }
 // The tab's name follows the pane: on the page it is renamed here; in a
@@ -22748,8 +22555,7 @@ function stateQuery(){
   else q.delete('revsignedexp');
   q.delete('ecmult');
   // A curve's group named by its equation.
-  if (ecByEquation()) q.set('ecname', 'eq');
-  else q.delete('ecname');
+  q.delete('ecname');
   if (!state.natExpOff) q.set('natexp', '1');
   else q.delete('natexp');
   if (!state.enterInverse) q.set('enterinv', '0');
@@ -23500,7 +23306,7 @@ function pdfRuns(line){
 function pdfStr(t){
   var out = '';
   Array.from(t).forEach(function(c){
-    var code = c === '−' ? 45 : c === '𝒪' ? 79 : c.codePointAt(0);
+    var code = c === '−' ? 45 : c.codePointAt(0);
     if (code < 32 || (code > 126 && code < 160) || code > 255) code = 63;
     var ch = String.fromCharCode(code);
     out += code > 126 ? '\\' + code.toString(8) : (ch === '\\' || ch === '(' || ch === ')' ? '\\' + ch : ch);
@@ -23978,21 +23784,7 @@ opIdEl.addEventListener('mouseover', function(ev){
 });
 opIdEl.addEventListener('mouseleave', hideIdTip);
 
-/* ---------- the elliptic curve mode ---------- */
-
- // the note under the fields ({ key, params }), while the typed curve is refused
-// The curve as y² = x³ + ax + b, its terms dropped or merged as a and b ask.
-function ecEquation(a, b){
-  var rhs = 'x³' + (a ? ' + ' + (a === 1 ? '' : a) + 'x' : '') + (b ? ' + ' + b : '');
-  return 'y² = ' + rhs;
-}
-// The same equation typeset.
-function mEcEquation(a, b){
-  var out = [mEl('msup', [mi('y'), mn(2)]), mo('='), mEl('msup', [mi('x'), mn(3)])];
-  if (a) out.push(mo('+'), a === 1 ? mi('x') : mrow(mn(a), mi('x')));
-  if (b) out.push(mo('+'), mn(b));
-  return mrow.apply(null, out);
-}
+// The modulus field's limits and its number.
 function syncModulusField(){
   syncOpTri();
   nInputEl.min = MIN_N;
@@ -24001,18 +23793,6 @@ function syncModulusField(){
   if ((!isoBlank) && !(document.activeElement === nInputEl && (nNoteShown))) nInputEl.value = modulusNow();
   return;
 }
-// A double-click on the modulus, in curve mode, opens its reels: three drums,
-// as on a slot machine, each holding 1 and the primes a curve's modulus is
-// made of (5 up to EC_MAX_P), the product of the three on the payline worked out as
-// they turn. A reel turns by dragging (it runs on and settles on an item),
-// by the wheel (an item a notch) or by the arrow keys. Closing them, by the
-// button, Enter, Escape or a click beside them, takes a product a curve
-// takes as the modulus, as typing it would; with 1 on a reel the others'
-// primes stand without it. Locked to the other ring, the modulus is not this
-// ring's to change, and the double-click opens the padlock instead.
-var EC_REEL_ITEMS = [1].concat(Array.from({ length: EC_MAX_P - EC_MIN_P + 1 }, function(_, i){ return EC_MIN_P + i; }).filter(isPrime));
-var REEL_H = 64, REEL_STEP = 19, REEL_VMAX = 0.03, REEL_R = REEL_H / 2 / Math.tan(REEL_STEP * Math.PI / 360);
-var MUL_REEL_P = [1].concat(Array.from({ length: MAX_N_MUL }, function(_, i){ return i + 3; }).filter(function(v){ return v <= MAX_N_MUL && v % 2 && isPrime(v); }));
 // The group's parameters, locked while an isomorphism is open: on the ring
 // holding the pane from the moment it opens, in the pane from its start
 // (unless it was let go before a reload). A double-click on them opens the
@@ -24124,7 +23904,7 @@ function isoCombineLines(cols){
 // The same columns in LaTeX: each in \left[ \right] round a one-column
 // array, which needs no package, or (bmatrix) in amsmath's bmatrix; the
 // moduli, (\% n) over (\% n'), in an array after them.
-var ISO_LATEX = { '∗': '\\ast', '≡': '\\equiv', '×': '\\times', '·': '\\cdot', '−': '-', '𝒪': '\\mathcal{O}', '∞': '\\infty', '%': '\\%' };
+var ISO_LATEX = { '∗': '\\ast', '≡': '\\equiv', '×': '\\times', '·': '\\cdot', '−': '-', '∞': '\\infty', '%': '\\%' };
 function isoCombineLatex(cols, bmatrix){
   var tex = function(t){ return Array.from(String(t)).map(function(ch){ return ISO_LATEX[ch] ? ISO_LATEX[ch] + ' ' : ch; }).join('').replace(/ +/g, ' ').trim(); };
   return cols.map(function(c){
@@ -24866,7 +24646,7 @@ function syncTabTitle(){
   if (IS_DESKTOP && !cgEntered){ document.title = translate('finiteFields.title'); return; }
   var name = IS_DESKTOP ? ringTitle() : null;
   if (name) document.title = name;
-  else if (drawn) document.title = titleName(drawn.G, ecByEquation());
+  else if (drawn) document.title = titleName(drawn.G, false);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncTabTitle);
 
