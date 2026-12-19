@@ -605,6 +605,10 @@
   .subgroups-panel.sub-win[hidden]{ display:none; }
   .subgroups-panel.sub-win > .panel-head{ flex:0 0 auto; margin:0 0 8px; cursor:grab; }
   .subgroups-panel.sub-win.is-moving > .panel-head{ cursor:grabbing; }
+  /* Where a window smashed into a side or a corner will lie, shown while
+     it is dragged there, as KDE shows it. */
+  .win-tile-ghost{ position:absolute; z-index:7; box-sizing:border-box; border:2px solid var(--accent); border-radius:var(--radius-ctl); background:color-mix(in srgb, var(--accent) 14%, transparent); pointer-events:none; opacity:0; transition:opacity .12s; }
+  .win-tile-ghost.is-on{ opacity:1; }
   .subgroups-panel.sub-win > .panel-head > h2{ flex:1 1 auto; min-width:0; font-size:.78rem; font-weight:600; letter-spacing:0; text-transform:none; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .subgroups-panel.sub-win > .panel-head > .sub-win-min{ display:grid; flex:0 0 auto; }
   .ring-split > .subgroups-panel > .panel-head > .sub-win-min{ display:grid; flex:0 0 auto; }
@@ -12619,6 +12623,8 @@ function syncSubBtns(){
   // As the time cylinder's: Fill, or back to its own size once filled;
   // Maximize, or back to the size it had before once maximized.
   var kind = subWin && subWin.max ? subWin.max.kind : null;
+  // Tiled (a half or a quarter, see WIN_TILES), Fill fills it.
+  if (WIN_TILES[kind]) kind = null;
   var fillTip = translate(kind ? 'cyclicGroups.dhCylUnfill' : 'cyclicGroups.dhCylFill');
   subFillBtnEl.title = fillTip;
   subFillBtnEl.setAttribute('aria-label', fillTip);
@@ -20368,6 +20374,9 @@ function plotFloor(body){
 // is being given; and it shrinks to win.minW by win.minH (200 by 220 by
 // default, or less when its contents need less).
 var CURVE_BASE_W = 300;
+// The tiles a window smashed into a side or a corner takes (see showTile):
+// left, top, width and height, as shares of the maximized room.
+var WIN_TILES = { left: [0, 0, 0.5, 1], right: [0.5, 0, 0.5, 1], tl: [0, 0, 0.5, 0.5], tr: [0.5, 0, 0.5, 0.5], bl: [0, 0.5, 0.5, 0.5], br: [0.5, 0.5, 0.5, 0.5] };
 function plotWindow(el, gripEl, acrossLocked, fitW, free){
   var win = { el: el, at: { x: 0, y: 0 }, max: null }, moving = null, sizing = null;
   (plotWindow.all || (plotWindow.all = [])).push(win);
@@ -20461,8 +20470,16 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
     if (!body || el.hidden) return;
     if (!win.max) win.max = { at: win.at, w: el.style.width, h: el.style.height, mh: el.style.maxHeight, sized: el.classList.contains('is-sized') };
     win.max.kind = kind;
-    var maxed = kind === 'max', b = boxOf(body), left = roomLeft(body), right = roomRight(body);
+    var t = WIN_TILES[kind], maxed = kind === 'max' || !!t, b = boxOf(body), left = roomLeft(body), right = roomRight(body);
     var top = maxed ? b.top : topRowsBottom(body), bottom = maxed ? b.bottom : plotFloor(body);
+    // A tile: its share of the maximized room, a half or a quarter.
+    if (t){
+      var w = right - left, h = bottom - top;
+      left += t[0] * w;
+      right = left + t[2] * w;
+      top += t[1] * h;
+      bottom = top + t[3] * h;
+    }
     win.size(Math.round(right - left), Math.round(bottom - top));
     var r = boxOf(el), x = win.at.x + left - r.left, y = win.at.y + top - r.top;
     // Maximized, past place's keeping it under the rows and over the bar.
@@ -20473,6 +20490,45 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
     el.classList.toggle('is-max', maxed);
     el.classList.add('is-win-filled');
     if (win.onMax) win.onMax();
+  };
+  // Smashed against an edge of its room or into a corner while dragged (a
+  // window with win.tiles), it is maximized as KDE's windows are, in seven
+  // ways: against the top, maximized; against the left or the right side,
+  // that half of the room; into a corner, that quarter. Against the bottom
+  // alone, nothing. While one is armed, an outline shows where it will lie.
+  var tileGhost = null;
+  var showTile = function(kind){
+    var body = el.closest('.fs-win-body');
+    if (!kind || !body){ if (tileGhost) tileGhost.classList.remove('is-on'); return; }
+    if (!tileGhost){
+      tileGhost = document.createElement('div');
+      tileGhost.className = 'win-tile-ghost';
+      tileGhost.setAttribute('aria-hidden', 'true');
+    }
+    if (tileGhost.parentNode !== body) body.insertBefore(tileGhost, el);
+    var t = WIN_TILES[kind] || [0, 0, 1, 1], b = boxOf(body), left = roomLeft(body), w = roomRight(body) - left, h = b.height;
+    var op = tileGhost.offsetParent || body, ob = boxOf(op), st = tileGhost.style;
+    st.left = num(left + t[0] * w - ob.left - op.clientLeft) + 'px';
+    st.top = num(b.top + t[1] * h - ob.top - op.clientTop) + 'px';
+    st.width = num(t[2] * w) + 'px';
+    st.height = num(t[3] * h) + 'px';
+    // Shown in a frame, so it grows from where it is laid.
+    if (!tileGhost.classList.contains('is-on')) requestAnimationFrame(function(){ if (moving && moving.tile) tileGhost.classList.add('is-on'); });
+  };
+  // As KDE goes by the pointer: at an edge of the room (TILE_EDGE px from
+  // it, or past it), that edge; at an edge near a corner (TILE_CORNER px
+  // from the other edge), that corner.
+  var TILE_EDGE = 10, TILE_CORNER = 60;
+  var tileFor = function(body, e){
+    var b = boxOf(body), x = ptX(e), y = ptY(e), l = roomLeft(body), r = roomRight(body);
+    var L = x <= l + TILE_EDGE, R = x >= r - TILE_EDGE, T = y <= b.top + TILE_EDGE, B = y >= b.bottom - TILE_EDGE;
+    if (!(L || R || T || B)) return null;
+    var nl = x <= l + TILE_CORNER, nr = x >= r - TILE_CORNER, nt = y <= b.top + TILE_CORNER, nb = y >= b.bottom - TILE_CORNER;
+    if ((L && nt) || (T && nl)) return 'tl';
+    if ((R && nt) || (T && nr)) return 'tr';
+    if ((L && nb) || (B && nl)) return 'bl';
+    if ((R && nb) || (B && nr)) return 'br';
+    return T ? 'max' : L ? 'left' : R ? 'right' : null;
   };
   win.restore = function(){
     var m = win.max;
@@ -20509,7 +20565,10 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
       moving.y = ptY(e) - win.at.y;
     }
     var x = ptX(e) - moving.x, y = ptY(e) - moving.y, body = el.closest('.fs-win-body');
-    if (win.maxable && body){
+    if (win.tiles && body){
+      var tile = tileFor(body, e);
+      if (tile !== moving.tile){ moving.tile = tile; showTile(tile); }
+    } else if (win.maxable && body){
       var over = topRowsBottom(body) - (boxOf(el).top + y - win.at.y);
       moving.armed = over > SMASH;
       el.classList.toggle('is-max-armed', moving.armed);
@@ -20518,10 +20577,12 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
   });
   var endMoving = function(e){
     if (!moving || e.pointerId !== moving.id) return;
-    var armed = moving.armed;
+    var armed = moving.armed, tile = moving.tile;
     moving = null;
     el.classList.remove('is-moving', 'is-max-armed');
+    showTile(null);
     if (armed) win.maximize();
+    else if (tile) win.fill(tile);
   };
   el.addEventListener('pointerup', endMoving);
   el.addEventListener('pointercancel', endMoving);
@@ -20686,6 +20747,7 @@ if (window.ResizeObserver){
 subWin = plotWindow(subgroupsPanelEl, $('sub-grip'), true, subFitW, true);
 subWin.still = function(){ return !subgroupsPanelEl.classList.contains('sub-win'); };
 subWin.onMax = syncSubBtns;
+subWin.tiles = true;
 subWin.fitH = function(){
   // The list stretches to fill the window: its rows' own height is read
   // with the stretch off.
