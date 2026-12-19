@@ -14472,7 +14472,22 @@ function startBezout(a){
   renderBezoutCard();
   if (!ringWheelOn) toggleRingWheel();
   syncBezoutCells();
+  bezoutZoomOut();
   later(add, 700);
+}
+// The search runs over the wheel's first two rings: the ring zooms out, if
+// it must, until both lie whole in the main area, so every step of it is
+// in sight. It never zooms in.
+function bezoutZoomOut(){
+  var G = drawn && drawn.G;
+  if (!G) return;
+  var F = ringZoomFitter(G, G.els.length);
+  if (!F) return;
+  var R = F.R0 + 2 * F.box.R * DHC_WHEEL_RING * ringWheelThick, pts = [];
+  for (var a = 0; a < 360; a += 5) pts.push(polar(F.box.cx, F.box.cy, R, a));
+  var i = zoomShown();
+  while (i > 0 && !F.fits(i, pts)) i--;
+  if (i < zoomShown()) setRingZoom(i);
 }
 
 // Ctrl + R asks for a number to reduce in this ring's modular arithmetic:
@@ -15838,15 +15853,11 @@ var zoomFitView = null, zoomFitQueued = false;
 // zoomed out with the thickest cell height below the present one
 // (WHEEL_THICKS) at which they do: { i, thick }.
 function fitRingZoom(){
-  var G = drawn && drawn.G, v = zoomFitView, map = ringLayerMap, clip = ringWheelClip, place = rawReach.place;
+  var G = drawn && drawn.G, place = rawReach.place, m = rawReach.m;
   var reach = rawReach.walks.concat(rawReach.combo), none = { i: ringZoom, thick: ringWheelThick };
-  if (!G || !v || !map || !clip || !place || !reach.length || !ringWheelShown(G)) return none;
-  var box = v.box, m = rawReach.m, R0 = box.R + beadRadius(m, box.R) + 4;
-  var wheel = ringDynamicEl.querySelector('.ring'), turned = wheel && /rotate\((-?[\d.]+)/.exec(wheel.getAttribute('transform') || '');
-  var turn = turned ? +turned[1] : 0, pad = 8;
-  // The main area in the ring svg's px.
-  var x0 = map.ox + clip.x * map.k + pad, x1 = map.ox + (clip.x + clip.w) * map.k - pad;
-  var y0 = map.oy + clip.y * map.k + pad, y1 = map.oy + (clip.y + clip.h) * map.k - pad;
+  var F = !place || !reach.length ? null : ringZoomFitter(G, m);
+  if (!F) return none;
+  var box = F.box, R0 = F.R0, turn = F.turn, fits = F.fits;
   var cells = [], seen = {};
   reach.forEach(function(c){
     var key = c.q + ',' + c.el;
@@ -15858,7 +15869,26 @@ function fitRingZoom(){
     var ring = box.R * DHC_WHEEL_RING * thick;
     return cells.map(function(c){ return polar(box.cx, box.cy, R0 + (c.q + 1) * ring, dirSign() * 360 * place[c.el] / m + turn); });
   };
-  var fits = function(i, pts){
+  var pts = pointsAt(ringWheelThick);
+  for (var i = ringZoom; i >= 0; i--) if (fits(i, pts)) return { i: i, thick: ringWheelThick };
+  for (var t = WHEEL_THICKS.indexOf(ringWheelThick) - 1; t >= 0; t--) if (fits(0, pointsAt(WHEEL_THICKS[t]))) return { i: 0, thick: WHEEL_THICKS[t] };
+  return { i: 0, thick: Math.min(ringWheelThick, WHEEL_THICKS[0]) };
+}
+// What fitting a zoom to points on the congruence wheel takes, from the
+// last drawing of G's ring (m beads) with its wheel: the drawing's box, the
+// wheel's inner radius R0, the wheel's turn, and fits(i, pts), whether the
+// points pts (in the drawing's units) lie in the main area at zoom step i.
+// Null without a drawing of the wheel to go by.
+function ringZoomFitter(G, m){
+  var v = zoomFitView, map = ringLayerMap, clip = ringWheelClip;
+  if (!G || !v || !map || !clip || !ringWheelShown(G)) return null;
+  var box = v.box, R0 = box.R + beadRadius(m, box.R) + 4;
+  var wheel = ringDynamicEl.querySelector('.ring'), turned = wheel && /rotate\((-?[\d.]+)/.exec(wheel.getAttribute('transform') || '');
+  var pad = 8;
+  // The main area in the ring svg's px.
+  var x0 = map.ox + clip.x * map.k + pad, x1 = map.ox + (clip.x + clip.w) * map.k - pad;
+  var y0 = map.oy + clip.y * map.k + pad, y1 = map.oy + (clip.y + clip.h) * map.k - pad;
+  return { box: box, R0: R0, turn: turned ? +turned[1] : 0, fits: function(i, pts){
     var z = RING_ZOOMS[i], vw = SIZE / z, vh = (v.low - v.top) / z;
     var vx = box.cx - box.cx / z, vy = box.cy - (box.cy - v.top) / z + ringLift;
     var k = Math.min(map.w / vw, map.h / vh), ox = (map.w - vw * k) / 2 - vx * k, oy = (map.h - vh * k) / 2 - vy * k;
@@ -15866,11 +15896,7 @@ function fitRingZoom(){
       var x = ox + p[0] * k, y = oy + p[1] * k;
       return x >= x0 && x <= x1 && y >= y0 && y <= y1;
     });
-  };
-  var pts = pointsAt(ringWheelThick);
-  for (var i = ringZoom; i >= 0; i--) if (fits(i, pts)) return { i: i, thick: ringWheelThick };
-  for (var t = WHEEL_THICKS.indexOf(ringWheelThick) - 1; t >= 0; t--) if (fits(0, pointsAt(WHEEL_THICKS[t]))) return { i: 0, thick: WHEEL_THICKS[t] };
-  return { i: 0, thick: Math.min(ringWheelThick, WHEEL_THICKS[0]) };
+  } };
 }
 // After a drawing, while Keep every arrow in sight is on, the zoom it
 // asks for, once the drawing's own task is done: one more drawing, eased,
