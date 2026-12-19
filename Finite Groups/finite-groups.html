@@ -15347,17 +15347,19 @@ document.addEventListener('pointerdown', function(e){
 // A window pressed or dragged comes to the front of the floating windows,
 // as a desktop's do: they share one layer (z-index 3, under the bottom bar
 // and the corner's controls), so the one last in the body lies over the
-// rest, and the pressed one moves after the others there. Docked windows
-// (in the strip under the ring) are not among them.
+// rest, and the windows after the pressed one move before it, in their
+// order. The pressed one itself stays where it is: moved in the page
+// between its pointerdown and pointerup, Chrome sends no click, and a
+// button pressed in its head (Minimize) would need a second click. Docked
+// windows (in the strip under the ring) are not among them.
 function raiseWin(w){
   var parent = w.parentNode;
   if (!parent || w.classList.contains('is-docked')) return;
-  var last = null;
-  ringWins().forEach(function(o){
-    if (o === w || o.parentNode !== parent || o.classList.contains('is-docked')) return;
-    if (!last || (last.compareDocumentPosition(o) & Node.DOCUMENT_POSITION_FOLLOWING)) last = o;
+  var after = ringWins().filter(function(o){
+    return o !== w && o.parentNode === parent && !o.classList.contains('is-docked') && (w.compareDocumentPosition(o) & Node.DOCUMENT_POSITION_FOLLOWING);
   });
-  if (last && (w.compareDocumentPosition(last) & Node.DOCUMENT_POSITION_FOLLOWING)) parent.insertBefore(w, last.nextSibling);
+  after.sort(function(a, b){ return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1; });
+  after.forEach(function(o){ parent.insertBefore(o, w); });
 }
 // Dragged, a window's place against the ring is checked as it goes.
 var winDragFrame = 0;
