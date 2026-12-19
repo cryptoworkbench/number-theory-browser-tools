@@ -2304,6 +2304,9 @@
   .fs-win-body.is-ring > .curve-plot.is-docked-foot{ position:absolute; grid-area:auto; justify-self:auto; align-self:auto; margin:0; z-index:3; }
   /* The pane's Cayley table over its foot stands on its own as the
      holder's docked one does: no window frame, its box as tall as the table. */
+  /* Over the foot before the holder has said where (hostDock), it is not
+     yet drawn: it shows only once in place in the holder's panel. */
+  .fs-win-body.is-ring > .is-docked-foot.is-foot-unplaced{ visibility:hidden; }
   .fs-win-body.is-ring > .cayley-plot.is-docked-foot{ background:none; border:0; border-radius:0; padding:0; box-shadow:none; }
   .fs-win-body.is-ring > .cayley-plot.is-docked-foot .cayley-scroll{ flex:0 1 auto; }
   /* Under the ring the panel goes without its heading. With one group in it,
@@ -12593,6 +12596,7 @@ function syncPlotDock(){
   var on = plotDockWanted(), foot = on && plotDockFoot();
   var inStrip = dockPanel.place(plotDock, on, foot);
   if (!on) curvePlotSvgEl.style.width = '';
+  if (!foot) curvePlotEl.classList.remove('is-foot-unplaced');
   if (IS_ISOPANE) tellHostPlotDock();
   syncPlotDockBtn();
   return inStrip;
@@ -12622,6 +12626,7 @@ function fitDockedPlot(){
   var el = curvePlotEl;
   if (!el.classList.contains('is-docked') || el.hidden) return;
   var top, bottom, maxW;
+  el.classList.toggle('is-foot-unplaced', el.classList.contains('is-docked-foot') && !hostDock);
   if (el.classList.contains('is-docked-foot')){
     if (!hostDock) return;
     top = hostDock.top;
@@ -12683,6 +12688,9 @@ function tellHostPlotDock(){
     ringSvgEl.style.clipPath = 'inset(-9999px -9999px ' + Math.round((sb.bottom - stripTop) / sk) + 'px -9999px)';
   } else ringSvgEl.style.clipPath = '';
   var msg = { isopane: 'plotdock', on: on, w: Math.round(w), grow: on && hostDock ? paneFootGrow() : null }, sent = JSON.stringify(msg);
+  // Where they lie goes with it, so the holder lifts the frame over them as
+  // it makes room for them, not a message later.
+  tellPlotsOver();
   if (sent === plotDockSent) return;
   plotDockSent = sent;
   tellHost(msg);
@@ -12692,7 +12700,13 @@ function tellHostPlotDock(){
 // strip is tall.
 function paneDockSlot(){
   if (IS_ISOPANE || isoPaneEl.hidden || !paneDock.on || !document.documentElement.classList.contains('is-sub-merged')) return false;
-  if (!paneDock.w) paneDock.w = Math.max(140, Math.round(boxOf(ringSplitEl).height) || 240);
+  // Sharing the panel half and half (panelHalves), the pane's table takes
+  // its half (and the strip's side padding, fitDockedCayley) from the first.
+  if (!paneDock.w){
+    var halves = !subListInPanel() && !(curvePlotEl.parentNode === ringSplitEl && curvePlotEl.classList.contains('is-docked') && !curvePlotEl.hidden);
+    var half = Math.floor((dockPanel.inner() - 12) / 2) + 10;
+    paneDock.w = halves && half >= 140 ? half : Math.max(140, Math.round(boxOf(ringSplitEl).height) || 240);
+  }
   return true;
 }
 // Where the holder keeps that room, in the pane's own coordinates.
@@ -19621,6 +19635,7 @@ function syncCayleyDock(){
   var inStrip = dockPanel.place(cayleyDock, on, foot);
   // Floating it never fills; docked, fitDockedCayley decides.
   if (!on) cayleyEl.classList.remove('is-docked-alone');
+  if (!foot) cayleyEl.classList.remove('is-foot-unplaced');
   if (on && !foot) cayleyEl.style.height = '';
   syncCayleyBtns(cayleyMerged());
   if (IS_ISOPANE) tellHostPlotDock();
@@ -19642,6 +19657,7 @@ function fitDockedCayley(){
     // Over the pane's foot: as tall as the holder's strip, at the left of
     // the pane's docked plot (or at the right end alone), in the room the
     // holder keeps for the pane.
+    cayleyEl.classList.toggle('is-foot-unplaced', !hostDock);
     if (!hostDock) return;
     room = hostDock.maxW;
   } else room = dockPanel.room(cayleyDock);
@@ -19669,6 +19685,7 @@ function fitDockedCayley(){
     cayleyEl.style.left = Math.round(hostDock.right - used - inset - w - b.left) + 'px';
     cayleyEl.style.top = Math.round(hostDock.top - b.top) + 'px';
     cayleyEl.style.height = Math.round(hostDock.bottom - hostDock.top) + 'px';
+    cayleyEl.classList.remove('is-foot-unplaced');
     tellHostPlotDock();
   }
 }
@@ -20370,7 +20387,8 @@ function syncSubCtlsLine(){
   if (p.classList.contains('is-ctls-one-line') !== one) p.classList.toggle('is-ctls-one-line', one);
 }
 if (window.ResizeObserver){
-  var subCtlsLineWatch = new ResizeObserver(function(){ requestAnimationFrame(syncSubCtlsLine); });
+  // Settled before the frame is painted, so the old layout never shows.
+  var subCtlsLineWatch = new ResizeObserver(syncSubCtlsLine);
   [subgroupsPanelEl, $('sub-expr-row'), $('sub-expr-row-r'), subgroupsPanelEl.querySelector('.sub-ctls-mid')].forEach(function(c){ if (c) subCtlsLineWatch.observe(c); });
 }
 // Merged across both rings, it may go over the pane too.
