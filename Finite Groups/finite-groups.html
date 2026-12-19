@@ -14476,12 +14476,13 @@ function startBezout(a){
   later(add, 700);
 }
 // The search runs over the wheel's first two rings: the ring zooms out, if
-// it must, until both lie whole in the main area, so every step of it is
-// in sight. It never zooms in.
+// it must, until both lie whole in the main area, below the control rows
+// where those are kept solid or frosted, so every step of it is in sight.
+// It never zooms in.
 function bezoutZoomOut(){
   var G = drawn && drawn.G;
   if (!G) return;
-  var F = ringZoomFitter(G, G.els.length);
+  var F = ringZoomFitter(G, G.els.length, true);
   if (!F) return;
   var R = F.R0 + 2 * F.box.R * DHC_WHEEL_RING * ringWheelThick, pts = [];
   for (var a = 0; a < 360; a += 5) pts.push(polar(F.box.cx, F.box.cy, R, a));
@@ -15878,8 +15879,11 @@ function fitRingZoom(){
 // last drawing of G's ring (m beads) with its wheel: the drawing's box, the
 // wheel's inner radius R0, the wheel's turn, and fits(i, pts), whether the
 // points pts (in the drawing's units) lie in the main area at zoom step i.
-// Null without a drawing of the wheel to go by.
-function ringZoomFitter(G, m){
+// Null without a drawing of the wheel to go by. With clear, while the
+// control rows are kept solid or frosted (state.rowsLook), the main area
+// starts at their band's foot: what lies under the band is hidden there,
+// or blurred.
+function ringZoomFitter(G, m, clear){
   var v = zoomFitView, map = ringLayerMap, clip = ringWheelClip;
   if (!G || !v || !map || !clip || !ringWheelShown(G)) return null;
   var box = v.box, R0 = box.R + beadRadius(m, box.R) + 4;
@@ -15888,6 +15892,8 @@ function ringZoomFitter(G, m){
   // The main area in the ring svg's px.
   var x0 = map.ox + clip.x * map.k + pad, x1 = map.ox + (clip.x + clip.w) * map.k - pad;
   var y0 = map.oy + clip.y * map.k + pad, y1 = map.oy + (clip.y + clip.h) * map.k - pad;
+  var band = clear && state.rowsLook ? topBand() : null;
+  if (band) y0 = Math.max(y0, band.bottom - boxOf(ringSvgEl).top + pad);
   return { box: box, R0: R0, turn: turned ? +turned[1] : 0, fits: function(i, pts){
     var z = RING_ZOOMS[i], vw = SIZE / z, vh = (v.low - v.top) / z;
     var vx = box.cx - box.cx / z, vy = box.cy - (box.cy - v.top) / z + ringLift;
