@@ -1538,6 +1538,11 @@
   .cayley-plot .lap-key-min svg{ width:12px; height:12px; }
   .cayley-scroll{ flex:1 1 auto; align-self:flex-start; max-width:100%; box-sizing:border-box; min-height:0; max-height:calc(var(--plot-scale, 1) * 300px); overflow:auto; border:1px solid var(--panel-border); border-radius:6px; overscroll-behavior:contain; }
   .cayley-plot.is-docked .cayley-scroll{ max-height:none; }
+  /* Sized by its grip (is-sized), the grid scrolls in all the window has
+     under its head, down to none of it. */
+  .cayley-plot.is-sized:not(.is-docked){ display:flex; flex-direction:column; overflow:hidden; }
+  .cayley-plot.is-sized:not(.is-docked) > .lap-key-head{ flex:0 0 auto; min-width:0; }
+  .cayley-plot.is-sized:not(.is-docked) .cayley-scroll{ max-height:none; flex:1 1 0; align-self:stretch; }
   .cayley-grid{ border-collapse:separate; border-spacing:0; font-family:var(--font-mono); font-size:.74em; font-variant-numeric:tabular-nums; line-height:1.25; color:var(--text); }
   .cayley-grid :is(th, td){ padding:2px 6px; text-align:center; white-space:nowrap; border-right:1px solid color-mix(in srgb, var(--panel-border) 60%, transparent); border-bottom:1px solid color-mix(in srgb, var(--panel-border) 60%, transparent); }
   .cayley-grid th{ position:sticky; background:var(--surface); color:var(--text-dim); font-weight:600; }
@@ -17655,7 +17660,24 @@ $('dhc-close').addEventListener('click', closeDhCyl);
 var cayleyEl = $('cayley-plot'), cayleyGridEl = $('cayley-grid'), cayleyScrollEl = $('cayley-scroll');
 var cayleyMergeBtnEl = $('cayley-merge'), cayleyDockBtnEl = $('cayley-dock'), cayleyRevealBtnEl = $('cayley-reveal');
 var cayleyOpen = false;
-var cayleyWin = plotWindow(cayleyEl, $('cayley-grip'), false, cayleyFitW);
+var cayleyWin = plotWindow(cayleyEl, $('cayley-grip'), false, cayleyFitW, true);
+// Sized by its grip in width and height apart: no larger than its whole
+// table (and its head's title and buttons), and as small as its head's
+// buttons and the frame around them.
+cayleyWin.fitH = function(){
+  // All but the scroll, the scroll's borders, and the whole grid with no
+  // scrollbar.
+  var ss = getComputedStyle(cayleyScrollEl);
+  return Math.ceil(cayleyEl.offsetHeight - cayleyScrollEl.offsetHeight + (parseFloat(ss.borderTopWidth) || 0) + (parseFloat(ss.borderBottomWidth) || 0) + exactSize(cayleyGridEl, cayleyEl).h) + 1;
+};
+cayleyWin.minW = function(){
+  var head = cayleyEl.querySelector('.lap-key-head'), btns = head ? Array.prototype.filter.call(head.children, function(c){ return c.tagName === 'BUTTON' && !c.hidden; }) : [];
+  var gap = head ? parseFloat(getComputedStyle(head).columnGap) || 0 : 0;
+  var cs = getComputedStyle(cayleyEl);
+  var frame = cayleyEl.offsetWidth - cayleyEl.clientWidth + (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+  return Math.ceil(frame + btns.reduce(function(w, b){ return w + b.offsetWidth + gap; }, 0));
+};
+cayleyWin.minH = function(){ return Math.ceil(cayleyEl.offsetHeight - cayleyScrollEl.offsetHeight); };
 // The widest the table's window need be: its whole table in view, and its
 // head's title and buttons side by side.
 function cayleyFitW(){
@@ -17671,8 +17693,16 @@ function cayleyFitW(){
   var headW = kids.reduce(function(w, c){ return w + natural(c); }, 0) + gap * Math.max(0, kids.length - 1);
   var cs = getComputedStyle(cayleyEl), pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
   var frame = cayleyEl.offsetWidth - cayleyEl.clientWidth + pad;
-  var table = frame + cayleyScrollEl.offsetWidth - cayleyScrollEl.clientWidth + cayleyGridEl.offsetWidth;
-  return Math.ceil(Math.max(table, frame + headW));
+  // The whole grid with no scrollbar, at its exact (fractional) width.
+  var ss = getComputedStyle(cayleyScrollEl);
+  var table = frame + (parseFloat(ss.borderLeftWidth) || 0) + (parseFloat(ss.borderRightWidth) || 0) + exactSize(cayleyGridEl, cayleyEl).w;
+  return Math.ceil(Math.max(table, frame + headW)) + 1;
+}
+// An element's exact width and height in CSS pixels, as ref's own
+// (offsetWidth) units, whatever scale the window is drawn at.
+function exactSize(el, ref){
+  var r = el.getBoundingClientRect(), rr = ref.getBoundingClientRect(), k = rr.width ? ref.offsetWidth / rr.width : 1;
+  return { w: r.width * k, h: r.height * k };
 }
 // What the grid was built for, its heads and cells by element, and the
 // cells lit now.
@@ -17704,10 +17734,7 @@ function drawCayley(G){
   cayleyGridEl.setAttribute('aria-label', title);
   buildCayley(G, false);
   // Widened for a larger table, it narrows to fit a smaller one.
-  if (cayleyEl.style.width && !cayleyEl.classList.contains('is-docked')){
-    var fitW = cayleyFitW();
-    if (parseFloat(cayleyEl.style.width) > fitW) cayleyWin.size(fitW);
-  }
+  cayleyWin.fit();
   lightCayley(G);
   if (spawned){
     unstack(cayleyEl, cayleyWin, polyPlotEl);
@@ -17967,17 +17994,20 @@ function syncCayleyDock(){
   }
   var was = cayleyEl.classList.contains('is-docked');
   if (on && !was){
-    cayleyFloatSize = { w: cayleyEl.style.width, h: cayleyEl.style.maxHeight, s: cayleyEl.style.getPropertyValue('--plot-scale') };
+    cayleyFloatSize = { w: cayleyEl.style.width, h: cayleyEl.style.maxHeight, hh: cayleyEl.style.height, sized: cayleyEl.classList.contains('is-sized'), s: cayleyEl.style.getPropertyValue('--plot-scale') };
     cayleyEl.style.removeProperty('--plot-scale');
-    cayleyEl.style.maxHeight = '';
+    cayleyEl.style.maxHeight = cayleyEl.style.height = '';
+    cayleyEl.classList.remove('is-sized');
   }
   cayleyEl.classList.toggle('is-docked', on);
   cayleyEl.classList.toggle('is-docked-foot', foot);
-  if (!foot) cayleyEl.style.left = cayleyEl.style.top = cayleyEl.style.height = '';
+  if (on && !foot) cayleyEl.style.left = cayleyEl.style.top = cayleyEl.style.height = '';
   if (!on && was){
-    var f = cayleyFloatSize || { w: '', h: '', s: '' };
+    var f = cayleyFloatSize || { w: '', h: '', hh: '', sized: false, s: '' };
     cayleyEl.style.width = f.w;
     cayleyEl.style.maxHeight = f.h;
+    cayleyEl.style.height = f.hh;
+    cayleyEl.classList.toggle('is-sized', f.sized);
     if (f.s) cayleyEl.style.setProperty('--plot-scale', f.s);
     cayleyFloatSize = null;
     cayleyWin.place(cayleyWin.at.x, cayleyWin.at.y);
@@ -18069,6 +18099,10 @@ function plotFloor(body){
 // shape kept. A double click puts it back. A free window (the fifth
 // parameter) is sized by its grip in width and height apart, its text left at
 // its own size, and carries the class is-sized while it has a size of its own.
+// It grows no larger than its contents need: no wider than fitW (the
+// third parameter) and no taller than win.fitH, both read at the size it
+// is being given; and it shrinks to win.minW by win.minH (200 by 220 by
+// default, or less when its contents need less).
 var CURVE_BASE_W = 300;
 function plotWindow(el, gripEl, acrossLocked, fitW, free){
   var win = { at: { x: 0, y: 0 }, max: null }, moving = null, sizing = null;
@@ -18097,6 +18131,23 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
   };
   // Its height follows from its width alone (the grip keeps it within the
   // room under the rows), never squeezed by the ring's row.
+  // A free window's width and height, held to what its contents need.
+  win.fitSize = function(w, h){
+    var cap = function(){
+      if (fitW){ var fw = fitW(); if (fw && w > fw){ w = Math.ceil(fw); win.size(w, h); } }
+      if (win.fitH){ var fh = win.fitH(); if (fh && h > fh){ h = Math.ceil(fh); win.size(w, h); } }
+    };
+    win.size(w, h);
+    // Twice: a scrollbar that comes or goes with the one changes the other.
+    cap();
+    cap();
+  };
+  // Grown larger than its contents now need (smaller contents), it shrinks
+  // to them.
+  win.fit = function(){
+    if (!free || !el.classList.contains('is-sized') || el.classList.contains('is-docked') || el.hidden) return;
+    win.fitSize(parseFloat(el.style.width) || el.offsetWidth, parseFloat(el.style.height) || el.offsetHeight);
+  };
   win.size = function(w, h){
     if (free){
       if (w === null){
@@ -18212,7 +18263,12 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
     var maxH = Math.max(r.height, floor - topRowsBottom(body) - 8);
     // A window with a width its contents fill (fitW) grows no wider.
     var fit = fitW ? fitW() : null;
-    sizing = { id: e.pointerId, x: ptX(e), y: ptY(e), w: r.width, h: r.height, maxH: maxH, max: fit ? Math.min(fit, Math.max(r.width, maxW)) : Math.max(r.width, maxW), min: fit ? Math.min(200, fit) : 200, dir: rightward ? -1 : 1 };
+    // A free window's floor: its own (minW, minH), or 200 by 220, but never
+    // more than its contents need.
+    var minW = free ? (win.minW ? win.minW() : Math.min(200, fit || 200)) : fit ? Math.min(200, fit) : 200;
+    var fitH0 = free && win.fitH ? win.fitH() : null;
+    var minH = free ? (win.minH ? win.minH() : Math.min(220, fitH0 || 220)) : 0;
+    sizing = { id: e.pointerId, x: ptX(e), y: ptY(e), w: r.width, h: r.height, maxH: maxH, max: free ? Math.max(r.width, maxW) : fit ? Math.min(fit, Math.max(r.width, maxW)) : Math.max(r.width, maxW), min: minW, minH: minH, dir: rightward ? -1 : 1 };
     gripEl.setPointerCapture(e.pointerId);
     el.classList.add('is-resizing');
     e.preventDefault();
@@ -18221,7 +18277,7 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
   gripEl.addEventListener('pointermove', function(e){
     if (!sizing || e.pointerId !== sizing.id) return;
     if (free){
-      win.size(Math.round(clamp(sizing.w + sizing.dir * (sizing.x - ptX(e)), 200, Math.max(200, sizing.max))), Math.round(clamp(sizing.h + ptY(e) - sizing.y, 220, Math.max(220, sizing.maxH))));
+      win.fitSize(Math.round(clamp(sizing.w + sizing.dir * (sizing.x - ptX(e)), sizing.min, Math.max(sizing.min, sizing.max))), Math.round(clamp(sizing.h + ptY(e) - sizing.y, sizing.minH, Math.max(sizing.minH, sizing.maxH))));
       win.place(win.at.x, win.at.y);
       return;
     }
@@ -18269,7 +18325,31 @@ function unstack(el, win, other){
 var lapKeyWin = plotWindow(lapKeyEl, null, true);
 // The subgroups list's window: free in width and height, and still while
 // the list is under the ring or on the page.
-subWin = plotWindow(subgroupsPanelEl, $('sub-grip'), false, null, true);
+// No wider than its widest line unwrapped (head, controls or a row), and
+// no taller than its list with every row in view, at the width it has.
+function subFitW(){
+  var p = subgroupsPanelEl, cs = getComputedStyle(p);
+  var frame = p.offsetWidth - p.clientWidth + (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+  var widest = 0;
+  [p.querySelector('.panel-head'), p.querySelector('.sub-ctls'), subgroupsEl].forEach(function(c){
+    if (!c) return;
+    var was = c.style.width;
+    c.style.width = 'max-content';
+    widest = Math.max(widest, exactSize(c, p).w);
+    c.style.width = was;
+  });
+  return Math.ceil(frame + widest) + 1;
+}
+subWin = plotWindow(subgroupsPanelEl, $('sub-grip'), false, subFitW, true);
+subWin.fitH = function(){
+  // The list stretches to fill the window: its rows' own height is read
+  // with the stretch off.
+  var was = subgroupsEl.style.flex, fill = subgroupsEl.clientHeight;
+  subgroupsEl.style.flex = 'none';
+  var rows = subgroupsEl.scrollHeight;
+  subgroupsEl.style.flex = was;
+  return subgroupsPanelEl.offsetHeight - fill + rows + 1;
+};
 subWin.still = function(){ return !subgroupsPanelEl.classList.contains('sub-win'); };
 // Each picked element with its roles, in the order a, b, result (the
 // result's halo always outermost); with k,
@@ -21182,6 +21262,7 @@ function renderSubgroups(G){
     subgroupsEl.appendChild(li);
   });
   hangSubRows();
+  if (subWin && subgroupsPanelEl.classList.contains('sub-win')) subWin.fit();
   finishSubRows(G, hadFocus);
 }
 // Each row's hanging indent: how far its first member starts from its head's
