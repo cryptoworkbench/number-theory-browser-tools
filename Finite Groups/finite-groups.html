@@ -6627,9 +6627,9 @@ function idEText(G, a){
     return '';
   }
   // The operation as its subscript in a plain additive or multiplicative
-  // group too, and on a curve its +_EC (E₊EC, its EC a subscript's).
+  // group too; on a curve an italic EC, as its +_EC has.
   if (a !== G.identity) return '';
-  return G.pts ? 'E₊EC' : G.mode === 'additive' ? 'E₊' : G.mode === 'multiplicative' ? 'E×' : 'E';
+  return G.pts ? 'E𝐸𝐶' : G.mode === 'additive' ? 'E₊' : G.mode === 'multiplicative' ? 'E×' : 'E';
 }
 // A bead's label, its exponent as a raised run of plain, smaller digits:
 // the superscript characters' ¹ ² ³ (Latin-1) sit lower than the others,
@@ -6639,13 +6639,9 @@ var SUP_PLAIN = { '⁻': '−', '⁺': '+' };
 // E sits in the expression slider's E button: the same size against its
 // circle (the button's .82rem in its 26px), and its ink, the glyphs as
 // drawn (the italic E runs past its advance), centred in it.
-var ID_E_RE = /^E(?:[₊×]|₊EC)?$/, ID_E_SIZE = 0.82 * 16 / 13, idEFits = {};
-// A curve's +_EC under E: the EC at 45% (its subscript's subscript), a
-// little lower again, in the math italic letters as in its group's name.
-var ID_E_SUBSUB = { size: 45, dy: 0.21, text: '𝐸𝐶' };
-function idEFit(sub, subsub){
-  var key = sub + (subsub ? '|' + subsub : '');
-  if (idEFits[key]) return idEFits[key];
+var ID_E_RE = /^E(?:[₊×]|𝐸𝐶)?$/, ID_E_SIZE = 0.82 * 16 / 13, idEFits = {};
+function idEFit(sub){
+  if (idEFits[sub]) return idEFits[sub];
   var c = document.createElement('canvas').getContext('2d');
   var fam = getComputedStyle(document.querySelector('.app')).getPropertyValue('--font-math').trim();
   c.font = 'italic 400 100px ' + fam;
@@ -6661,30 +6657,21 @@ function idEFit(sub, subsub){
     r = Math.max(r, sx + s.actualBoundingBoxRight);
     top = Math.min(top, sy - s.actualBoundingBoxAscent);
     bot = Math.max(bot, sy + s.actualBoundingBoxDescent);
-    if (subsub){
-      c.font = '400 ' + ID_E_SUBSUB.size + 'px ' + fam;
-      var u = c.measureText(subsub), ux = sx + s.width, uy = sy + ID_E_SUBSUB.dy * ID_E_SUBSUB.size;
-      l = Math.min(l, ux - u.actualBoundingBoxLeft);
-      r = Math.max(r, ux + u.actualBoundingBoxRight);
-      top = Math.min(top, uy - u.actualBoundingBoxAscent);
-      bot = Math.max(bot, uy + u.actualBoundingBoxDescent);
-    }
   }
   var fit = { dx: -(l + r) / 200, dy: -(top + bot) / 200 };
-  if (keep) idEFits[key] = fit;
+  if (keep) idEFits[sub] = fit;
   return fit;
 }
 function beadText(t, text){
   var idE = ID_E_RE.test(text);
   t.classList.toggle('is-id-e', idE);
   if (idE){
-    var sub = text.length > 1 ? (text.charAt(1) === '₊' ? '+' : '×') : '';
-    var subsub = text.length > 2 ? ID_E_SUBSUB.text : '';
-    var fit = idEFit(sub, subsub);
+    // Its subscript: + for E₊, × for E×, a curve's italic EC as it is.
+    var sub = text.slice(1).replace('₊', '+');
+    var fit = idEFit(sub);
     t.textContent = '';
     t.appendChild(svgEl('tspan', { dx: num(fit.dx) + 'em', dy: num(fit.dy) + 'em' })).textContent = 'E';
     if (sub) t.appendChild(svgEl('tspan', { 'class': 'bead-sub', dy: '0.3em', 'font-size': '64%' })).textContent = sub;
-    if (subsub) t.appendChild(svgEl('tspan', { 'class': 'bead-sub', dy: ID_E_SUBSUB.dy + 'em', 'font-size': ID_E_SUBSUB.size + '%' })).textContent = subsub;
     return;
   }
   var at = text.search(/[⁰¹²³⁴-⁹⁻⁺]/);
