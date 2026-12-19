@@ -58,6 +58,7 @@
       'nav.totient': "Euler's Totient",
       'nav.cayley': 'Cayley Table',
       'nav.cyclicGroups': 'Finite Groups',
+      'nav.finiteFields': 'Finite Fields',
       'nav.lcm': 'Least Common Multiple',
       'nav.iso': 'Group Isomorphism',
       'nav.sqm': 'Square and Multiply',

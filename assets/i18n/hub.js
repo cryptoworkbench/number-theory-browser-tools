@@ -100,6 +100,8 @@
       'card.lcm.desc': 'Stack squares of side a in one tower and side b in another, always growing the shorter one — the first height both towers reach together is the least common multiple, and the least common denominator of fractions over a and b.',
       'card.cyclicGroups.title': 'Finite Groups',
       'card.cyclicGroups.desc': 'Every element of a group becomes a bead on a ring; step by a generator and the chords trace a star that touches every bead — and when no single element can reach them all, the group splits into the smaller rings it is built from.',
+      'card.finiteFields.title': 'Finite Fields',
+      'card.finiteFields.desc': 'The integers modulo n as a ring of beads: pick a modulus and an element, and its chords walk around the ring.',
       'card.iso.title': 'Group Isomorphisms',
       'card.iso.desc': 'Two side-by-side wheels — the integers mod n under addition, the units mod m under multiplication — for every pair where they are, structurally, the exact same group. Click either wheel to see the correspondence on the other.',
       'card.sqm.title': 'Square and Multiply',

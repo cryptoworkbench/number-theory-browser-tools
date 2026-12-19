@@ -29,6 +29,7 @@
     ['totient', 'Eulers Totient', 'eulers-totient'],
     ['cayley', 'Cayley Table', 'cayley-table'],
     ['cyclicGroups', 'Finite Groups', 'finite-groups'],
+    ['finiteFields', 'Finite Fields', 'finite-fields'],
     ['iso', 'Group Isomorphism', 'group-isomorphism'],
     ['sqm', 'Square And Multiply', 'square-and-multiply'],
     ['dh', 'Diffie-Hellman Key Exchange', 'diffie-hellman-key-exchange'],
