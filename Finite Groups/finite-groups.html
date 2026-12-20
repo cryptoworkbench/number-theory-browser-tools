@@ -1646,12 +1646,19 @@
     background:linear-gradient(135deg, transparent 0 45%, var(--text-dim) 45% 52%, transparent 52% 64%, var(--text-dim) 64% 71%, transparent 71% 83%, var(--text-dim) 83% 90%, transparent 90%); }
   /* A grip in each of the four corners (data-corner tl, tr, bl, br, set by
      plotWindow): each resizes the window from its corner, the opposite
-     corner staying put. They are not drawn: only the cursor shows them. */
+     corner staying put; one along each edge (t, b, l, r) resizes it in that
+     one direction. They are not drawn: only the cursor shows them. */
   :root:not(.is-mobile) .fs-win-body.is-ring > .curve-plot > .curve-grip[data-corner]{ left:auto; right:auto; top:auto; bottom:auto; background:none; }
   :root:not(.is-mobile) .fs-win-body.is-ring > .curve-plot > .curve-grip[data-corner="tl"]{ left:2px; top:2px; cursor:nwse-resize; }
   :root:not(.is-mobile) .fs-win-body.is-ring > .curve-plot > .curve-grip[data-corner="tr"]{ right:2px; top:2px; cursor:nesw-resize; }
   :root:not(.is-mobile) .fs-win-body.is-ring > .curve-plot > .curve-grip[data-corner="bl"]{ left:2px; bottom:2px; cursor:nesw-resize; }
   :root:not(.is-mobile) .fs-win-body.is-ring > .curve-plot > .curve-grip[data-corner="br"]{ right:2px; bottom:2px; cursor:nwse-resize; }
+  :root:not(.is-mobile) .fs-win-body.is-ring > .curve-plot > .curve-grip:is([data-corner="t"], [data-corner="b"]){ left:14px; right:14px; width:auto; height:5px; cursor:ns-resize; }
+  :root:not(.is-mobile) .fs-win-body.is-ring > .curve-plot > .curve-grip[data-corner="t"]{ top:0; }
+  :root:not(.is-mobile) .fs-win-body.is-ring > .curve-plot > .curve-grip[data-corner="b"]{ bottom:0; }
+  :root:not(.is-mobile) .fs-win-body.is-ring > .curve-plot > .curve-grip:is([data-corner="l"], [data-corner="r"]){ top:14px; bottom:14px; height:auto; width:5px; cursor:ew-resize; }
+  :root:not(.is-mobile) .fs-win-body.is-ring > .curve-plot > .curve-grip[data-corner="l"]{ left:0; }
+  :root:not(.is-mobile) .fs-win-body.is-ring > .curve-plot > .curve-grip[data-corner="r"]{ right:0; }
   :root.is-mobile .poly-plot{ display:none !important; }
   /* The Cayley table's window: the grid scrolls inside it, its heads kept
      in view; the row of a (yellow), the column of b (blue) and the cell of
@@ -21538,14 +21545,15 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
   if (!gripEl) return win;
   // The grip it is given, in the corner the window's layout gives it, and
   // one in each other corner: any of the four resizes it, the opposite
-  // corner kept where it is.
+  // corner kept where it is. One along each edge (t, b, l, r) resizes it in
+  // that one direction, the opposite edge kept where it is.
   var own = boxOf(el), at = boxOf(gripEl);
   var ownCorner = el.offsetParent && at.width ? (at.top + at.height / 2 < own.top + own.height / 2 ? 't' : 'b') + (at.left + at.width / 2 > own.left + own.width / 2 ? 'r' : 'l') : null;
   if (!ownCorner) ownCorner = getComputedStyle(gripEl).cursor === 'nwse-resize' ? 'br' : 'bl';
   gripEl.setAttribute('data-corner', ownCorner);
   win.grips = [gripEl];
   var after = gripEl;
-  ['tl', 'tr', 'bl', 'br'].forEach(function(c){
+  ['tl', 'tr', 'bl', 'br', 't', 'b', 'l', 'r'].forEach(function(c){
     if (c === ownCorner) return;
     var g = gripEl.cloneNode(false);
     g.removeAttribute('id');
@@ -21563,9 +21571,12 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
     if (win.onMax) win.onMax();
     var r = boxOf(el), body = el.closest('.fs-win-body');
     var floor = plotFloor(body);
-    // A right-hand corner grows it rightwards, a left-hand one leftwards;
-    // a top corner upwards, a bottom one downwards.
-    var corner = grip.getAttribute('data-corner') || 'br', rightward = corner.charAt(1) === 'r', upward = corner.charAt(0) === 't';
+    // A right-hand corner or edge grows it rightwards, a left-hand one
+    // leftwards; a top one upwards, a bottom one downwards. An edge
+    // changes the one size it crosses (a top or bottom edge grows a plot of
+    // a fixed shape rightwards).
+    var corner = grip.getAttribute('data-corner') || 'br', across = /[lr]/.test(corner), down = /[tb]/.test(corner);
+    var rightward = corner.indexOf('r') !== -1 || !across, upward = corner.charAt(0) === 't';
     // As large as fits: as wide as the room beside its fixed edge, as
     // tall as the room under the rows.
     var room = rightward ? roomRight(body) - r.left - 8 : r.right - roomLeft(body) - 8;
@@ -21578,7 +21589,7 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
     var minW = free ? (win.minW ? win.minW() : Math.min(200, fit || 200)) : fit ? Math.min(200, fit) : 200;
     var fitH0 = free && win.fitH ? win.fitH() : null;
     var minH = free ? (win.minH ? win.minH() : Math.min(220, fitH0 || 220)) : 0;
-    sizing = { id: e.pointerId, grip: grip, x: ptX(e), y: ptY(e), w: r.width, h: r.height, maxH: maxH, max: free ? Math.max(r.width, maxW) : fit ? Math.min(fit, Math.max(r.width, maxW)) : Math.max(r.width, maxW), min: minW, minH: minH, dir: rightward ? -1 : 1, vdir: upward ? -1 : 1 };
+    sizing = { id: e.pointerId, grip: grip, x: ptX(e), y: ptY(e), w: r.width, h: r.height, maxH: maxH, max: free ? Math.max(r.width, maxW) : fit ? Math.min(fit, Math.max(r.width, maxW)) : Math.max(r.width, maxW), min: minW, minH: minH, dir: rightward ? -1 : 1, vdir: upward ? -1 : 1, across: across, down: down };
     grip.setPointerCapture(e.pointerId);
     el.classList.add('is-resizing');
     e.preventDefault();
@@ -21590,9 +21601,12 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
     // the window is laid out against.
     var was = boxOf(el);
     if (free){
-      win.fitSize(Math.round(clamp(sizing.w + sizing.dir * (sizing.x - ptX(e)), sizing.min, Math.max(sizing.min, sizing.max))), Math.round(clamp(sizing.h + sizing.vdir * (ptY(e) - sizing.y), sizing.minH, Math.max(sizing.minH, sizing.maxH))));
+      var fw = sizing.across ? clamp(sizing.w + sizing.dir * (sizing.x - ptX(e)), sizing.min, Math.max(sizing.min, sizing.max)) : sizing.w;
+      var fh = sizing.down ? clamp(sizing.h + sizing.vdir * (ptY(e) - sizing.y), sizing.minH, Math.max(sizing.minH, sizing.maxH)) : sizing.h;
+      win.fitSize(Math.round(fw), Math.round(fh));
     } else {
-      var pull = (sizing.dir * (sizing.x - ptX(e)) + sizing.vdir * (ptY(e) - sizing.y)) / 2;
+      var px = sizing.dir * (sizing.x - ptX(e)), py = sizing.vdir * (ptY(e) - sizing.y) * sizing.w / sizing.h;
+      var pull = sizing.across && sizing.down ? (px + sizing.vdir * (ptY(e) - sizing.y)) / 2 : sizing.across ? px : py;
       win.size(Math.round(Math.max(sizing.min, Math.min(sizing.max, sizing.w + pull))));
     }
     var now = boxOf(el);
