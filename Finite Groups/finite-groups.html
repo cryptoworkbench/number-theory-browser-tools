@@ -3504,7 +3504,13 @@
   :root:not(.is-isopane) .fs-win-body.is-ring:not(:has(> :is(#legend-panel.is-shown, #legend-panel-pane:not([hidden]), .genexp-info:not([hidden])))) > .ring-split:not([hidden]) #subgroups-list-panel::before{ border-bottom-width:0; }
   /* So does the element expression table's, while no colour key lies under it; above one, the two banners share an edge. */
   :root:not(.is-isopane) .fs-win-body.is-ring:not(:has(> :is(#legend-panel, #legend-panel-pane).is-shown)) > .genexp-info.is-on-ring::before{ bottom:-8px; box-shadow:inset 0 1px 0 var(--panel-border); }
-  :root:not(.is-isopane) .fs-win-body.is-ring > .ring-bar{ display:block; position:absolute; z-index:4; left:0; right:0; bottom:0; height:var(--ring-bar-h); box-sizing:border-box; background:var(--bg-1); border-top:1px solid var(--panel-border); }
+  :root:not(.is-isopane) .fs-win-body.is-ring > .ring-bar{ display:block; position:absolute; z-index:4; left:0; right:0; bottom:0; height:calc(var(--ring-bar-h) + var(--ring-key-h, 0px)); box-sizing:border-box; background:var(--bg-1); border-top:1px solid var(--panel-border); }
+  /* The bead colour key (and the pane's beside it) lies on the bottom bar:
+     one card, the bar's, reaching up behind it by --ring-key-h (syncBarKey)
+     and kept solid or frosted as the bar is; the key draws no card of its
+     own, and lies over the bar. */
+  :root:not(.is-isopane) .fs-win-body.is-ring > :is(#legend-panel, #legend-panel-pane){ z-index:5; }
+  :root:not(.is-isopane) .fs-win-body.is-ring > :is(#legend-panel, #legend-panel-pane)::before{ display:none; }
   /* Each group's minimized windows in the bar, as tasks: the ring's
      group's at the bar's left end, the pane's right of its middle. */
   .bar-formulas{ display:none; }
@@ -16487,6 +16493,30 @@ function inRingBar(x, y){
   if (!bar || !bar.offsetParent) return false;
   var r = boxOf(bar);
   return r.width > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+}
+// The bottom bar reaches up behind the bead colour key shown over it (the
+// pane's beside it too), the two one card: --ring-key-h, from the bar's own
+// top up to the highest key's.
+var ringKeyH = -1;
+function syncBarKey(){
+  var bar = $('ring-bar'), body = bar && bar.parentNode;
+  if (IS_ISOPANE || !body) return;
+  var h = 0;
+  if (bar.offsetParent){
+    var top = boxOf(bar).bottom - (parseFloat(getComputedStyle(body).getPropertyValue('--ring-bar-h')) || 0);
+    [legendPanelEl, $('legend-panel-pane')].forEach(function(el){
+      if (el && el.offsetParent && el.offsetHeight) h = Math.max(h, top - boxOf(el).top);
+    });
+  }
+  h = Math.max(0, Math.round(h * 100) / 100);
+  if (h === ringKeyH) return;
+  ringKeyH = h;
+  if (h) body.style.setProperty('--ring-key-h', h + 'px');
+  else body.style.removeProperty('--ring-key-h');
+}
+if (!IS_ISOPANE && typeof ResizeObserver === 'function'){
+  var barKeyRo = new ResizeObserver(function(){ syncBarKey(); });
+  [legendPanelEl, $('legend-panel-pane'), $('ring-bar').parentNode].forEach(function(el){ if (el) barKeyRo.observe(el); });
 }
 // The bottom bar's right click, on its empty spots (its buttons and the
 // zoom slider keep their own): Keep solid, then Keep frosted, one at most.
