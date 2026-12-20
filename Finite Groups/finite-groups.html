@@ -461,6 +461,8 @@
      locked with the pyramid it stays plain. */
   .id-pick > .ec-pick-btn{ gap:4px; margin:-5px -9px; font-family:inherit; font-size:inherit; background:none; border-color:transparent; transition:background var(--ease-ctl), border-color var(--ease-ctl); }
   .op-id > .id-pick{ flex:none; }
+  /* E₊ and E× (hybrid mode's too): the subscript italic with its E. */
+  .op-id msub > mo{ font-style:italic; }
   /* E₊ or E×: its subscript goes while the dropdown after it shows
      itself as one (is-id-used: its button under the pointer, focused from
      the keyboard, or its list open, as the rule above draws it), so the
@@ -2657,7 +2659,9 @@
   .expr-id-e{ font-family:var(--font-math); font-style:italic; font-weight:400; font-size:.82rem; }
   .expr-id-e > .expr-id-e-glyph{ display:block; translate:-1px 2px; }
   .bead-label.is-id-e{ font-family:var(--font-math); font-style:italic; font-weight:400; text-anchor:start; dominant-baseline:alphabetic; }
-  .bead-label .bead-sub{ font-style:normal; }
+  /* E₊'s and E×'s subscript is italic with its E (is-op), a curve's EC
+     already italic in its own letters. */
+  .bead-label .bead-sub:not(.is-op){ font-style:normal; }
   .expr-sign-exp sup{ font-size:.62rem; line-height:1; margin-left:1px; translate:0 -.35em; vertical-align:baseline; }
   /* On a curve written as multiples kP, it reads ℕP, or lit ℤP. */
   .expr-sign-exp.is-mult{ font-family:var(--font-math); font-weight:400; font-size:.78rem; }
@@ -6850,7 +6854,7 @@ function beadText(t, text){
     var fit = idEFit(sub);
     t.textContent = '';
     t.appendChild(svgEl('tspan', { dx: num(fit.dx) + 'em', dy: num(fit.dy) + 'em' })).textContent = 'E';
-    if (sub) t.appendChild(svgEl('tspan', { 'class': 'bead-sub', dy: '0.3em', 'font-size': '64%' })).textContent = sub;
+    if (sub) t.appendChild(svgEl('tspan', { 'class': sub === '+' || sub === '×' ? 'bead-sub is-op' : 'bead-sub', dy: '0.3em', 'font-size': '64%' })).textContent = sub;
     return;
   }
   var at = text.search(/[⁰¹²³⁴-⁹⁻⁺]/);
@@ -30650,14 +30654,14 @@ function showIdTip(el){
   } else if (tip === 'eadd' || tip === 'emul'){
     idTipEl.textContent = translate(tip === 'eadd' ? 'cyclicGroups.identityEAdd' : 'cyclicGroups.identityEMul');
   } else if (tip === 'hadd' || tip === 'hmul'){
-    // E₊ or E× set as E with its operation below it, as in the row.
-    var sub = document.createElement('span');
+    // E₊ or E× set as E with its operation below it, as in the row, the
+    // subscript italic with it.
     var eIt = document.createElement('i');
     eIt.textContent = 'E';
     var op = document.createElement('sub');
     op.textContent = tip === 'hadd' ? '+' : '×';
-    sub.append(eIt, op);
-    translateInto(idTipEl, tip === 'hadd' ? 'cyclicGroups.identityHybridAdd' : 'cyclicGroups.identityHybridMul', { e: sub });
+    eIt.appendChild(op);
+    translateInto(idTipEl, tip === 'hadd' ? 'cyclicGroups.identityHybridAdd' : 'cyclicGroups.identityHybridMul', { e: eIt });
   } else idTipEl.textContent = translate(tip === 'add' ? 'cyclicGroups.identityAdd' : tip === 'mul' ? 'cyclicGroups.identityMul' : 'cyclicGroups.pointAtInfinity');
   // In full screen only the full-screen element is drawn: the tip goes
   // inside it.
@@ -32429,7 +32433,8 @@ function identityE(sub){
   var f = document.createDocumentFragment(), e = document.createElement('i');
   e.textContent = 'E';
   f.appendChild(e);
-  if (sub){ var s = document.createElement('sub'); s.textContent = sub; f.appendChild(s); }
+  // E₊ or E×: the subscript italic with its E.
+  if (sub){ var s = document.createElement('sub'); s.textContent = sub; e.appendChild(s); }
   return f;
 }
 function syncKeepTopIdLabels(){
