@@ -1154,7 +1154,9 @@
   .fset-wheel input[type="checkbox"]{ justify-self:start; margin:0; accent-color:var(--accent); width:15px; height:15px; }
   .fset-wheel .is-off{ opacity:.5; }
   /* The R button in mode Always carries a small A. */
-  #ring-raw-btn > sub{ font-size:.6em; line-height:0; margin-left:1px; vertical-align:-0.3em; }
+  /* R and its A on one line (the button is a grid, which would stack them). */
+  #ring-raw-btn > .raw-face{ display:inline-block; line-height:1; white-space:nowrap; }
+  #ring-raw-btn > .raw-face > sub{ font-size:.62em; line-height:0; margin-left:.5px; vertical-align:-0.35em; }
   .fset-look{ display:flex; flex-direction:column; padding:2px 2px 6px; }
   /* Frost everything and Solid everything, one pill. */
   .fset-look > .fset-look-pill{ align-self:center; border-radius:999px; }
@@ -3803,7 +3805,7 @@
           <div class="lap-key-head"><h2 id="fset-title-0"></h2><button type="button" class="fs-win-btn lap-key-min is-close" id="fset-close-0" title="Close" aria-label="Close" data-i18n-title="cyclicGroups.dhClose" data-i18n-aria-label="cyclicGroups.dhClose"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="3" x2="9" y2="9"/><line x1="9" y1="3" x2="3" y2="9"/></svg></button><button type="button" class="fs-win-btn lap-key-min is-close" id="fset-x-0" title="Close" aria-label="Close" data-i18n-title="cyclicGroups.dhClose" data-i18n-aria-label="cyclicGroups.dhClose"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="3" x2="9" y2="9"/><line x1="9" y1="3" x2="3" y2="9"/></svg></button></div>
           <div class="fset-tabs bar-seg" id="fset-tabs-0" role="tablist"><button type="button" class="bar-check" id="fset-tab-look" role="tab" aria-controls="fset-look-0" data-tab="look" data-i18n="cyclicGroups.fsetTabLook">Look and feel</button><button type="button" class="bar-check" id="fset-tab-formula" role="tab" data-tab="formula" data-i18n="cyclicGroups.fsetTabFormula">Formula settings</button><button type="button" class="bar-check" id="fset-tab-wheel" role="tab" aria-controls="fset-wheel-0" data-tab="wheel" data-i18n="cyclicGroups.fsetTabWheel" hidden>Congruency wheel</button></div>
           <div class="fset-look" id="fset-look-0" role="tabpanel" aria-labelledby="fset-tab-look"><div class="bar-seg is-pair fset-look-pill" role="group"><button type="button" class="bar-check" id="all-frost" aria-pressed="false" data-i18n="cyclicGroups.allFrost">Frost everything</button><button type="button" class="bar-check" id="all-solid" aria-pressed="false" data-i18n="cyclicGroups.allSolid">Solid everything</button></div></div>
-          <div class="fset-wheel" id="fset-wheel-0" role="tabpanel" aria-labelledby="fset-tab-wheel"><label for="wheel-on" data-i18n="cyclicGroups.wheelEnable">Enable Congruency Wheel:</label><input type="checkbox" id="wheel-on"><label for="wheel-raw-mode" id="wheel-raw-label" data-i18n="cyclicGroups.wheelRawMode">Show raw results before reduction:</label><select id="wheel-raw-mode"><option value="off" data-i18n="cyclicGroups.wheelRawOff">Off</option><option value="always" data-i18n="cyclicGroups.wheelRawAlways">Always</option><option value="visible" data-i18n="cyclicGroups.wheelRawVisible">Only when the raw result is already visible</option></select></div>
+          <div class="fset-wheel" id="fset-wheel-0" role="tabpanel" aria-labelledby="fset-tab-wheel"><label for="wheel-on" data-i18n="cyclicGroups.wheelEnable">Enable Congruency Wheel:</label><input type="checkbox" id="wheel-on"><label for="wheel-raw-mode" id="wheel-raw-label" data-i18n="cyclicGroups.wheelRawMode">Show raw results before reduction:</label><select id="wheel-raw-mode"><option value="off" data-i18n="cyclicGroups.wheelRawOff">Off</option><option value="always" data-i18n="cyclicGroups.wheelRawAlways">Always</option><option value="visible" data-i18n="cyclicGroups.wheelRawVisible">Only when the cell containing the raw result is visible.</option></select></div>
           <div class="fset-grid-slot" id="fset-grid-0"></div>
           <div class="fset-level" id="fset-level-0"></div>
           <div class="fmap-win-body" id="fset-body-0"></div>
@@ -10637,7 +10639,8 @@ $('fset-tabs-0').addEventListener('keydown', function(e){
   pickFsetTab(tabs[(at + step + tabs.length) % tabs.length], true);
 });
 // The Congruency wheel tab: the wheel on or off and the raw results' mode
-// (off, always, or only when the raw result is already visible), for every
+// (off, always, or only when the cell containing the raw result is
+// visible), for every
 // pane whose group the wheel fits: this ring's here, the pane's by a
 // message. It shows this ring's choices, or the pane's while only it fits.
 function wheelFitsHere(){ var G = barGroup(0); return !IS_ISOPANE && !!G && dhcWheelFits(G); }
@@ -14092,8 +14095,8 @@ var RING_RAW = {
 var ringRawOn = {};
 // Always (ringRawAlways): the raw results show even where they lie past the
 // rings the wheel draws, which otherwise give way to plain hops (only when
-// the raw result is already visible). A double click on the R button
-// turns it on, as the Settings window's Congruency wheel tab does; a link's
+// the cell containing the raw result is visible). The R button's clicks
+// reach it, as the Settings window's Congruency wheel tab does; a link's
 // wheelrawalways (1 or 0) says it for this load, ahead of storage.
 var RING_RAW_ALWAYS_KEY = 'cyclic-groups-ring-wheel-raw-always';
 var ringRawAlways = (function(){
@@ -14166,10 +14169,15 @@ function syncRingRawBtn(){
   var b = $('ring-raw-btn'), always = ringRawMode() === 'always';
   if (b.classList.contains('is-always') !== always || !b.firstChild){
     b.classList.toggle('is-always', always);
-    var sub = document.createElement('sub');
-    sub.textContent = 'A';
-    if (always) b.replaceChildren('R', sub);
-    else b.replaceChildren('R');
+    var face = document.createElement('span');
+    face.className = 'raw-face';
+    face.append('R');
+    if (always){
+      var sub = document.createElement('sub');
+      sub.textContent = 'A';
+      face.appendChild(sub);
+    }
+    b.replaceChildren(face);
   }
   var tip = translate(always ? 'cyclicGroups.ringRawAlwaysTip' : 'cyclicGroups.dhCylRawTip');
   b.title = tip;
@@ -14179,7 +14187,8 @@ function syncRingRawBtn(){
   // The Settings window's Congruency wheel tab follows the row's buttons.
   if (!IS_ISOPANE && typeof FSET !== 'undefined' && FSET && fsetShownNow(0) && wheelTabOn()) syncWheelTab();
 }
-// 'off', 'always' or 'visible' (only when the raw result is already visible).
+// 'off', 'always' or 'visible' (only when the cell containing the raw
+// result is visible).
 function ringRawMode(){ return !ringRawAny() ? 'off' : ringRawAlways ? 'always' : 'visible'; }
 function setRingRawAlways(on){
   if (ringRawAlways === on) return false;
@@ -14197,15 +14206,12 @@ function setRingRawMode(mode){
 }
 $('ring-wheel-btn').appendChild(wheelMark());
 $('ring-wheel-btn').addEventListener('click', function(){ toggleRingWheel(); });
-// A click turns the raw results off, or on as only when the raw result is
-// already visible; a double click turns them on as Always (its second click
-// left to the double click).
-$('ring-raw-btn').addEventListener('click', function(e){
-  if (e.detail > 1) return;
-  if (ringRawAny()) setRingRawAll(false);
-  else setRingRawMode('visible');
+// A click steps through the modes in the Settings window's order: Off,
+// Always, Only when the cell containing the raw result is visible, Off.
+var RING_RAW_MODES = ['off', 'always', 'visible'];
+$('ring-raw-btn').addEventListener('click', function(){
+  setRingRawMode(RING_RAW_MODES[(RING_RAW_MODES.indexOf(ringRawMode()) + 1) % RING_RAW_MODES.length]);
 });
-$('ring-raw-btn').addEventListener('dblclick', function(){ setRingRawMode('always'); });
 function setRingRawAll(on){
   Object.keys(RING_RAW).forEach(function(path){
     if (ringRawOn[path] === on) return;

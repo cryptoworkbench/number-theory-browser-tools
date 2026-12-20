@@ -1428,7 +1428,7 @@
       wheelRawMode: 'Show raw results before reduction:',
       wheelRawOff: 'Off',
       wheelRawAlways: 'Always',
-      wheelRawVisible: 'Only when the raw result is already visible',
+      wheelRawVisible: 'Only when the cell containing the raw result is visible.',
       ringRawAlwaysTip: 'Show ‘raw’ results before reduction: always',
       allSolid: 'Solid everything',
       allFrost: 'Frost everything',
