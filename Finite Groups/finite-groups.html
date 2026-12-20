@@ -3085,6 +3085,7 @@
      play, keep the band behind them. */
   .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .ring-head > .ring-hover-formula{ -webkit-backdrop-filter:blur(0px); backdrop-filter:blur(0px); transition:background-color .18s, backdrop-filter .18s; }
   .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .ring-head > .ring-hover-formula.is-on-ring{ background:color-mix(in srgb, var(--text) 6%, transparent); }
+  :root:root.is-card-fml-solid .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .ring-head > .ring-hover-formula.is-on-ring{ background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none; }
   .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .ring-head > .ring-hover-formula.is-on-ring.is-hot{ background:linear-gradient(var(--panel), var(--panel)), color-mix(in srgb, var(--panel) 55%, transparent); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
   /* The band blurs what lies under it only while it shows: at rest, faded
      out, a blur would still be worked out frame by frame as the wheel turns
@@ -9436,7 +9437,19 @@ function syncFormulaCtx(fml){
   var sep = document.createElement('div');
   sep.className = 'ring-ctx-sep';
   sep.setAttribute('role', 'separator');
-  var head = [hide.item];
+  // Keep solid, above Hide: the formulas' card, lying over a zoomed ring or
+  // the wheel, stays opaque there (state.cardLooks 'fml').
+  // Its tick sits in the icon column, so its words line up with the others'.
+  var solid = ctxItem('menuitemcheckbox', translate('cyclicGroups.winKeepSolid'));
+  solid.item.setAttribute('aria-checked', state.cardLooks.fml === 'solid' ? 'true' : 'false');
+  var tick = svgEl('svg', { viewBox: '0 0 16 16', 'class': 'sub-ctx-tick', 'aria-hidden': 'true', focusable: 'false' });
+  tick.appendChild(svgEl('path', { d: 'M3 8.5 6.5 12 13 4.5' }));
+  solid.mark.appendChild(tick);
+  solid.item.addEventListener('click', function(){
+    setRingCtx(false);
+    setCardLook('fml', state.cardLooks.fml === 'solid' ? null : 'solid');
+  });
+  var head = [solid.item, hide.item];
   // The group's formula settings: its window on a desktop (the pane's in
   // the ring holding it), its map under the formulas on a phone.
   if (!state.noSub){
@@ -16158,8 +16171,9 @@ exprSlotEl.parentNode.addEventListener('contextmenu', function(e){
 // rows' look is. The card of a ∗ b's or aᵏ's lines ('lines'), frosted
 // already, offers Keep solid alone, from the ring's own menus. Locked, a ∗ b
 // worked in both groups at once ('iso', on the line between the rings)
-// offers both on its own right click.
-var CARD_KINDS = ['clu', 'side', 'spin', 'key', 'lines', 'iso'];
+// offers both on its own right click. The main area's formulas ('fml')
+// offer Keep solid alone, from their own menu, above Hide.
+var CARD_KINDS = ['clu', 'side', 'spin', 'key', 'lines', 'iso', 'fml'];
 function syncCardLooks(){
   var c = document.documentElement.classList;
   CARD_KINDS.forEach(function(k){
