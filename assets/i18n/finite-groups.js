@@ -134,7 +134,8 @@
    an <i>Einheit</i> node, both supplied by the page; a curve's alone
    since E₊ and E× took identityAdd and identityMul), identityAdd and
    identityMul (the tooltips of the 0 and the 1 after E =, and of E₊ and
-   E×), and cayleyShort, cayleyTitle, cayleyTitlePairs, cayleyShow,
+   E×; the 0 and the 1 on their unlocked button since idPickChange, its
+   Click to change), and cayleyShort, cayleyTitle, cayleyTitlePairs, cayleyShow,
    cayleyTask, cayleyMerge and cayleySplit (the Cayley table's window, its
    task in the bottom bar and the switch merging two locked rings' tables
    into one of linked pairs), and cayleyModeHover and cayleyModeReveal
@@ -831,6 +832,7 @@
       identityHybridMul: '{e}, the multiplicative identity, is 1',
       identityAdd: 'Additive identity',
       identityMul: 'Multiplicative identity',
+      idPickChange: 'Click to change',
       exprSignOn: 'Write the numbers in their signed form, nearest 0',
       exprSignOff: 'Write the numbers as 0 … n − 1',
       exprSignOnEc: 'Write the coordinates in their signed form, nearest 0',
