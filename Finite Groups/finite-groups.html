@@ -461,14 +461,14 @@
      locked with the pyramid it stays plain. */
   .id-pick > .ec-pick-btn{ gap:4px; margin:-5px -9px; font-family:inherit; font-size:inherit; background:none; border-color:transparent; transition:background var(--ease-ctl), border-color var(--ease-ctl); }
   .op-id > .id-pick{ flex:none; }
-  /* E₊ or E×: its subscript goes while the dropdown after it is in use
-     (under the pointer, its list included, or focused from the keyboard,
-     is-id-keyed), so the list's other identities read against a plain E;
-     hidden, not removed, so the = keeps its place. A pick made with the
-     pointer leaves the button focused, but not from the keyboard: off it,
-     the subscript comes back. Locked (its dropdown off with the pyramid),
-     with no list to open, it stays. */
-  .group-controls:not(.is-locked) .op-id:is(:hover, .is-id-keyed) .op-id-sub{ visibility:hidden; }
+  /* E₊ or E×: its subscript goes while the dropdown after it shows
+     itself as one (is-id-used: its button under the pointer, focused from
+     the keyboard, or its list open, as the rule above draws it), so the
+     list's other identities read against a plain E; hidden, not removed,
+     so the = keeps its place. The rest of E = … leaves it be, as does a
+     pick made with the pointer, which leaves the button focused but not
+     from the keyboard. Locked, its button off, it stays. */
+  .op-id.is-id-used .op-id-sub{ visibility:hidden; }
   .id-pick .ec-pick-now{ flex:none; overflow:visible; }
   .id-pick > .ec-pick-btn > svg{ visibility:hidden; }
   .id-pick > .ec-pick-btn:not(:disabled):is(:hover, :focus-visible, [aria-expanded="true"]){ background:color-mix(in srgb, var(--text) 6%, transparent); border-color:var(--panel-border); }
@@ -30605,12 +30605,6 @@ idKindSelEl.id = 'id-kind-select';
   idKindSelEl.appendChild(o);
 });
 opIdEl.replaceChildren(opIdHeadEl, idKindSelEl);
-// Focused from the keyboard (the focus ring's :focus-visible), E's
-// subscript hides as under the pointer (see .op-id-sub).
-function syncIdKeyed(){ opIdEl.classList.toggle('is-id-keyed', !!opIdEl.querySelector(':focus-visible')); }
-opIdEl.addEventListener('focusin', syncIdKeyed);
-opIdEl.addEventListener('focusout', function(){ requestAnimationFrame(syncIdKeyed); });
-opIdEl.addEventListener('keydown', function(){ requestAnimationFrame(syncIdKeyed); });
 function idKindMath(k){
   return mInline(k === 'ec' ? mEl('mi', ['𝒪'], { mathvariant: 'normal', 'data-tip': 'o' }) : mEl('mn', [ID_KINDS[k][0]], { 'data-tip': k === 'additive' ? 'add' : 'mul' }), ID_KINDS[k][0]);
 }
@@ -30627,6 +30621,14 @@ var idKindBtnEl = skinSelect(idKindSelEl, {
   }
 });
 var idKindPickEl = opIdEl.querySelector('.id-pick');
+// E's subscript hides exactly while the dropdown's button shows itself
+// (see .op-id-sub): under the pointer, focused from the keyboard, or open.
+var ID_USED = ':not(:disabled):is(:hover, :focus-visible, [aria-expanded="true"])';
+function syncIdUsed(){ opIdEl.classList.toggle('is-id-used', idKindBtnEl.matches(ID_USED)); }
+['pointerover', 'pointerout', 'focusin', 'focusout', 'keydown', 'click'].forEach(function(t){
+  opIdEl.addEventListener(t, function(){ syncIdUsed(); requestAnimationFrame(syncIdUsed); });
+});
+new MutationObserver(syncIdUsed).observe(idKindBtnEl, { attributes: true, attributeFilter: ['aria-expanded', 'disabled'] });
 opIdEl.appendChild(opIdHybridEl);
 idKindSelEl.addEventListener('change', function(){ if (!idKindSelEl.disabled) setOpKind(idKindSelEl.value); });
 var idTipEl = document.createElement('div');
