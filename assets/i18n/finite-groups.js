@@ -1451,6 +1451,7 @@
       flogMenu: 'Fixed logarithm',
       flogKeys: 'Ctrl + l',
       exportKeys: 'Ctrl + e',
+      exportPngKeys: 'Ctrl + d',
       flogTitle: 'Fixed logarithm',
       flogShow: 'Show the fixed logarithm',
       flogIntro: 'The rightmost bead always shows its logarithm, to the base picked here:',
