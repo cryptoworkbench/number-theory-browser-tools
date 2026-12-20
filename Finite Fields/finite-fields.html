@@ -10839,7 +10839,7 @@ function syncWheelCtx(on){
   var item = it.item;
   item.replaceChild(wheelMark(), it.mark);
   item.classList.add('ring-ctx-wheel');
-  // Its shortcut, Ctrl + W, in line with the other items' shortcuts, then
+  // Its shortcut, Ctrl + C, in line with the other items' shortcuts, then
   // a tick while the wheel is on, between the shortcut and the arrow.
   ringCtxKeys(item, 'finiteFields.ringWheelKeys', false);
   item.classList.add('is-tick-end');
@@ -10874,7 +10874,7 @@ function syncWheelCtx(on){
   // The item itself turns the wheel on and off, the menu staying open; its
   // tick, its arrow and its submenu (the wheel's settings) are there only
   // while the wheel is on, and follow it at once, however it is turned on
-  // or off (Ctrl + W too): the submenu opens as the wheel comes on under
+  // or off (Ctrl + C too): the submenu opens as the wheel comes on under
   // the pointer, and closes as it goes off.
   var sync = function(){
     shown.classList.toggle('is-spacer', !ringWheelOn);
@@ -12253,32 +12253,18 @@ function scheduleWheelMod(){
   clearTimeout(wheelModTimer);
   wheelModTimer = setTimeout(syncWheelMod, 150);
 }
-// Ctrl + W (Cmd + W on a Mac) turns the wheel on and off, once the ring is
-// up and where the browser hands the keys over: in full screen, the page
-// takes the W key for itself only while Ctrl (or Cmd) is held, so Ctrl + W
-// toggles the wheel there instead of closing the tab, while a key lock
-// held all along would have the browser ask for Esc held down to leave
-// full screen, not pressed. On a curve, where it does not fit, it does
-// nothing.
-function holdKeyW(on){
-  var kb = navigator.keyboard;
-  if (!kb || !kb.lock) return;
-  try {
-    if (!on){ kb.unlock(); return; }
-    var held = kb.lock(['KeyW']);
-    if (held && held.catch) held.catch(function(){ /* not granted: Ctrl + W closes the tab as ever */ });
-  } catch (e) { /* not granted: Ctrl + W closes the tab as ever */ }
+// Ctrl + C (Cmd + C on a Mac) turns the wheel on and off, once the ring is
+// up, unless it is copying: with text selected, in a field, or with the
+// export window open, it copies as ever.
+function copyingNow(){
+  var a = document.activeElement, sel = window.getSelection && window.getSelection();
+  if (sel && !sel.isCollapsed && String(sel).trim()) return true;
+  if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return true;
+  return exportWinEl.open;
 }
 window.addEventListener('keydown', function(e){
-  if ((e.key === 'Control' || e.key === 'Meta') && !e.repeat && fullscreenEl()) holdKeyW(true);
-}, true);
-window.addEventListener('keyup', function(e){
-  if (e.key === 'Control' || e.key === 'Meta') holdKeyW(false);
-}, true);
-window.addEventListener('blur', function(){ holdKeyW(false); });
-window.addEventListener('keydown', function(e){
-  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.code !== 'KeyW') return;
-  if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.code !== 'KeyC') return;
+  if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered) || copyingNow()) return;
   e.preventDefault();
   toggleRingWheel();
 });

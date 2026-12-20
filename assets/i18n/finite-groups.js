@@ -295,7 +295,7 @@
    relatedRowLabel, relSwap and relReduce (the Related groups row, the
    desktop's SUBGROUP row renamed for holding Divide, Multiply and Swap
    too, its Swap button and its Reduce to structure button), and
-   ringWheelShow, ringWheelKeys (its Ctrl + w), ringWheelUpright, ringWheelModUpright, ringWheelThick, ringWheelThinner,
+   ringWheelShow, ringWheelKeys (its Ctrl + c), ringWheelUpright, ringWheelModUpright, ringWheelThick, ringWheelThinner,
    ringWheelThicker and ringWheelThickReset (the ring menu's Congruence
    wheel submenu: the switch showing the wheel, the switch turning its
    numbers upright again after every turn of the ring, and the rings' cell
@@ -1556,7 +1556,7 @@
       dhCylWheelMod: '% {n}',
       dhCylWheelRaw: 'Show raw results before reduction',
       ringWheelShow: 'Show the congruence wheel',
-      ringWheelKeys: 'Ctrl + w',
+      ringWheelKeys: 'Ctrl + c',
       ringWheelUpright: 'Keep the numbers readable at every turn',
       ringWheelModUpright: 'Keep the % {n} in the centre readable at every turn',
       combineCardDetach: 'Detach into a window',
