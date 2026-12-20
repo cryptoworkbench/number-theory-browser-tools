@@ -1147,16 +1147,10 @@
   .fset-tabs > .bar-check[aria-selected="true"]{ color:var(--text); background:color-mix(in srgb, var(--accent) 22%, transparent); }
   .fmap-win.is-tab-look > :is(.fset-grid-slot, .fset-level, .fmap-win-body){ display:none; }
   .fmap-win:not(.is-tab-look) > .fset-look{ display:none; }
-  .fset-look{ display:flex; flex-direction:column; gap:8px; padding:2px 2px 6px; }
-  .fset-look-row{ display:flex; align-items:center; justify-content:space-between; gap:14px; font-size:.85rem; color:var(--text); }
-  /* Its switch: a horizontal knob, lit while on. */
-  .look-switch{ flex:none; display:inline-flex; padding:2px; border:0; background:none; cursor:pointer; }
-  .look-switch-track{ position:relative; display:block; width:34px; height:18px; box-sizing:border-box; border:1px solid var(--panel-border); border-radius:9px; background:var(--bg-2); transition:background-color .15s, border-color .15s; }
-  .look-switch-track::after{ content:''; position:absolute; top:2px; left:2px; width:12px; height:12px; border-radius:50%; background:var(--text-dim); transition:left .15s, background-color .15s; }
-  .look-switch:hover .look-switch-track{ border-color:var(--text-dim); }
-  .look-switch[aria-checked="true"] .look-switch-track{ background:color-mix(in srgb, var(--accent) 70%, var(--bg-1)); border-color:var(--accent); }
-  .look-switch[aria-checked="true"] .look-switch-track::after{ left:18px; background:var(--bg-1); }
-  .look-switch:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; border-radius:10px; }
+  .fset-look{ display:flex; flex-direction:column; padding:2px 2px 6px; }
+  /* Frost everything and Solid everything, one pill. */
+  .fset-look > .fset-look-pill{ align-self:center; border-radius:999px; }
+  .fset-look-pill > .bar-check{ padding:5px 14px; font-size:.78rem; }
   .fmap-win .lap-key-head > h2{ text-align:center; }
   .fset-title-curve{ font-style:italic; }
   .fmap-win-body{ display:flex; flex-direction:column; align-items:flex-start; gap:8px; text-align:center; min-height:0; overflow:auto; padding:2px 2px 4px; }
@@ -3795,7 +3789,7 @@
         <section class="curve-plot fmap-win" id="fset-win-0" data-side="0" aria-labelledby="fset-title-0" hidden>
           <div class="lap-key-head"><h2 id="fset-title-0"></h2><button type="button" class="fs-win-btn lap-key-min is-close" id="fset-close-0" title="Close" aria-label="Close" data-i18n-title="cyclicGroups.dhClose" data-i18n-aria-label="cyclicGroups.dhClose"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="3" x2="9" y2="9"/><line x1="9" y1="3" x2="3" y2="9"/></svg></button></div>
           <div class="fset-tabs bar-seg" id="fset-tabs-0" role="tablist"><button type="button" class="bar-check" id="fset-tab-look" role="tab" aria-controls="fset-look-0" data-tab="look" data-i18n="cyclicGroups.fsetTabLook">Look and feel</button><button type="button" class="bar-check" id="fset-tab-formula" role="tab" data-tab="formula" data-i18n="cyclicGroups.fsetTabFormula">Formula settings</button></div>
-          <div class="fset-look" id="fset-look-0" role="tabpanel" aria-labelledby="fset-tab-look"><div class="fset-look-row"><span id="all-solid-label" data-i18n="cyclicGroups.allSolid">Keep every control, window and card solid</span><button type="button" class="look-switch" id="all-solid" role="switch" aria-checked="false" aria-labelledby="all-solid-label"><span class="look-switch-track" aria-hidden="true"></span></button></div><div class="fset-look-row"><span id="all-frost-label" data-i18n="cyclicGroups.allFrost">Keep every control, window and card frosted</span><button type="button" class="look-switch" id="all-frost" role="switch" aria-checked="false" aria-labelledby="all-frost-label"><span class="look-switch-track" aria-hidden="true"></span></button></div></div>
+          <div class="fset-look" id="fset-look-0" role="tabpanel" aria-labelledby="fset-tab-look"><div class="bar-seg is-pair fset-look-pill" role="group"><button type="button" class="bar-check" id="all-frost" aria-pressed="false" data-i18n="cyclicGroups.allFrost">Frost everything</button><button type="button" class="bar-check" id="all-solid" aria-pressed="false" data-i18n="cyclicGroups.allSolid">Solid everything</button></div></div>
           <div class="fset-grid-slot" id="fset-grid-0"></div>
           <div class="fset-level" id="fset-level-0"></div>
           <div class="fmap-win-body" id="fset-body-0"></div>
@@ -10544,8 +10538,8 @@ function syncFsetTabs(){
     b.setAttribute('aria-selected', on ? 'true' : 'false');
     b.tabIndex = on ? 0 : -1;
   });
-  $('all-solid').setAttribute('aria-checked', state.allLook === 'solid' ? 'true' : 'false');
-  $('all-frost').setAttribute('aria-checked', state.allLook === 'frost' ? 'true' : 'false');
+  $('all-solid').setAttribute('aria-pressed', state.allLook === 'solid' ? 'true' : 'false');
+  $('all-frost').setAttribute('aria-pressed', state.allLook === 'frost' ? 'true' : 'false');
 }
 // The names the window's column dropdowns offer (fsetNamePick): value,
 // name, the kind of name to its right and, for the Size column, a tooltip.
@@ -10729,13 +10723,13 @@ function toggleSolid(el){
   syncSolidWins();
   if (drawn) mirrorToUrl(drawn.G);
 }
-// The settings window's Look and feel switches, Keep … solid and, under it,
-// Keep … frosted (state.allLook 'solid' or 'frost', one at most): on, every
+// The settings window's Look and feel pill, Frost everything and Solid
+// everything (state.allLook 'frost' or 'solid', one at most): pressed, every
 // window, the control rows and every card take that look (a window, frosted
 // already, is kept so by not being kept solid), what each was set to kept
-// aside (allLookBefore) and given back when the switch is turned off.
-// Going from one switch to the other keeps what was set before either. The
-// pane follows.
+// aside (allLookBefore) and given back when the pressed half is pressed
+// again. Going from one half to the other keeps what was set before either.
+// The pane follows.
 var allLookBefore = null;
 function applyAllLook(look){
   if (look !== 'solid' && look !== 'frost') look = null;
