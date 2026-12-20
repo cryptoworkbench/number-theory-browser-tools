@@ -5339,10 +5339,11 @@ function drawInner(ring, walk, cls, scale, sense, place, box, beadR, m, width, r
 }
 
 // A raw number's turn at angle to on the wheel, reading outward as the
-// wheel's own figure there does: upright where it stands, or, given turn
-// (see comboNumTurn), as it stands with the identity at the top, then
-// turned with the ring.
+// wheel's own figure there does: upright where it stands, or, with Keep the
+// numbers readable at every turn off, its top away from the centre (see
+// drawRingWheelCells).
 function rawNumRot(to, turn){
+  if (!ringWheelUpright) return to;
   turn = turn || 0;
   var mid = (to - turn) % 360;
   if (mid < 0) mid += 360;
@@ -12127,7 +12128,8 @@ function toggleRingWheel(){
 // Keep the numbers readable at every turn: on, every turn of the ring draws
 // the wheel afresh, each number turned upright where it now stands; off (the
 // default), the wheel is drawn once and turns with the ring, its numbers
-// left as they were drawn, and a turn reuses it rather than drawing it
+// left as they were drawn, each with its top away from the centre, and a
+// turn reuses it rather than drawing it
 // again (see drawRingWheel). A link's wheelupright=1 or 0 says it for this
 // load, ahead of storage.
 var RING_WHEEL_UPRIGHT_KEY = 'finite-fields-ring-wheel-upright';
@@ -12620,7 +12622,10 @@ function drawRingWheel(g, G, place, m, box, beadR){
   placeWheelMod(g);
 }
 // The wheel's bands, rings, wedge edges and numbers, each number turned
-// upright where it stands in g.
+// upright where it stands in g; with Keep the numbers readable at every
+// turn off, each with its top away from the centre all the way round, as a
+// number line wrapped round the ring, with no seam where the lower half
+// turns over, so the wheel reads the same however the ring has turned.
 function drawRingWheelCells(g, G, place, m, box, R0, ring, depth, outer, wedge){
   var N = G.n, k;
   for (k = 0; k < depth; k += 2) g.appendChild(svgEl('circle', { 'class': 'dhc-wheel-band', cx: box.cx, cy: box.cy, r: num(R0 + (k + 0.5) * ring), 'stroke-width': num(ring) }));
@@ -12638,7 +12643,7 @@ function drawRingWheelCells(g, G, place, m, box, R0, ring, depth, outer, wedge){
     // laid where that turn carries it to its place: turned about its own
     // place, every number was a transform of its own, and the thousands of
     // them made each frame's layering of the page cost as many pieces.
-    var rot = uprightAngle(mid);
+    var rot = ringWheelUpright ? uprightAngle(mid) : mid;
     var nums = g.appendChild(svgEl('g', { 'class': 'dhc-wheel-nums', transform: 'rotate(' + num(rot) + ' ' + box.cx + ' ' + box.cy + ')' }));
     for (var j = 0; j < depth; j++){
       var q = polar(box.cx, box.cy, R0 + (j + 0.5) * ring, mid - rot);
