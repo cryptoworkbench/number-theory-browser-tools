@@ -1424,6 +1424,7 @@
       fsetTabLook: 'Look and feel',
       fsetTabFormula: 'Formula settings',
       allSolid: 'Keep every control, window and card solid',
+      allFrost: 'Keep every control, window and card frosted',
       fsetMenu: 'Formula settings',
       fsetKeys: 'Ctrl + s',
       fsetTabMap: 'Map',
