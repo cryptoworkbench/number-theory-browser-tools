@@ -1258,6 +1258,7 @@
       fsFit: 'Fit {name} to its contents',
       keepTopLabel: 'Keep on top',
       keepTopId: 'Keep identity element on top',
+      keepTopIdShort: 'Keep {e} on top',
       keepTopOff: 'Keep nothing on top',
       keepTopGen: 'Keep G on top',
       subEnterInverse: 'Hit enter to switch to inverse',
