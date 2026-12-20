@@ -2807,7 +2807,7 @@
   .iso-pane > iframe.is-loaded{ visibility:visible; }
   .iso-pane > iframe.is-loaded{ transition:filter .45s ease, opacity .45s ease; }
   .iso-pane > iframe.is-blurred{ filter:blur(8px); opacity:.6; }
-  /* The pane's frame reaches on down behind the rows under both rings, to
+  /* The pane's frame reaches on down behind the rows under both rings and
      the bottom bar (--pane-foot, measured by syncPaneFoot), and the pane
      keeps that much room empty at its foot, so its ring, zoomed, grows
      down behind those rows as this ring's does; the rows stay on top. */
@@ -3389,8 +3389,9 @@
   /* The bar's own look ('bar' in CARD_KINDS, from its right click): kept
      neither solid nor frosted, over the congruence wheel or a zoomed ring it
      is a card as the expression slider's is there, see-through at rest and
-     frosted while the pointer is over it (is-bar-hot, from the pointer's
-     place, as the bar lets the pointer through); kept solid, opaque; kept
+     frosted while the pointer is over it or its buttons (is-bar-hot, from
+     the pointer's place). It takes the pointer itself, before the pane's
+     frame, which reaches on down under it; kept solid, opaque; kept
      frosted, frosted at rest too. */
   :root:not(.is-isopane):not(.is-card-bar-solid, .is-card-bar-frost) .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring) > .ring-bar{ background:color-mix(in srgb, var(--text) 6%, transparent); -webkit-backdrop-filter:blur(0px); backdrop-filter:blur(0px); transition:background .15s, backdrop-filter .18s; }
   :root:not(.is-isopane):not(.is-card-bar-solid, .is-card-bar-frost) .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring).is-bar-hot > .ring-bar{ background:linear-gradient(var(--panel), var(--panel)), color-mix(in srgb, var(--panel) 55%, transparent); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
@@ -3497,7 +3498,7 @@
   :root:not(.is-isopane) .fs-win-body.is-ring:not(:has(> :is(#legend-panel.is-shown, #legend-panel-pane:not([hidden]), .genexp-info:not([hidden])))) > .ring-split:not([hidden]) #subgroups-list-panel::before{ border-bottom-width:0; }
   /* So does the element expression table's, while no colour key lies under it; above one, the two banners share an edge. */
   :root:not(.is-isopane) .fs-win-body.is-ring:not(:has(> :is(#legend-panel, #legend-panel-pane).is-shown)) > .genexp-info.is-on-ring::before{ bottom:-8px; box-shadow:inset 0 1px 0 var(--panel-border); }
-  :root:not(.is-isopane) .fs-win-body.is-ring > .ring-bar{ display:block; position:absolute; z-index:4; left:0; right:0; bottom:0; height:var(--ring-bar-h); box-sizing:border-box; background:var(--bg-1); border-top:1px solid var(--panel-border); pointer-events:none; }
+  :root:not(.is-isopane) .fs-win-body.is-ring > .ring-bar{ display:block; position:absolute; z-index:4; left:0; right:0; bottom:0; height:var(--ring-bar-h); box-sizing:border-box; background:var(--bg-1); border-top:1px solid var(--panel-border); }
   /* Each group's minimized windows in the bar, as tasks: the ring's
      group's at the bar's left end, the pane's right of its middle. */
   .bar-formulas{ display:none; }
@@ -16460,7 +16461,7 @@ document.addEventListener('contextmenu', function(e){
   if (winCtxEl.hidden) winCtxReturn = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
   showCtxAt(winCtxEl, x, y);
 }, true);
-// Whether a point lies on the bottom bar, which lets the pointer through.
+// Whether a point lies on the bottom bar, its buttons included.
 function inRingBar(x, y){
   var bar = $('ring-bar');
   if (!bar || !bar.offsetParent) return false;
@@ -27312,14 +27313,15 @@ function isoSelNow(){
   return { k: k, follow: state.genFollow && k >= 0, beads: state.genBeads && k >= 0 && !state.genFollow };
 }
 var isoSharedSent = null;
-// How far below the pane's place the rows under both rings reach, down to
-// the bottom bar: the pane's frame reaches that far too (see --pane-foot),
+// How far below the pane's place the rows under both rings reach, down
+// through the bottom bar, which shows the pane's wheel through it as it does
+// this ring's: the pane's frame reaches that far too (see --pane-foot),
 // the pane told it with the shared settings to keep that room at its foot.
 var paneFoot = 0;
 function syncPaneFoot(){
   if (IS_ISOPANE || isoPaneEl.hidden) return;
   var body = isoPaneEl.parentNode, bar = $('ring-bar');
-  var low = bar && bar.offsetParent ? boxOf(bar).top
+  var low = bar && bar.offsetParent ? boxOf(bar).bottom
     : boxOf(body).bottom - parseFloat(getComputedStyle(body).paddingBottom);
   var px = Math.max(0, Math.round(low - boxOf(isoPaneEl).bottom));
   if (px === paneFoot) return false;
