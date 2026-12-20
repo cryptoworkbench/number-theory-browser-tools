@@ -3291,6 +3291,12 @@
   .is-iso-two-legends .fs-win-body.is-ring > #legend-panel.is-on-ring::before{ inset-inline-end:-7px; }
   .is-iso-two-legends .fs-win-body.is-ring > #legend-panel-pane.is-on-ring::before{ inset-inline-start:-7px; }
   .fs-win-body.is-ring > :is(#legend-panel, #legend-panel-pane).is-on-ring:is(:hover, :focus-within)::before, .fs-win-body.is-ring:is(.has-zoomed-ring, svg.ring-svg.is-zoomed) > :is(#legend-panel, #legend-panel-pane).is-on-ring:is(:hover, :focus-within)::before{ background:linear-gradient(var(--panel), var(--panel)), color-mix(in srgb, var(--panel) 55%, transparent); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
+  /* Kept solid or kept frosted (its right-click menu, state.cardLooks
+     'legend'): its card so at rest too, and also wherever the congruence
+     wheel or a zoomed ring runs on under it. */
+  :root:root:is(.is-card-legend-solid, .is-card-legend-frost) .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > :is(#legend-panel, #legend-panel-pane)::before{ content:''; position:absolute; inset:0 0 -6px; z-index:-1; pointer-events:none; box-shadow:inset 0 1px 0 var(--panel-border), inset 0 -1px 0 var(--panel-border); }
+  :root:root.is-card-legend-solid .fs-win-body.is-ring > :is(#legend-panel, #legend-panel-pane).is-on-ring::before, :root:root.is-card-legend-solid .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > :is(#legend-panel, #legend-panel-pane)::before{ background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none; }
+  :root:root.is-card-legend-frost .fs-win-body.is-ring > :is(#legend-panel, #legend-panel-pane).is-on-ring::before, :root:root.is-card-legend-frost .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > :is(#legend-panel, #legend-panel-pane)::before{ background:linear-gradient(var(--panel), var(--panel)), color-mix(in srgb, var(--panel) 55%, transparent); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
   /* At any zoom the arrow key, like the main view's formula card, takes
      the panel's ground and edge while it lies over the ring's drawing, and
      there frosts under the pointer, its grays in the text's full colour. */
@@ -16309,8 +16315,9 @@ exprSlotEl.parentNode.addEventListener('contextmenu', function(e){
 // already, offers Keep solid alone, from the ring's own menus. Locked, a ∗ b
 // worked in both groups at once ('iso', on the line between the rings)
 // offers both on its own right click. The main area's formulas ('fml')
-// offer both from their own menu, above Hide.
-var CARD_KINDS = ['clu', 'side', 'spin', 'key', 'lines', 'iso', 'fml'];
+// offer both from their own menu, above Hide. The element colour key
+// ('legend', the pane's beside it too) offers both on its right click.
+var CARD_KINDS = ['clu', 'side', 'spin', 'key', 'lines', 'iso', 'fml', 'legend'];
 function syncCardLooks(){
   var c = document.documentElement.classList;
   CARD_KINDS.forEach(function(k){
@@ -16368,6 +16375,24 @@ document.addEventListener('contextmenu', function(e){
   if (winCtxEl.hidden) winCtxReturn = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
   showCtxAt(winCtxEl, x, y);
 }, true);
+// The element colour key's right click (its controls keep their own):
+// Keep solid, then Keep frosted, one at most, for the key's card.
+['legend-panel', 'legend-panel-pane'].forEach(function(id){
+  $(id).addEventListener('contextmenu', function(e){
+    if (IS_MOBILE || e.defaultPrevented || !(e.target instanceof Element) || e.target.closest(PANE_BTN_CTLS)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var x = ptX(e), y = ptY(e);
+    winCtxEl.replaceChildren.apply(winCtxEl, ['solid', 'frost'].map(function(look){
+      return menuTick('menuitemcheckbox', translate(look === 'frost' ? 'cyclicGroups.winKeepFrosted' : 'cyclicGroups.winKeepSolid'), state.cardLooks.legend === look, function(){
+        closeWinCtx();
+        setCardLook('legend', state.cardLooks.legend === look ? null : look);
+      });
+    }));
+    if (winCtxEl.hidden) winCtxReturn = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    showCtxAt(winCtxEl, x, y);
+  });
+});
 // Merged, the two rings' subgroup rows are one row: the pointer over it in
 // either ring frosts it in both, each ring telling the other ('genhot').
 // The row the ring's body gives the subgroup row, or null off it.
