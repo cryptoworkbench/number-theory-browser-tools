@@ -3009,6 +3009,10 @@
   .ring-ctx-keys{ margin-inline-start:auto; padding-inline-start:24px; box-sizing:content-box; min-width:4.2em; text-align:start; color:var(--text-dim); font-size:.85em; white-space:nowrap; }
   .fs-menu-item.is-tick-end > .ring-ctx-keys + .sub-ctx-tick{ margin-inline-start:8px; }
   .sub-ctx-tick.is-spacer{ visibility:hidden; }
+  /* The Congruence wheel item: its shortcut in line with the others', its tick between the
+     shortcut and its arrow, the arrow where the other items' arrows are. */
+  .fs-menu-item.is-tick-end.ring-ctx-wheel > .ring-ctx-keys + .sub-ctx-tick:not(:last-child){ margin-inline-start:-6.8px; }
+  .ring-ctx-wheel > .sub-ctx-tick + .ring-ctx-more{ margin-inline-start:0; padding-inline-start:0; }
   /* On a desktop those switches live in that menu, not among the panel's
      controls. */
   :root:not(.is-mobile) #subgroups-list-panel .sub-ctls .check{ display:none; }
@@ -11869,6 +11873,14 @@ function syncWheelCtx(on){
   var item = it.item;
   item.replaceChild(wheelMark(), it.mark);
   item.classList.add('ring-ctx-wheel');
+  // Its shortcut, Ctrl + W, in line with the other items' shortcuts, then
+  // a tick while the wheel is on, between the shortcut and the arrow.
+  ringCtxKeys(item, 'cyclicGroups.ringWheelKeys', false);
+  item.classList.add('is-tick-end');
+  var shown = item.appendChild(svgEl('svg', { viewBox: '0 0 16 16', 'class': 'sub-ctx-tick' + (ringWheelOn ? '' : ' is-spacer'), 'aria-hidden': 'true', focusable: 'false' }));
+  shown.appendChild(svgEl('path', { d: 'M3 8.5 6.5 12 13 4.5' }));
+  var arrow = item.querySelector(':scope > .ring-ctx-more');
+  if (arrow) item.appendChild(arrow);
   ringCtxEl.insertBefore(item, ringCtxItems[0].item);
   if (!fits){
     item.setAttribute('aria-disabled', 'true');
@@ -11882,17 +11894,9 @@ function syncWheelCtx(on){
     item.setAttribute('aria-expanded', 'true');
     ringCopyEl.hidden = false;
     ringCopyEl.setAttribute('aria-label', item.children[1].textContent);
-    // keys: its keyboard shortcut's key, shown at the right edge, before the tick.
-    var tick = function(key, now, run, keys){
+    var tick = function(key, now, run){
       var t = menuTick('menuitemcheckbox', translate(key, { n: drawn.G.n }), now, function(){ setRingCtx(false); run(); });
       t.classList.add('is-tick-end');
-      if (keys){
-        var hint = t.appendChild(document.createElement('span'));
-        hint.className = 'ring-ctx-keys';
-        hint.setAttribute('aria-hidden', 'true');
-        hint.setAttribute('data-i18n', keys);
-        hint.textContent = translate(keys);
-      }
       t.appendChild(t.firstChild);
       return t;
     };
@@ -11902,7 +11906,7 @@ function syncWheelCtx(on){
       sep.setAttribute('role', 'separator');
       return sep;
     };
-    var rows = [tick('cyclicGroups.ringWheelShow', ringWheelOn, toggleRingWheel, 'cyclicGroups.ringWheelKeys')];
+    var rows = [tick('cyclicGroups.ringWheelShow', ringWheelOn, toggleRingWheel)];
     if (ringWheelShown(drawn.G)){
       rows.push(tick('cyclicGroups.ringWheelUpright', ringWheelUpright, toggleRingWheelUpright), tick('cyclicGroups.ringWheelModUpright', ringWheelModUpright, toggleRingWheelModUpright), rule(), wheelThickRow());
     }
