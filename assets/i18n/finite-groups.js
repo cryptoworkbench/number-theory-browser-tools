@@ -1420,6 +1420,7 @@
       fmapWinOrder: 'Subgroup size',
       fmapWinIndex: 'Index',
       fsetWinTitleGroup: '{group} formula settings',
+      fsetWinTitleShared: 'Subgroup formula settings',
       fsetMenu: 'Formula settings',
       fsetKeys: 'Ctrl + s',
       fsetTabMap: 'Map',

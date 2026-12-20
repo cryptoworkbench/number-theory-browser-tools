@@ -1174,6 +1174,9 @@
   .fset-gen{ display:flex; flex-direction:column; align-items:flex-start; gap:4px; max-width:100%; }
   .fset-gen .lb-intro{ max-width:300px; text-align:center; align-self:center; }
   .fset-gen .lb-row{ justify-content:flex-start; align-items:flex-start; }
+  /* Beside a pane, each group's generator control under its group's name. */
+  .fset-gen-group{ margin:0; font-size:.85rem; font-weight:600; color:var(--text-dim); }
+  .fset-pane-gen:empty{ display:none; }
   .fset-gen .lb-list{ display:grid; grid-template-columns:repeat(var(--lb-cols, 1), max-content); overflow:visible; }
   /* Each slider's title over it, in the window. */
   .fsl-name{ font-size:.7rem; line-height:1.2; color:var(--text-dim); text-align:center; margin:0 0 1px; }
@@ -3402,12 +3405,12 @@
   .bar-formulas{ display:none; }
   :root:not(.is-isopane) .fs-win-body.is-ring > .bar-formulas:not(:empty){ display:flex; position:absolute; z-index:5; bottom:6px; left:6px; align-items:center; gap:6px; }
   :root:not(.is-isopane) .fs-win-body.is-ring > .bar-formulas.is-right{ left:calc(50% + 34px); }
-  /* In locked iso mode, a pill-shaped holder round the complexity slider,
-     8px of room either side of it, holds the minimized windows belonging
-     to both groups alike (the merged Cayley table, the merged subgroups
-     window) right of the slider, widening with each; the pane's tasks then
-     start past its right end (--bar-shared-w, its width, set by
-     syncBarFormulas). */
+  /* A pill-shaped holder round the complexity slider, 8px of room either
+     side of it, holds the minimized windows belonging to both groups alike
+     right of the slider, widening with each: beside a pane the formula
+     settings, and in locked iso mode the merged Cayley table and the merged
+     subgroups window. The pane's tasks start past its right end
+     (--bar-shared-w, its width, set by syncBarFormulas). */
   .bar-shared{ display:none; }
   :root:not(.is-isopane) .fs-win-body.is-ring > .bar-shared:not([hidden]){ display:flex; align-items:center; position:absolute; z-index:5; bottom:3px; left:calc(50% - 30px); height:30px; box-sizing:border-box; padding:0 7px 0 51px; border:1px solid var(--panel-border); border-radius:999px; pointer-events:none; }
   .bar-shared-tasks{ display:flex; align-items:center; gap:6px; pointer-events:auto; }
@@ -3773,6 +3776,7 @@
           <div class="fset-grid-slot" id="fset-grid-0"></div>
           <div class="fset-level" id="fset-level-0"></div>
           <div class="fmap-win-body" id="fset-body-0"></div>
+          <div class="fmap-win-body fset-pane-gen" id="fset-pane-0"></div>
         </section>
         <section class="curve-plot fmap-win" id="fset-win-1" data-side="1" aria-labelledby="fset-title-1" hidden>
           <div class="lap-key-head"><h2 id="fset-title-1"></h2><button type="button" class="fs-win-btn lap-key-min is-close" id="fset-close-1" title="Close" aria-label="Close" data-i18n-title="cyclicGroups.dhClose" data-i18n-aria-label="cyclicGroups.dhClose"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="3" x2="9" y2="9"/><line x1="9" y1="3" x2="3" y2="9"/></svg></button></div>
@@ -7149,14 +7153,13 @@ function syncBarFormulas(){
     if (!G) return;
     barPlotTasks(i, G).forEach(function(task){ box.appendChild(task); });
   });
-  var holder = $('bar-shared'), shared = $('bar-formulas-m'), on = barSharedOn();
+  var holder = $('bar-shared'), shared = $('bar-formulas-m'), on = !IS_ISOPANE && !!drawn;
   shared.replaceChildren();
   holder.hidden = !on;
   if (on){
     barSharedTasks(drawn.G).forEach(function(task){ shared.appendChild(task); });
     holder.parentNode.style.setProperty('--bar-shared-w', holder.offsetWidth + 'px');
   }
-  if (!IS_ISOPANE && fillFsetWin(1)) placeFsetWin(1);
 }
 // A minimized plot, as a task in the bar: the curve's, named by its
 // curve, and the polygon's, named by its N; a click opens it again.
@@ -7165,12 +7168,17 @@ var isoPanePlotMin = false, isoPanePolyMin = false, isoPaneCayleyMin = false, is
 function barSharedOn(){
   return !IS_ISOPANE && !IS_MOBILE && !!drawn && !isoPaneEl.hidden && isoLinked();
 }
-// The minimized windows of both groups alike: the merged Cayley table and
-// the merged subgroups window.
+// The minimized windows of both groups alike: beside a pane the formula
+// settings, and in locked iso mode the merged Cayley table and the merged
+// subgroups window.
 function cayleyShared(){ return barSharedOn() && cayleyMerged(); }
 function subShared(){ return barSharedOn() && rowsMerged(); }
 function barSharedTasks(G){
   var tasks = [];
+  if (fsetShared() && !fsetShownNow(0) && fmapUsed().length === 0 && paneFmapUsed().length === 0){
+    var fsetName = translate('cyclicGroups.fsetWinTitleShared');
+    tasks.push(barTask(fsetName, fsetName, 'fset', function(){ openFset(0); }));
+  }
   if (cayleyShared() && cayleyAvail(G) && !cayleyOpen){
     tasks.push(barTask(translate('cyclicGroups.cayleyShow'), translate('cyclicGroups.cayleyTask', { group: G.label }), 'cayley', function(){ openCayley(); blinkLinked(cayleyEl); }));
   }
@@ -7189,7 +7197,7 @@ function barPlotTasks(i, G){
   // While no formula of the group shows anywhere, its formula settings
   // window, minimized, waits here as a task, to be opened again: first,
   // at the left of the group's place, where its formulas button used to be.
-  if (!IS_MOBILE && !fsetShownNow(i) && (i === 0 ? fmapUsed() : paneFmapUsed()).length === 0){
+  if (!IS_MOBILE && i === 0 && !fsetShared() && !fsetShownNow(0) && fmapUsed().length === 0){
     var fsetName = translate('cyclicGroups.fsetWinTitleGroup', { group: G.label });
     tasks.push(barTask(fsetName, fsetName, 'fset', function(){ openFset(i); }));
   }
@@ -7484,7 +7492,7 @@ function buildSubFormula(G){
   if (!state.noSub) settleMaps(G);
   // A pane tells the ring holding it its h, which its group's settings there work with.
   if (IS_ISOPANE && paneHSent !== state.gen){ paneHSent = state.gen; tellHost({ isopane: 'paneh', value: state.gen }); }
-  if (!IS_ISOPANE) settlePaneSkip();
+  if (!IS_ISOPANE){ shareFsetSettings(); settlePaneSkip(); }
   var spawned = fillFsetWins();
   if (state.noSub){ showRowFormula(G); return; }
   var box = null;
@@ -10467,17 +10475,20 @@ function forceFslSls(G, f, kind, row, reach){
 // beside the formulas and shows the map, opened from the menus, under them.
 // state.fsetOpen says which windows are open.
 function fmapInline(){ return IS_MOBILE; }
+// There is one window: the ring's, beside a pane the two groups' alike
+// (fsetShared), Subgroup formula settings; the pane's menus open it too.
 function setFsetOpen(i, on){
   if (IS_ISOPANE){ if (on) tellHost({ isopane: 'fsetopen' }); return; }
-  state.fsetOpen[i] = on;
+  state.fsetOpen = [on, false];
   if (!drawn) return;
   syncSubFormula(drawn.G);
   mirrorToUrl(drawn.G);
 }
-function fsetShownNow(i){ return !IS_ISOPANE && !!state.fsetOpen[i]; }
+function fsetShownNow(i){ return !IS_ISOPANE && !!state.fsetOpen[0]; }
+function fsetShared(){ return !IS_ISOPANE && !IS_MOBILE && !!barGroup(1); }
 function openFset(i){
-  setFsetOpen(i, true);
-  if (!IS_MOBILE && !IS_ISOPANE) blinkLinked(FSET[i].el);
+  setFsetOpen(0, true);
+  if (!IS_MOBILE && !IS_ISOPANE) blinkLinked(FSET[0].el);
 }
 function toggleFset(i){
   if (fsetShownNow(i)) setFsetOpen(i, false);
@@ -10697,10 +10708,12 @@ function fsetTitleSub(i, G, groupName){
 // Both windows filled; returns the ones that have just come up.
 function fillFsetWins(){ return [0, 1].filter(fillFsetWin); }
 function fillFsetWin(i){
-  var w = FSET[i], G = IS_MOBILE || IS_ISOPANE ? null : barGroup(i);
-  var avail = !!G && !!state.fsetOpen[i];
+  var w = FSET[i], G = IS_MOBILE || IS_ISOPANE || i ? null : barGroup(0);
+  var avail = !!G && !!state.fsetOpen[0];
+  var shared = avail && fsetShared(), H = shared ? barGroup(1) : null, paneGen = $('fset-pane-' + i);
   w.grid.replaceChildren();
   w.body.replaceChildren();
+  if (paneGen) paneGen.replaceChildren();
   if (avail){
     // A curve named by its equation is set in italic, so the equation stays
     // apart from the title's upright words.
@@ -10710,19 +10723,26 @@ function fillFsetWin(i){
       groupName.className = 'fset-title-curve';
       groupName.textContent = curveName(G);
     }
-    translateInto(w.title, 'cyclicGroups.fsetWinTitleGroup', { group: fsetTitleSub(i, G, groupName) });
+    if (shared) w.title.textContent = translate('cyclicGroups.fsetWinTitleShared');
+    else translateInto(w.title, 'cyclicGroups.fsetWinTitleGroup', { group: fsetTitleSub(i, G, groupName) });
     w.grid.appendChild(fsetGrid(i));
     // The panel, while a formula of a group with maps shows.
-    var shown = (i === 0 ? fmapUsed() : paneFmapUsed()).length > 0;
+    var shown = fmapUsed().length > 0 || (shared && paneFmapUsed().length > 0);
     var panel = hasSliders(G) && shown;
     // The complexity slider, while a formula shows somewhere.
     $('fset-level-' + i).hidden = !shown;
     if (panel){
-      if (i === 0) fillFsetPanel(w, G);
-      else fillPanePanel(w, G);
+      fillFsetPanel(w, G);
       if (w.split) splitFsetPanel(w, G);
     }
     w.body.classList.toggle('is-split', panel && w.split);
+    // Beside a pane, under the ring's group's generator control, the
+    // pane's group's, each under its group's name.
+    if (shared){
+      var own = w.body.querySelector(':scope > .fset-gen, .fset-split-main > .fset-gen');
+      if (own) own.insertBefore(fsetGenGroup(G), own.firstChild);
+      if (hasSliders(H) && shown) fillPaneGen(paneGen, H);
+    }
     syncFsetCloseBtn(i, G);
     if (w.focus){
       var back = w.grid.querySelector(w.focus) || w.body.querySelector(w.focus);
@@ -10738,7 +10758,7 @@ function fillFsetWin(i){
 // closing it leaves it waiting in the bottom bar, so it minimizes (its
 // icon a dash); while one shows, it closes (a cross).
 function syncFsetCloseBtn(i, G){
-  var btn = $('fset-close-' + i), min = (i === 0 ? fmapUsed() : paneFmapUsed()).length === 0;
+  var btn = $('fset-close-' + i), min = fmapUsed().length === 0 && !(fsetShared() && paneFmapUsed().length > 0);
   btn.classList.toggle('is-close', !min);
   var tip = translate(min ? 'cyclicGroups.lapKeyMin' : 'cyclicGroups.dhClose');
   btn.title = tip;
@@ -10895,6 +10915,45 @@ function fillPanePanel(w, H){
   ctl.appendChild(boxedBaseRow(paneLogBaseRow(H, h, skipped)));
   w.body.appendChild(ctl);
 }
+// The pane's group's generator control in the shared window, its other
+// settings being the ring's (shareFsetSettings).
+function fillPaneGen(box, H){
+  if (!logTaken(state.fmapR.order)) return;
+  var skipped = H.mode === 'additive' && formulaLevel() === 1 && fslOf(state.fmapR.order).c === 3;
+  var ctl = document.createElement('div');
+  ctl.className = 'fset-gen';
+  ctl.appendChild(fsetGenGroup(H));
+  ctl.appendChild(boxedBaseRow(paneLogBaseRow(H, paneSelH(H), skipped)));
+  box.appendChild(ctl);
+}
+function fsetGenGroup(G){
+  var p = document.createElement('p');
+  p.className = 'fset-gen-group';
+  p.append(groupNameNode(G));
+  return p;
+}
+// Beside a pane the one window sets both groups' formulas: the pane's
+// group takes the ring's places, forms and Skip logarithm use, and, when
+// its own base cannot reach the form's map position, a base that can
+// (unless its padlock holds it). Its own base stays its own.
+function shareFsetSettings(){
+  if (!fsetShared()) return;
+  var changed = state.subFormulaRowR !== state.subFormulaRow || state.subFormulaRingR !== state.subFormulaRing || state.skipLogR !== state.skipLog
+    || state.fmapR.order !== state.fmap.order || state.fmapR.index !== state.fmap.index;
+  state.subFormulaRowR = state.subFormulaRow;
+  state.subFormulaRingR = state.subFormulaRing;
+  state.skipLogR = state.skipLog;
+  state.fmapR = { order: state.fmap.order, index: state.fmap.index };
+  var H = barGroup(1), node = fmapNode(state.fmapR.order);
+  if ((node === 'abs' || node === 'pos') && hasSliders(H) && !state.logBaseLockR){
+    var h = paneSelH(H);
+    if (!mapReach(H, h, paneMapBase(H))[node]){
+      var fit = H.generators.filter(function(g){ return mapReach(H, h, g)[node]; })[0];
+      if (fit !== undefined){ state.chosenBaseR = fit; changed = true; }
+    }
+  }
+  if (changed) postIsoShared();
+}
 // The pane's generator control: its boxes and its padlock.
 function paneLogBaseRow(H, h, skipped){
   var row = document.createElement('div');
@@ -10953,7 +11012,7 @@ function paneLogBaseRow(H, h, skipped){
 // and alarmLogLock do this ring's).
 var paneFlashTimer = 0;
 function flashPaneBases(H, node){
-  var w = FSET[1], h = paneSelH(H);
+  var w = { body: $('fset-pane-0') }, h = paneSelH(H);
   clearTimeout(paneFlashTimer);
   var boxes = Array.prototype.slice.call(w.body.querySelectorAll('.lb-box'));
   boxes.forEach(function(b){ b.classList.remove('is-flash-ok', 'is-flash-no'); });
@@ -10965,7 +11024,7 @@ function flashPaneBases(H, node){
   }, 1200);
 }
 function paneLockAlarm(kind){
-  var btn = FSET[1].body.querySelector('.lb-lock');
+  var btn = $('fset-pane-0').querySelector('.lb-lock');
   if (!btn) return;
   btn.classList.remove('is-alarm', 'is-nudge');
   void btn.offsetWidth;
@@ -10990,10 +11049,10 @@ function forcePaneNeither(H, node){
   setPaneMap(node);
   // After the window is built anew for the new base.
   paneFlashTimer = setTimeout(function(){
-    var box = FSET[1].body.querySelector('.lb-box[data-g="' + gens[best] + '"]');
+    var box = $('fset-pane-0').querySelector('.lb-box[data-g="' + gens[best] + '"]');
     if (box) box.classList.add('is-flash-ok');
     paneFlashTimer = setTimeout(function(){
-      FSET[1].body.querySelectorAll('.lb-box').forEach(function(b){ b.classList.remove('is-flash-ok'); });
+      $('fset-pane-0').querySelectorAll('.lb-box').forEach(function(b){ b.classList.remove('is-flash-ok'); });
     }, 1200);
   }, 80);
 }
@@ -28115,6 +28174,7 @@ window.addEventListener('message', function(e){
     mirrorPaneToUrl();
   } else if (d.isopane === 'formula-ring' && SUB_FORMULAS.indexOf(d.value) !== -1){
     state.subFormulaRingR = d.value;
+    if (fsetShared()) state.subFormulaRing = d.value;
     barFormulasChanged();
     if (d.blink === true) blinkBarBtn(1);
   } else if (d.isopane === 'fswap' && typeof d.value === 'boolean'){
@@ -28128,6 +28188,7 @@ window.addEventListener('message', function(e){
     if (otherTo) openPaneOther(otherTo);
   } else if (d.isopane === 'fmap' && d.value && FMAP_POS.indexOf(d.value.order) !== -1 && FMAP_POS.indexOf(d.value.index) !== -1){
     state.fmapR = { order: d.value.order, index: d.value.index };
+    if (fsetShared()) state.fmap = { order: d.value.order, index: d.value.index };
     // The pane's complexity is the bottom bar's too.
     var paneC = fslOf(state.fmapR.order).c, paneL = levelOfComplexity(paneC);
     var levelMoved = paneL !== formulaLevel();
@@ -28149,7 +28210,7 @@ window.addEventListener('message', function(e){
   } else if (d.isopane === 'paneh' && Number.isInteger(d.value)){
     // The pane's h, which its group's formula settings work with.
     isoPane.selH = d.value;
-    if (state.fsetOpen[1] && fillFsetWin(1)) placeFsetWin(1);
+    if (state.fsetOpen[0] && fsetShared() && fillFsetWin(0)) placeFsetWin(0);
   } else if (d.isopane === 'reach'){
     var pr = d.reach;
     paneReach = pr && [pr.x, pr.y, pr.r].every(Number.isFinite) ? { x: pr.x, y: pr.y, r: pr.r } : null;
@@ -32005,7 +32066,8 @@ function loadState(query, link){
   state.skipLogR = query.get('skiplogr') === '1';
   // Older links' fmapopen opened windows per formula type: the ring's now.
   var openQ = query.get('fset');
-  state.fsetOpen = [openQ === 'ring' || openQ === 'both' || !!query.get('fmapopen'), openQ === 'pane' || openQ === 'both'];
+  // A link from when the pane's group had a window of its own opens the one.
+  state.fsetOpen = [openQ === 'ring' || openQ === 'both' || openQ === 'pane' || !!query.get('fmapopen'), false];
   state.solidWins = (query.get('solidwin') || '').split(',').filter(function(id){ return solidables().some(function(el){ return el.id === id; }); });
   // Older links' solidrows=1 kept the rows frosted.
   state.rowsLook = ROWS_LOOKS.indexOf(query.get('rows')) !== -1 ? query.get('rows') : query.get('solidrows') === '1' ? 'frost' : null;
