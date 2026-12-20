@@ -1743,6 +1743,9 @@
   /* Ctrl + R: a number to reduce, on the reels' ground (openReduceAsk). */
   .reduce-ask-text{ margin:0; max-width:24em; font-size:1rem; line-height:1.4; text-align:center; color:var(--text); }
   .reduce-ask-row{ display:flex; align-items:center; gap:10px; }
+  /* Asked whether to arrange the beads by 1 before the Bezout search. */
+  .bezout-ask-btns{ display:flex; justify-content:center; gap:10px; }
+  .bezout-ask-btns .action-btn{ min-width:4.5em; }
   /* Its up and down buttons are the modulus field's. */
   .reduce-ask-row .n-spin > input{ width:9em; padding:6px 24px 6px 10px; font:inherit; font-family:var(--font-mono); color:var(--text); background:var(--bg-1); border:1px solid var(--panel-border-strong); border-radius:var(--radius-ctl); -moz-appearance:textfield; appearance:textfield; }
   .reduce-ask-row .n-spin > input:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; }
@@ -12439,25 +12442,24 @@ function syncDhCtx(on, bead){
   });
   ringCtxEl.insertBefore(set.item, head);
   // Calculate Bezout identity: the search for gcd(bead, n) on the wheel
-  // (startBezout), with the beads in sequence and for a bead other than 0;
-  // in ℤ/nℤ under addition only.
+  // (askBezout), for a bead other than 0; in ℤ/nℤ under addition only.
   if (G.mode === 'additive' && !state.ec){
     var bz = ctxItem('menuitem', translate('cyclicGroups.bezoutItem'));
     bz.mark.textContent = '\u2261';
     bz.item.classList.add('ring-ctx-dh');
-    if (!bezoutFits(G) || bead % G.n === 0){
+    if (bead % G.n === 0){
       bz.item.disabled = true;
-      bz.item.title = bezoutFits(G) ? translate('cyclicGroups.bezoutZero') : translate('cyclicGroups.bezoutNoArrange', { last: String(G.n - 1) });
+      bz.item.title = translate('cyclicGroups.bezoutZero');
     }
     bz.item.addEventListener('pointerenter', function(){ setRingCopy(null); });
     bz.item.addEventListener('click', function(){
       setRingCtx(false);
-      if (drawn && drawn.G.els.indexOf(bead) !== -1) startBezout(bead);
+      if (drawn && drawn.G.els.indexOf(bead) !== -1) askBezout(bead);
     });
     ringCtxEl.insertBefore(bz.item, head);
     // In hybrid mode, under it for a unit: Find multiplicative inverse, the
     // same search, its x the inverse. The entry above lights as if clicked,
-    // then the search opens (startBezout's inverse).
+    // then the search opens (askBezout's inverse).
     if (hybridOn(G) && G.n > 1 && gcd(bead % G.n, G.n) === 1){
       var inv = ctxItem('menuitem', translate('cyclicGroups.bezoutInvItem'));
       inv.mark.classList.add('is-inv');
@@ -12471,7 +12473,7 @@ function syncDhCtx(on, bead){
         bz.item.classList.add('is-press');
         setTimeout(function(){
           setRingCtx(false);
-          if (drawn && drawn.G.els.indexOf(bead) !== -1) startBezout(bead, true);
+          if (drawn && drawn.G.els.indexOf(bead) !== -1) askBezout(bead, true);
         }, 280);
       });
       ringCtxEl.insertBefore(inv.item, head);
@@ -14677,9 +14679,10 @@ function modInvIcon(){
 // along the ring (x goes up by one); a run that passes n − 1 goes on in the
 // second ring, and from there the lit cell drops a ring towards the centre
 // (y goes down by one), which takes n off. So on until the lit cell is the
-// one holding gcd(a, n), the destination, tinted from the start. Only with
-// the beads in sequence (arranged by the generator 1 or by n − 1), where
-// consecutive numbers are neighbours on the wheel.
+// one holding gcd(a, n), the destination, tinted from the start. It reads
+// best with the beads in sequence (arranged by the generator 1 or by n − 1,
+// bezoutFits), where consecutive numbers are neighbours on the wheel; in
+// any other arrangement askBezout first offers to switch to 1.
 // bezout: the modulus n, the bead a, d = gcd(a, n), x and y so far, and the
 // run on show, the cells from + 1 … to (unreduced numbers).
 var bezout = null, bezoutRun = 0, bezoutLit = {}, bezoutEl = null;
@@ -14773,7 +14776,7 @@ function stopBezout(){
 // inv: asked as Find multiplicative inverse (a a unit), x the inverse.
 function startBezout(a, inv){
   var G = drawn && drawn.G;
-  if (!G || !bezoutFits(G) || a % G.n === 0) return;
+  if (!G || G.mode !== 'additive' || a % G.n === 0) return;
   stopBezout();
   var b = bezout = { n: G.n, a: a, d: gcd(a, G.n), x: 0, y: 0, from: 0, to: 0, moving: false, done: false, inv: !!inv && gcd(a, G.n) === 1 };
   var run = ++bezoutRun, ms = clamp(Math.round(1400 / a), 30, 160);
@@ -14814,6 +14817,86 @@ function startBezout(a, inv){
   syncBezoutCells();
   bezoutZoomOut();
   later(add, 700);
+}
+// The search asked for from the ring menu: at once with the beads in
+// sequence, otherwise after a question whether to arrange them by 1 first.
+// Yes rearranges and starts the search once the beads have landed; No starts
+// it on the arrangement as it is; Esc or a click beside the card does neither.
+var bezoutAskEl = null, bezoutAsk = null, bezoutAskReturn = null;
+function askBezout(a, inv){
+  var G = drawn && drawn.G;
+  if (!G) return;
+  if (bezoutFits(G)){ startBezout(a, inv); return; }
+  if (!bezoutAskEl){
+    bezoutAskEl = document.createElement('div');
+    bezoutAskEl.className = 'ec-reels bezout-ask';
+    bezoutAskEl.hidden = true;
+    var card = document.createElement('div');
+    card.className = 'ec-reels-card';
+    card.setAttribute('role', 'alertdialog');
+    card.setAttribute('aria-modal', 'true');
+    var text = document.createElement('p');
+    text.className = 'reduce-ask-text';
+    text.id = 'bezout-ask-text';
+    card.setAttribute('aria-labelledby', text.id);
+    var row = document.createElement('div');
+    row.className = 'bezout-ask-btns';
+    var yes = document.createElement('button'), no = document.createElement('button');
+    [yes, no].forEach(function(btn){ btn.type = 'button'; btn.className = 'action-btn'; });
+    yes.addEventListener('click', function(){ answerBezoutAsk(true); });
+    no.addEventListener('click', function(){ answerBezoutAsk(false); });
+    row.append(yes, no);
+    card.append(text, row);
+    bezoutAskEl.appendChild(card);
+    bezoutAsk = { text: text, yes: yes, no: no, a: 0, inv: false };
+    bezoutAskEl.addEventListener('pointerdown', function(e){ if (e.target === bezoutAskEl) closeBezoutAsk(); });
+    bezoutAskEl.addEventListener('keydown', function(e){
+      if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); closeBezoutAsk(); }
+      else if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
+      // The focus stays between the two buttons.
+      else if (e.key === 'Tab'){ e.preventDefault(); (document.activeElement === yes ? no : yes).focus(); }
+    });
+  }
+  bezoutAsk.a = a;
+  bezoutAsk.inv = !!inv;
+  syncBezoutAsk();
+  var host = document.fullscreenElement || document.body;
+  if (bezoutAskEl.parentNode !== host) host.appendChild(bezoutAskEl);
+  if (bezoutAskEl.hidden) bezoutAskReturn = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  bezoutAskEl.hidden = false;
+  bezoutAsk.yes.focus({ preventScroll: true });
+}
+function syncBezoutAsk(){
+  if (!bezoutAsk) return;
+  bezoutAsk.text.textContent = translate('cyclicGroups.bezoutArrangeAsk');
+  bezoutAsk.yes.textContent = translate('cyclicGroups.isoAskYes');
+  bezoutAsk.no.textContent = translate('cyclicGroups.isoAskNo');
+}
+function closeBezoutAsk(){
+  if (!bezoutAskEl || bezoutAskEl.hidden) return;
+  bezoutAskEl.hidden = true;
+  if (bezoutAskReturn && bezoutAskReturn.isConnected) bezoutAskReturn.focus({ preventScroll: true });
+  bezoutAskReturn = null;
+}
+function answerBezoutAsk(arrange){
+  var a = bezoutAsk.a, inv = bezoutAsk.inv;
+  closeBezoutAsk();
+  var G = drawn && drawn.G;
+  if (!G || G.els.indexOf(a) === -1) return;
+  if (!arrange){ startBezout(a, inv); return; }
+  stopBezout();
+  var run = bezoutRun;
+  polyBy = 'arrange';
+  rearrange(function(){ state.bygen = true; state.arrangeGen = 1; render(); });
+  // Once the beads have landed and faded in, the search starts.
+  var go = function(){
+    if (run !== bezoutRun) return;
+    if (arranging){ requestAnimationFrame(go); return; }
+    setTimeout(function(){
+      if (run === bezoutRun && drawn && drawn.G.els.indexOf(a) !== -1) startBezout(a, inv);
+    }, ARRANGE_FADE_MS + 50);
+  };
+  requestAnimationFrame(go);
 }
 // The search runs over the wheel's first two rings: the ring zooms out, if
 // it must, until both lie whole in the main area, below the control rows
@@ -31703,7 +31786,7 @@ exportBtnEl.addEventListener('click', exportRingPng);
 // Re-renders every JS-owned piece of text from the current state; no state
 // changes, so the generator choice, the layers and the typed n survive a
 // language switch.
-onLangChange(function(){ render(); syncSubBtns(); syncAutoRotate(); syncDirToggle(); postLookAll(); syncIsoPaneLabels(); if (IS_ISOPANE) drawSideLock(paneExprCoupled); });
+onLangChange(function(){ render(); syncBezoutAsk(); syncSubBtns(); syncAutoRotate(); syncDirToggle(); postLookAll(); syncIsoPaneLabels(); if (IS_ISOPANE) drawSideLock(paneExprCoupled); });
 
 // The browser tab names the group shown, so tabs opened from the
 // isomorphism links tell apart. NT.i18n rewrites <title> from its

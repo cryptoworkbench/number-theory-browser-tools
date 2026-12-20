@@ -1335,7 +1335,7 @@
       genSwitch: 'Show the subgroup',
       unitsSwitch: 'Hybrid mode: study the additive and multiplicative group with this modulus at the same time. The units (members of the multiplicative group) get marked by a red halo.',
       bezoutItem: 'Calculate Bezout identity',
-      bezoutNoArrange: 'Only with the beads in sequence: arranged by the generator 1 or by {last}',
+      bezoutArrangeAsk: 'This animation is most intuitive when the elements are arranged by the additive generator 1 or \u22121. Switch to one of these?',
       bezoutZero: 'Adding 0 never leaves 0, so there is nothing to search for',
       bezoutHead: 'Bezout identity: x · {a} + y · {n} = gcd({a}, {n})',
       bezoutHeadInv: 'Bezout identity: x · {a} + y · {n} = gcd({a}, {n}) (for multiplicative inverse)',
