@@ -3012,6 +3012,7 @@
   /* The Congruence wheel item: its shortcut, then its tick, then its arrow in a slot of its own,
      where the other items' arrows are. Every other tick in the ring menu keeps that slot free
      after it, so all the ticks, and the shortcuts before them, line up with the wheel's. */
+  .ring-ctx-more.is-off{ visibility:hidden; }
   .ring-ctx-wheel > .sub-ctx-tick + .ring-ctx-more{ flex:none; width:6px; margin-inline-start:0; padding-inline-start:0; text-align:end; }
   #ring-ctx > .fs-menu-item > .sub-ctx-tick:last-child{ margin-inline-end:16px; }
   /* On a desktop those switches live in that menu, not among the panel's
@@ -11866,8 +11867,12 @@ function wheelMark(){
 // numbers readable at every turn, Show raw results before reduction on each path and the rings' cell height. On a
 // curve, where the wheel does not fit the group (see dhcWheelFits), greyed
 // out, its tooltip saying why.
+// The open menu's Congruence wheel item brought up to date with the wheel
+// (set by syncWheelCtx while there is one): see toggleRingWheel.
+var wheelCtxSync = null;
 function syncWheelCtx(on){
   ringCtxEl.querySelectorAll(':scope > .ring-ctx-wheel').forEach(function(el){ el.remove(); });
+  wheelCtxSync = null;
   if (!on || !drawn) return null;
   var fits = dhcWheelFits(drawn.G);
   var it = ctxItem('menuitem', translate('cyclicGroups.ringWheel'), fits);
@@ -11882,6 +11887,8 @@ function syncWheelCtx(on){
   shown.appendChild(svgEl('path', { d: 'M3 8.5 6.5 12 13 4.5' }));
   var arrow = item.querySelector(':scope > .ring-ctx-more');
   if (arrow) item.appendChild(arrow);
+  item.setAttribute('role', 'menuitemcheckbox');
+  item.setAttribute('aria-checked', ringWheelOn ? 'true' : 'false');
   ringCtxEl.insertBefore(item, ringCtxItems[0].item);
   if (!fits){
     item.setAttribute('aria-disabled', 'true');
@@ -11907,15 +11914,35 @@ function syncWheelCtx(on){
       sep.setAttribute('role', 'separator');
       return sep;
     };
-    var rows = [tick('cyclicGroups.ringWheelShow', ringWheelOn, toggleRingWheel)];
-    if (ringWheelShown(drawn.G)){
-      rows.push(tick('cyclicGroups.ringWheelUpright', ringWheelUpright, toggleRingWheelUpright), tick('cyclicGroups.ringWheelModUpright', ringWheelModUpright, toggleRingWheelModUpright), rule(), wheelThickRow());
-    }
-    ringCopyEl.replaceChildren.apply(ringCopyEl, rows);
+    ringCopyEl.replaceChildren(tick('cyclicGroups.ringWheelUpright', ringWheelUpright, toggleRingWheelUpright), tick('cyclicGroups.ringWheelModUpright', ringWheelModUpright, toggleRingWheelModUpright), rule(), wheelThickRow());
     placeRingSub(item, focus);
   };
-  item.addEventListener('pointerenter', function(){ open(false); });
-  item.addEventListener('click', function(){ open(true); });
+  // The item itself turns the wheel on and off, the menu staying open; its
+  // tick, its arrow and its submenu (the wheel's settings) are there only
+  // while the wheel is on, and follow it at once, however it is turned on
+  // or off (Ctrl + W too): the submenu opens as the wheel comes on under
+  // the pointer, and closes as it goes off.
+  var sync = function(){
+    shown.classList.toggle('is-spacer', !ringWheelOn);
+    item.setAttribute('aria-checked', ringWheelOn ? 'true' : 'false');
+    if (arrow) arrow.classList.toggle('is-off', !ringWheelOn);
+    if (!ringWheelOn){
+      item.removeAttribute('aria-haspopup');
+      item.removeAttribute('aria-expanded');
+      if (ringCopyFrom === item) setRingCopy(null);
+      return;
+    }
+    item.setAttribute('aria-haspopup', 'true');
+    if (ringCopyFrom === item || (!ringCtxEl.hidden && item.matches(':hover'))) open(false);
+    else item.setAttribute('aria-expanded', 'false');
+  };
+  sync();
+  wheelCtxSync = sync;
+  item.addEventListener('pointerenter', function(){
+    if (ringWheelOn) open(false);
+    else setRingCopy(null);
+  });
+  item.addEventListener('click', function(){ toggleRingWheel(); });
   return item;
 }
 // Cell height: the rings of the wheel thinner or thicker, a step at a time
@@ -13930,6 +13957,7 @@ function toggleRingWheel(){
     try { localStorage.setItem(RING_RAW[path].key, '1'); } catch (e) { /* storage unavailable */ }
   });
   if (drawn){ redrawRing(); mirrorToUrl(drawn.G); }
+  if (wheelCtxSync) wheelCtxSync();
 }
 // Keep the numbers readable at every turn: on, every turn of the ring draws
 // the wheel afresh, each number turned upright where it now stands; off (the
