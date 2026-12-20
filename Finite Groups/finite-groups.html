@@ -21490,16 +21490,29 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
       top += t[1] * h;
       bottom = top + t[3] * h;
     }
-    // Its edges on whole px, the foot rounded down, so it never reaches
-    // into the bottom panel by a fraction.
+    // Filled, it reaches a px up under the rows' foot and, with no bottom
+    // panel open, a px down under the bar, both lying over it, with its
+    // top and foot left at their fractions: no sliver of the ring shows
+    // through between them at any zoom. Else its edges lie on whole px,
+    // the foot rounded down, so it never reaches into the bottom panel by
+    // a fraction.
+    var filled = kind === 'fill';
     left = Math.round(left);
-    top = Math.round(top);
     right = Math.round(right);
-    bottom = Math.floor(bottom);
+    if (filled){
+      top -= 1;
+      if (bottomPanelTop(body) === null) bottom += 1;
+    } else {
+      top = Math.round(top);
+      bottom = Math.floor(bottom);
+    }
     win.size(right - left, bottom - top);
     var r = boxOf(el), x = win.at.x + left - r.left, y = win.at.y + top - r.top;
+    if (filled){
+      win.at = { x: Math.round(x), y: y };
+      el.style.translate = win.at.x + 'px ' + win.at.y + 'px';
     // Maximized, past place's keeping it under the rows and over the bar.
-    if (maxed){
+    } else if (maxed){
       win.at = { x: Math.round(x), y: Math.round(y) };
       el.style.translate = win.at.x + 'px ' + win.at.y + 'px';
     } else win.place(x, y);
