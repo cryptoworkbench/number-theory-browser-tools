@@ -3402,6 +3402,17 @@
   .bar-formulas{ display:none; }
   :root:not(.is-isopane) .fs-win-body.is-ring > .bar-formulas:not(:empty){ display:flex; position:absolute; z-index:5; bottom:6px; left:6px; align-items:center; gap:6px; }
   :root:not(.is-isopane) .fs-win-body.is-ring > .bar-formulas.is-right{ left:calc(50% + 34px); }
+  /* In locked iso mode, a pill-shaped holder round the complexity slider,
+     8px of room either side of it, holds the minimized windows belonging
+     to both groups alike (the merged Cayley table, the merged subgroups
+     window) right of the slider, widening with each; the pane's tasks then
+     start past its right end (--bar-shared-w, its width, set by
+     syncBarFormulas). */
+  .bar-shared{ display:none; }
+  :root:not(.is-isopane) .fs-win-body.is-ring > .bar-shared:not([hidden]){ display:flex; align-items:center; position:absolute; z-index:5; bottom:3px; left:calc(50% - 30px); height:30px; box-sizing:border-box; padding:0 7px 0 51px; border:1px solid var(--panel-border); border-radius:999px; pointer-events:none; }
+  .bar-shared-tasks{ display:flex; align-items:center; gap:6px; pointer-events:auto; }
+  .bar-shared-tasks:not(:empty){ margin-left:6px; }
+  :root:not(.is-isopane) .fs-win-body.is-ring:has(> .bar-shared:not([hidden])) > .bar-formulas.is-right{ left:calc(50% - 20px + var(--bar-shared-w, 60px)); }
   .bar-btn{ display:inline-flex; align-items:center; gap:6px; height:24px; box-sizing:border-box; padding:0 8px; font:inherit; font-family:var(--font-sans); font-size:.78rem; color:var(--text); white-space:nowrap; background:var(--surface); border:1px solid var(--panel-border); border-radius:6px; cursor:pointer; }
   .bar-btn:hover{ border-color:var(--panel-border-strong); }
   .bar-btn svg{ width:10px; height:10px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
@@ -4113,6 +4124,7 @@
       <div class="ring-bar" id="ring-bar" aria-hidden="true"></div>
       <div class="bar-formulas" id="bar-formulas-l"></div>
       <div class="bar-formulas is-right" id="bar-formulas-r"></div>
+      <div class="bar-shared" id="bar-shared" hidden><div class="bar-shared-tasks" id="bar-formulas-m"></div></div>
       <input type="range" class="formula-level" id="formula-level" min="0" max="2" step="1" value="2" aria-label="Formula complexity" data-i18n-aria-label="cyclicGroups.formulaLevelLabel">
       <div class="ring-corner" id="ring-corner">
         <div class="zoom-wrap" id="zoom-wrap">
@@ -7127,7 +7139,9 @@ function barGroup(i){
   return !isoPaneEl.hidden && isoPane && isoPaneGroup() || null;
 }
 // The bottom bar: each group's minimized plots, as tasks; the pane's
-// formula settings window follows its group here too.
+// formula settings window follows its group here too. In locked iso mode
+// the windows belonging to both groups alike go in the holder round the
+// complexity slider (barSharedTasks).
 function syncBarFormulas(){
   BAR_SIDES.forEach(function(side, i){
     var box = $(side.el), G = barGroup(i);
@@ -7135,11 +7149,41 @@ function syncBarFormulas(){
     if (!G) return;
     barPlotTasks(i, G).forEach(function(task){ box.appendChild(task); });
   });
+  var holder = $('bar-shared'), shared = $('bar-formulas-m'), on = barSharedOn();
+  shared.replaceChildren();
+  holder.hidden = !on;
+  if (on){
+    barSharedTasks(drawn.G).forEach(function(task){ shared.appendChild(task); });
+    holder.parentNode.style.setProperty('--bar-shared-w', holder.offsetWidth + 'px');
+  }
   if (!IS_ISOPANE && fillFsetWin(1)) placeFsetWin(1);
 }
 // A minimized plot, as a task in the bar: the curve's, named by its
 // curve, and the polygon's, named by its N; a click opens it again.
 var isoPanePlotMin = false, isoPanePolyMin = false, isoPaneCayleyMin = false, isoPaneFlogMin = false, isoPaneSubMin = false;
+// Locked iso mode, beside a pane, in the ring's own bar.
+function barSharedOn(){
+  return !IS_ISOPANE && !IS_MOBILE && !!drawn && !isoPaneEl.hidden && isoLinked();
+}
+// The minimized windows of both groups alike: the merged Cayley table and
+// the merged subgroups window.
+function cayleyShared(){ return barSharedOn() && cayleyMerged(); }
+function subShared(){ return barSharedOn() && rowsMerged(); }
+function barSharedTasks(G){
+  var tasks = [];
+  if (cayleyShared() && cayleyAvail(G) && !cayleyOpen){
+    tasks.push(barTask(translate('cyclicGroups.cayleyShow'), translate('cyclicGroups.cayleyTask', { group: G.label }), 'cayley', function(){ openCayley(); blinkLinked(cayleyEl); }));
+  }
+  if (subShared() && subWinOn() && !subWinOpen){
+    tasks.push(barTask(translate('cyclicGroups.subWinShow'), translate('cyclicGroups.subWinShow'), 'sub', function(){ setSubWin(true); }));
+  }
+  return tasks;
+}
+// The task of the ring's own window of this kind, on the left or, shared,
+// in the holder.
+function ownBarTask(kind){
+  return $('bar-formulas-l').querySelector('.bar-task.is-' + kind) || $('bar-formulas-m').querySelector('.bar-task.is-' + kind);
+}
 function barPlotTasks(i, G){
   var tasks = [];
   // While no formula of the group shows anywhere, its formula settings
@@ -7164,7 +7208,7 @@ function barPlotTasks(i, G){
       tellPane({ ringhost: 'polyopen' });
     }));
   }
-  if (i === 0 ? cayleyAvail(G) && !cayleyOpen : isoPaneCayleyMin){
+  if (i === 0 ? cayleyAvail(G) && !cayleyOpen && !cayleyShared() : isoPaneCayleyMin){
     tasks.push(barTask(translate('cyclicGroups.cayleyShow'), translate('cyclicGroups.cayleyTask', { group: G.label }), 'cayley', function(){
       if (i === 0){ openCayley(); blinkLinked(cayleyEl); return; }
       tellPane({ ringhost: 'cayleyopen' });
@@ -7180,7 +7224,7 @@ function barPlotTasks(i, G){
     var cshow = translate(combineTaskShown === 'ak' ? 'cyclicGroups.combineWinShowAk' : 'cyclicGroups.combineWinShowAb');
     tasks.push(barTask(cshow, cshow, 'combine', function(){ setCombineCard(combineCardBack[combineCardKind()]); }));
   }
-  if (i === 0 ? subWinOn() && !subWinOpen : isoPaneSubMin){
+  if (i === 0 ? subWinOn() && !subWinOpen && !subShared() : isoPaneSubMin){
     tasks.push(barTask(translate('cyclicGroups.subWinShow'), translate('cyclicGroups.subWinShow'), 'sub', function(){
       if (i === 0){ setSubWin(true); return; }
       tellPane({ ringhost: 'subopen' });
@@ -8319,7 +8363,7 @@ if (bodyHasMo){
 // and in an isomorphism pane's ring (ringwin=1), and the rows some of them
 // share.
 var FS_PANELS = [
-  { key: 'ring', ids: ['group-controls', 'keep-top-row', 'arrange-field', 'gen-field', 'subgroup-options', 'ring-head', 'ring-wheel-host', 'ring-frost-host', 'ring-paths-host', 'ring-combo-host', 'ring-svg', 'lap-key', 'curve-plot', 'poly-plot', 'cayley-plot', 'dh-plot', 'dhc-plot', 'pizza-plot', 'fset-win-0', 'fset-win-1', 'flog-win', 'combine-win', 'expr-slot', 'spin-ruler', 'combine-key', 'akey-more', 'akey-more-top', 'legend-panel', 'legend-panel-pane', 'genexp-info', 'genexp-info-pane', 'ring-bar', 'bar-formulas-l', 'bar-formulas-r', 'ring-corner', 'formula-level', 'rotate-ctl', 'ring-split', 'iso-pane', 'iso-add', 'iso-add-left', 'ring-exit'], rows: { 'group-controls': 'ctl', 'keep-top-row': 'ctl', 'gen-field': 'gen', 'subgroup-options': 'gen', 'split-btn': 'gen' } }
+  { key: 'ring', ids: ['group-controls', 'keep-top-row', 'arrange-field', 'gen-field', 'subgroup-options', 'ring-head', 'ring-wheel-host', 'ring-frost-host', 'ring-paths-host', 'ring-combo-host', 'ring-svg', 'lap-key', 'curve-plot', 'poly-plot', 'cayley-plot', 'dh-plot', 'dhc-plot', 'pizza-plot', 'fset-win-0', 'fset-win-1', 'flog-win', 'combine-win', 'expr-slot', 'spin-ruler', 'combine-key', 'akey-more', 'akey-more-top', 'legend-panel', 'legend-panel-pane', 'genexp-info', 'genexp-info-pane', 'ring-bar', 'bar-formulas-l', 'bar-formulas-r', 'bar-shared', 'ring-corner', 'formula-level', 'rotate-ctl', 'ring-split', 'iso-pane', 'iso-add', 'iso-add-left', 'ring-exit'], rows: { 'group-controls': 'ctl', 'keep-top-row': 'ctl', 'gen-field': 'gen', 'subgroup-options': 'gen', 'split-btn': 'gen' } }
 ];
 // Earlier versions kept a simulated desktop's windows under this key; nothing
 // reads it any more, so a visit clears it.
@@ -12924,7 +12968,7 @@ subFillBtnEl.addEventListener('click', function(){ subFillAs('fill'); subFillBtn
 subMaxBtnEl.addEventListener('click', function(){ subFillAs('max'); subMaxBtnEl.focus({ preventScroll: true }); });
 $('sub-win-min').addEventListener('click', function(){
   setSubWin(false);
-  var task = $('bar-formulas-l').querySelector('.bar-task.is-sub');
+  var task = ownBarTask('sub');
   if (task) task.focus();
 });
 // The curve plot docked (state.plotDock): out of its window over the ring
@@ -20393,6 +20437,7 @@ cayleyMergeBtnEl.addEventListener('click', function(){
   state.cayleyMerged = !state.cayleyMerged;
   postIsoShared(false);
   if (drawn){ drawCayley(drawn.G); mirrorToUrl(drawn.G); }
+  syncBarFormulas();
   cayleyMergeBtnEl.focus({ preventScroll: true });
 });
 // Docked (state.cayleyDock): out of its window into the strip at the
@@ -20478,7 +20523,7 @@ $('cayley-min').addEventListener('click', function(){
   cayleyOpen = false;
   if (drawn){ drawCayley(drawn.G); mirrorToUrl(drawn.G); }
   syncBarFormulas();
-  var task = $('bar-formulas-l').querySelector('.bar-task.is-cayley');
+  var task = ownBarTask('cayley');
   if (task) task.focus();
 });
 function openCayley(){
@@ -27832,6 +27877,7 @@ function syncInterlock(){
       }
       isoTell({ iso: 'interlock', on: on });
       document.documentElement.classList.toggle('is-sub-merged', on);
+      syncBarFormulas();
       replaceWinsSoon();
       // The pane hears the wrap anew, and says anew whether its G is cramped.
       genWrapSent = null;
