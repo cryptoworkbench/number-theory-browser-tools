@@ -461,6 +461,12 @@
      locked with the pyramid it stays plain. */
   .id-pick > .ec-pick-btn{ gap:4px; margin:-5px -9px; font-family:inherit; font-size:inherit; background:none; border-color:transparent; transition:background var(--ease-ctl), border-color var(--ease-ctl); }
   .op-id > .id-pick{ flex:none; }
+  /* E₊ or E×: its subscript goes while the dropdown after it is in use
+     (under the pointer, its list included, or focused), so the list's
+     other identities read against a plain E; hidden, not removed, so the
+     = keeps its place. Locked (its dropdown off with the pyramid), with
+     no list to open, it stays. */
+  .group-controls:not(.is-locked) .op-id:is(:hover, :focus-within) .op-id-sub{ visibility:hidden; }
   .id-pick .ec-pick-now{ flex:none; overflow:visible; }
   .id-pick > .ec-pick-btn > svg{ visibility:hidden; }
   .id-pick > .ec-pick-btn:not(:disabled):is(:hover, :focus-visible, [aria-expanded="true"]){ background:color-mix(in srgb, var(--text) 6%, transparent); border-color:var(--panel-border); }
@@ -30551,7 +30557,17 @@ function syncOpTri(){
   unitsSwitchEl.setAttribute('aria-checked', state.unitHalos ? 'true' : 'false');
   opTriEl.classList.toggle('is-units', k === 'additive' && state.unitHalos);
   opTriInputs.forEach(function(r){ r.checked = r.value === k; });
-  opIdHeadEl.replaceChildren(mInline(mrow(mEl('mi', ['E'], { 'data-tip': 'e' }), mo('=')), 'E ='));
+  // A group's E carries its operation, E₊ or E×, as hybrid mode's two do;
+  // a curve's is plain E. The subscript hides while the dropdown after it
+  // is in use (see .op-id-sub), its room kept, so the = never moves.
+  var opSub = k === 'additive' ? '+' : k === 'multiplicative' ? '×' : null;
+  var opE = mEl('mi', ['E'], { 'data-tip': 'e' });
+  if (opSub){
+    var sub = mo(opSub, true);
+    sub.setAttribute('class', 'op-id-sub');
+    opE = mEl('msub', [opE, sub]);
+  }
+  opIdHeadEl.replaceChildren(mInline(mrow(opE, mo('=')), opSub ? 'E' + (opSub === '+' ? '₊' : '×') + ' =' : 'E ='));
   // In hybrid mode (addition with the units marked) both identities, plain
   // text with no list: E₊ = 0 & E× = 1.
   var hybrid = k === 'additive' && state.unitHalos;
