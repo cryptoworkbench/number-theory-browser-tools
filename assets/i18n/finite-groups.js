@@ -1259,6 +1259,8 @@
       keepTopLabel: 'Keep on top',
       keepTopId: 'Keep identity element on top',
       keepTopIdShort: 'Keep {e} on top',
+      keepTopIdAdd: 'Keep the additive identity on top',
+      keepTopIdMul: 'Keep the multiplicative identity on top',
       keepTopOff: 'Keep nothing on top',
       keepTopGen: 'Keep G on top',
       subEnterInverse: 'Hit enter to switch to inverse',

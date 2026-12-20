@@ -3692,11 +3692,23 @@
   .gear-label{ position:absolute; left:calc(50% + 12px); max-width:calc(50% - 14px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.7rem; line-height:1.2; transform:translateY(-50%); pointer-events:none; }
   .gear-label.is-id{ top:calc(50% - var(--gear-slot)); }
   .gear-label.is-gen{ top:calc(50% + var(--gear-slot)); }
-  .gearbox[data-at="id"] .gear-label.is-id, .gearbox[data-at="gen"] .gear-label.is-gen{ color:var(--text); }
+  .gearbox[data-at="id"] .gear-label.is-id, .gearbox[data-at="gen"] .gear-label.is-gen, .gearbox[data-at="idmul"] .gear-label.is-idmul{ color:var(--text); }
+  /* In hybrid mode (is-hybrid) the slot's top forks: up and to the left,
+     Keep E₊ on top (the additive identity, 'id'), up and to the right, Keep
+     E× on top (the multiplicative one, 1, 'idmul'), each label beside its
+     arm. The arms meet the slot halfway up; each runs 9px across and the
+     half slot up. */
+  .gear-arm, .gear-label.is-idmul{ display:none; }
+  .gearbox.is-hybrid .gear-slot{ top:calc(50% - var(--gear-slot) / 2 - 2px); height:calc(1.5 * var(--gear-slot) + 6px); }
+  .gearbox.is-hybrid .gear-arm{ display:block; position:absolute; left:50%; top:calc(50% - var(--gear-slot) / 2 - 11.4px); width:4px; height:13.4px; margin-left:-2px; border-radius:2px; background:color-mix(in srgb, var(--text) 35%, transparent); transform-origin:50% calc(100% - 2px); pointer-events:none; }
+  .gearbox.is-hybrid .gear-arm.is-id{ transform:rotate(-52.1deg); }
+  .gearbox.is-hybrid .gear-arm.is-idmul{ transform:rotate(52.1deg); }
+  .gearbox.is-hybrid .gear-label.is-id{ left:auto; right:calc(50% + 21px); max-width:calc(50% - 23px); text-align:right; }
+  .gearbox.is-hybrid .gear-label.is-idmul{ display:block; left:calc(50% + 21px); max-width:calc(50% - 23px); top:calc(50% - var(--gear-slot)); }
   .gearbox input{ pointer-events:none; }
   .gearbox input::-webkit-slider-thumb{ opacity:0; }
   .gearbox input::-moz-range-thumb{ opacity:0; }
-  .gear-knob{ position:absolute; left:calc(10px + (100% - 20px) * (var(--gx, 0) + 3) / 6); top:calc(50% + var(--gy, 0) * var(--gear-slot)); width:18px; height:18px; box-sizing:border-box; margin:-9px 0 0 -9px; border-radius:50%; background:var(--accent); border:2px solid var(--panel); box-shadow:0 1px 3px rgba(0,0,0,.3); pointer-events:none; transition:left .15s ease, top .15s ease; }
+  .gear-knob{ position:absolute; left:calc(10px + (100% - 20px) * (var(--gx, 0) + 3) / 6 + var(--gxo, 0px)); top:calc(50% + var(--gy, 0) * var(--gear-slot)); width:18px; height:18px; box-sizing:border-box; margin:-9px 0 0 -9px; border-radius:50%; background:var(--accent); border:2px solid var(--panel); box-shadow:0 1px 3px rgba(0,0,0,.3); pointer-events:none; transition:left .15s ease, top .15s ease; }
   .gearbox.is-dragging .gear-knob{ transition:none; }
   /* In (ℤ/nℤ)* with no generator chosen, the subgroup formula's place asks
      for one, or for the formula to be turned off again. */
@@ -3928,7 +3940,9 @@
           <div class="spin-track gearbox" id="gearbox" data-at="id">
             <div class="spin-ticks" aria-hidden="true"><span></span><span></span><span></span><span class="is-zero"></span><span></span><span></span><span></span></div>
             <span class="gear-slot" aria-hidden="true"></span>
+            <span class="gear-arm is-id" aria-hidden="true"></span><span class="gear-arm is-idmul" aria-hidden="true"></span>
             <span class="gear-label is-id" aria-hidden="true" data-i18n="cyclicGroups.keepTopId">Keep E on top</span>
+            <span class="gear-label is-idmul" aria-hidden="true"></span>
             <span class="gear-label is-gen" aria-hidden="true" data-i18n="cyclicGroups.keepTopGen">Keep G on top</span>
             <input type="range" id="spin-slider" min="-3" max="3" step="1" value="0" aria-label="Auto-rotate speed" data-i18n-aria-label="cyclicGroups.spinLabel">
             <span class="gear-knob" id="gear-knob" aria-hidden="true"></span>
@@ -23690,11 +23704,21 @@ function turnToTop(g){
 // Keep on top: 'id' keeps the identity at the top, 'gen' the selected
 // element, 'off' neither. Choosing an end stops auto-rotation and turns the
 // ring there; turning the ring by hand (the buttons, a drag) or setting it spinning moves the switch to the middle.
-var TOPS = ['id', 'off', 'gen'];
+// In hybrid mode, where 0 is E₊ and 1 is E×, 'idmul' keeps 1, the
+// multiplicative identity, at the top instead (the gearbox's right-hand
+// arm); the keep-on-top switch shows it at its identity end.
+var TOPS = ['id', 'off', 'gen'], TOP_VALUES = TOPS.concat(['idmul']);
+function gearHybrid(){ return !!drawn && hybridOn(drawn.G); }
+function topKey(top){
+  if (top === 'idmul') return 'cyclicGroups.keepTopIdMul';
+  if (top === 'id') return gearHybrid() ? 'cyclicGroups.keepTopIdAdd' : 'cyclicGroups.keepTopId';
+  return top === 'gen' ? 'cyclicGroups.keepTopGen' : 'cyclicGroups.keepTopOff';
+}
 function syncKeepTop(){
-  keepTopEl.value = String(TOPS.indexOf(state.top) - 1);
-  keepTopRowEl.setAttribute('data-at', state.top);
-  keepTopEl.setAttribute('aria-valuetext', translate(state.top === 'id' ? 'cyclicGroups.keepTopId' : state.top === 'gen' ? 'cyclicGroups.keepTopGen' : 'cyclicGroups.keepTopOff'));
+  var top = state.top === 'idmul' ? 'id' : state.top;
+  keepTopEl.value = String(TOPS.indexOf(top) - 1);
+  keepTopRowEl.setAttribute('data-at', top);
+  keepTopEl.setAttribute('aria-valuetext', translate(topKey(state.top)));
   syncGearbox();
 }
 function setKeepTop(top){
@@ -23709,6 +23733,7 @@ function setKeepTop(top){
     syncAutoRotate();
   }
   if (top === 'id') turnHome();
+  else if (top === 'idmul') turnToTop(drawn ? 1 % drawn.G.n : 1);
   else if (top === 'gen') turnToTop(state.gen);
   if (drawn) mirrorToUrl(drawn.G);
 }
@@ -23725,7 +23750,8 @@ function tryLetGoOfTop(where){
   if (topHeld && state.top !== 'off' && topRefused !== where){
     topRefused = where;
     [keepTopRowEl, gearboxEl].forEach(function(row){
-      var end = row.querySelector(state.top === 'id' ? '.is-id' : '.is-gen');
+      var end = row.querySelector(state.top === 'id' ? '.is-id' : state.top === 'idmul' && row === gearboxEl ? '.gear-label.is-idmul' : state.top === 'idmul' ? '.is-id' : '.is-gen');
+      if (!end) return;
       end.classList.remove('is-refused');
       void end.offsetWidth;
       end.classList.add('is-refused');
@@ -24099,14 +24125,23 @@ spinSliderEl.addEventListener('input', function(){
 // Going into the slot holds that end, as choosing it on Keep on top's own
 // switch does; coming out of it lets go.
 var gearDrag = null; // { id, x, y } while the knob is dragged
-function placeKnob(x, y){
+// ox: in hybrid mode, how far across along its arm the knob sits, in px.
+var GEAR_ARM = 9;
+function placeKnob(x, y, ox){
   gearKnobEl.style.setProperty('--gx', x);
   gearKnobEl.style.setProperty('--gy', y);
+  gearKnobEl.style.setProperty('--gxo', (ox || 0) + 'px');
 }
+var gearWasHybrid = null;
 function syncGearbox(){
+  var hybrid = gearHybrid();
+  // Out of hybrid mode, 1 kept on top goes back to the identity, 0.
+  if (!hybrid && drawn && state.top === 'idmul'){ setKeepTop('id'); return; }
+  gearboxEl.classList.toggle('is-hybrid', hybrid);
+  if (hybrid !== gearWasHybrid){ gearWasHybrid = hybrid; syncKeepTopIdLabels(); }
   gearboxEl.setAttribute('data-at', state.top);
-  spinSliderEl.setAttribute('aria-valuetext', state.top === 'off' ? spinValueText() : translate(state.top === 'id' ? 'cyclicGroups.keepTopId' : 'cyclicGroups.keepTopGen'));
-  if (!gearDrag) placeKnob(state.top === 'off' ? spinLevel() : 0, state.top === 'id' ? -1 : state.top === 'gen' ? 1 : 0);
+  spinSliderEl.setAttribute('aria-valuetext', state.top === 'off' ? spinValueText() : translate(topKey(state.top)));
+  if (!gearDrag) placeKnob(state.top === 'off' ? spinLevel() : 0, state.top === 'id' || state.top === 'idmul' ? -1 : state.top === 'gen' ? 1 : 0, !hybrid ? 0 : state.top === 'id' ? -GEAR_ARM : state.top === 'idmul' ? GEAR_ARM : 0);
 }
 function gearTo(level, top){
   if (top !== 'off'){
@@ -24145,8 +24180,17 @@ function gearMove(e){
   if (along && upDown) along = Math.abs(py) * slot < Math.abs(px) * unit;
   if (along){ k.x = px; k.y = 0; }
   else { k.x = 0; k.y = py; }
-  placeKnob(k.x, k.y);
-  gearTo(along ? Math.round(k.x) : 0, k.y < -0.5 ? 'id' : k.y > 0.5 ? 'gen' : 'off');
+  // In hybrid mode the top half forks: the pointer's side of the middle
+  // picks the arm, the knob following it across as it goes up.
+  var up = 'id', ox = 0;
+  if (gearHybrid() && !along && k.y < 0){
+    var dx = ptX(e) - (r.left + r.width / 2);
+    if (Math.abs(dx) > 2) k.side = dx < 0 ? 'id' : 'idmul';
+    up = k.side || 'id';
+    ox = (up === 'id' ? -GEAR_ARM : GEAR_ARM) * clamp((-k.y - 0.5) / 0.5, 0, 1);
+  }
+  placeKnob(k.x, k.y, ox);
+  gearTo(along ? Math.round(k.x) : 0, k.y < -0.5 ? up : k.y > 0.5 ? 'gen' : 'off');
 }
 gearboxEl.addEventListener('pointerdown', function(e){
   if (e.button !== 0) return;
@@ -24173,11 +24217,14 @@ gearboxEl.addEventListener('pointercancel', endGearDrag);
 // to the middle first; up and down go into the slot, or back out of it.
 spinSliderEl.addEventListener('keydown', function(e){
   var level = spinLevel(), top = state.top;
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight'){
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && gearHybrid() && (top === 'id' || top === 'idmul')){
+    // At the fork, left and right go from one arm to the other.
+    top = e.key === 'ArrowLeft' ? 'id' : 'idmul';
+  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight'){
     if (top === 'off') level = clamp(level + (e.key === 'ArrowLeft' ? -1 : 1), -3, 3);
     top = 'off';
-  } else if (e.key === 'ArrowUp') top = top === 'gen' ? 'off' : 'id';
-  else if (e.key === 'ArrowDown') top = top === 'id' ? 'off' : 'gen';
+  } else if (e.key === 'ArrowUp') top = top === 'gen' ? 'off' : top === 'idmul' ? 'idmul' : 'id';
+  else if (e.key === 'ArrowDown') top = top === 'id' || top === 'idmul' ? 'off' : 'gen';
   else return;
   e.preventDefault();
   gearTo(top === 'off' ? level : 0, top);
@@ -24190,6 +24237,7 @@ $('spin-fwd').addEventListener('click', function(){ $('rot-fwd').click(); });
 // Reset brings the identity back to the top, and keeps it there.
 $('rot-reset').addEventListener('click', function(){
   if (state.top === 'id') turnHome();
+  else if (state.top === 'idmul') turnToTop(drawn ? 1 % drawn.G.n : 1);
   else setKeepTop('id');
 });
 // The spin slider's knob at rest in the middle stands in for Reset: hovering
@@ -26862,7 +26910,7 @@ function applyRingQuery(q){
   state.subGcdDividers = q.get('subgcddiv') !== '0';
   state.subGcdFolded = foldedOrders(q.get('subgcdfold'));
   state.rot = intOrNull(q.get('rot')) || 0;
-  if (TOPS.indexOf(q.get('top')) !== -1) state.top = q.get('top');
+  if (TOP_VALUES.indexOf(q.get('top')) !== -1) state.top = q.get('top');
   persistGroup();
   syncControls();
   render();
@@ -32289,13 +32337,26 @@ exportBtnEl.addEventListener('click', exportRingPng);
 // in English 'Keep E on top', E in italics as the identity is written
 // elsewhere (keepTopIdShort, English only); other languages keep their own
 // whole sentence (keepTopId), which the slider's value text uses throughout.
+// In hybrid mode the gearbox's two arms read Keep E₊ on top and Keep E× on
+// top (keepTopIdShort, or keepTopIdAdd and keepTopIdMul in other languages).
+function identityE(sub){
+  var f = document.createDocumentFragment(), e = document.createElement('i');
+  e.textContent = 'E';
+  f.appendChild(e);
+  if (sub){ var s = document.createElement('sub'); s.textContent = sub; f.appendChild(s); }
+  return f;
+}
 function syncKeepTopIdLabels(){
+  var hybrid = gearHybrid(), en = getLang() === 'en';
   document.querySelectorAll('.gear-label.is-id, .keep-top-end.is-id').forEach(function(el){
-    if (getLang() !== 'en'){ translateInto(el, 'cyclicGroups.keepTopId'); return; }
-    var e = document.createElement('i');
-    e.textContent = 'E';
-    translateInto(el, 'cyclicGroups.keepTopIdShort', { e: e });
+    var arm = hybrid && el.classList.contains('gear-label');
+    if (!en){ translateInto(el, arm ? 'cyclicGroups.keepTopIdAdd' : 'cyclicGroups.keepTopId'); return; }
+    translateInto(el, 'cyclicGroups.keepTopIdShort', { e: identityE(arm ? '+' : '') });
   });
+  var mul = gearboxEl.querySelector('.gear-label.is-idmul');
+  if (!hybrid) mul.textContent = '';
+  else if (!en) translateInto(mul, 'cyclicGroups.keepTopIdMul');
+  else translateInto(mul, 'cyclicGroups.keepTopIdShort', { e: identityE('×') });
 }
 syncKeepTopIdLabels();
 onLangChange(function(){ render(); syncKeepTopIdLabels(); syncBezoutAsk(); syncSubBtns(); syncAutoRotate(); syncDirToggle(); postLookAll(); syncIsoPaneLabels(); if (IS_ISOPANE) drawSideLock(paneExprCoupled); });
@@ -32499,7 +32560,7 @@ function loadState(query, link){
   if (isFinite(rot)) state.rot = rot;
   // Keep on top: top=id|off|gen, gentop=1 from before the switch had three
   // places. Without either, a ring turned or spinning keeps nothing on top.
-  if (TOPS.indexOf(query.get('top')) !== -1) state.top = query.get('top');
+  if (TOP_VALUES.indexOf(query.get('top')) !== -1) state.top = query.get('top');
   else if (query.get('gentop') === '1') state.top = 'gen';
   else if (state.rot || state.autoRotate !== 'off') state.top = 'off';
   if (state.top !== 'off') state.autoRotate = 'off';
