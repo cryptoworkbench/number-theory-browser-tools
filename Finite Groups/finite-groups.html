@@ -3386,6 +3386,16 @@
   .fs-win-body.is-ring.ring-body:has(> #genexp-info:not([hidden])) > #genexp-info-pane.is-on-ring::before{ inset-inline-start:-7px; }
   .fs-win-body.is-ring > .genexp-info.is-on-ring:is(:hover, :focus-within)::before, .fs-win-body.is-ring:is(.has-zoomed-ring, svg.ring-svg.is-zoomed) > .genexp-info.is-on-ring:is(:hover, :focus-within)::before{ background:linear-gradient(var(--panel), var(--panel)), color-mix(in srgb, var(--panel) 55%, transparent); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
   :root:not(.is-isopane) .fs-win-body.is-ring:is(.has-zoomed-ring, svg.ring-svg.is-zoomed) > .ring-bar{ background:color-mix(in srgb, var(--bg-1) 70%, transparent); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
+  /* The bar's own look ('bar' in CARD_KINDS, from its right click): kept
+     neither solid nor frosted, over the congruence wheel or a zoomed ring it
+     is a card as the expression slider's is there, see-through at rest and
+     frosted while the pointer is over it (is-bar-hot, from the pointer's
+     place, as the bar lets the pointer through); kept solid, opaque; kept
+     frosted, frosted at rest too. */
+  :root:not(.is-isopane):not(.is-card-bar-solid, .is-card-bar-frost) .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring) > .ring-bar{ background:color-mix(in srgb, var(--text) 6%, transparent); -webkit-backdrop-filter:blur(0px); backdrop-filter:blur(0px); transition:background .15s, backdrop-filter .18s; }
+  :root:not(.is-isopane):not(.is-card-bar-solid, .is-card-bar-frost) .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring).is-bar-hot > .ring-bar{ background:linear-gradient(var(--panel), var(--panel)), color-mix(in srgb, var(--panel) 55%, transparent); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
+  :root:root.is-card-bar-solid:not(.is-isopane) .fs-win-body.is-ring > .ring-bar{ background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none; }
+  :root:root.is-card-bar-frost:not(.is-isopane) .fs-win-body.is-ring > .ring-bar{ background:linear-gradient(var(--panel), var(--panel)), color-mix(in srgb, var(--panel) 55%, transparent); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
   .ring-ctx-more{ margin-inline-start:auto; padding-inline-start:16px; font-size:1.1rem; line-height:1; color:var(--text-dim); }
   .ring-ctx .fs-menu-item[aria-expanded="true"]{ background:color-mix(in srgb, var(--accent) 14%, transparent); }
   /* The copy submenu shows its formula above the copy options, broken at
@@ -16240,6 +16250,7 @@ exprSlotEl.parentNode.addEventListener('pointermove', function(e){
   var l = parseFloat(cs.getPropertyValue('--clu-x')) || 0, t = parseFloat(cs.getPropertyValue('--clu-y')) || 0;
   var w = parseFloat(cs.getPropertyValue('--clu-w')) || 0, h = parseFloat(cs.getPropertyValue('--clu-h')) || 0;
   body.classList.toggle('is-clu-hot', w > 0 && x >= l && x <= l + w && y >= t && y <= t + h);
+  body.classList.toggle('is-bar-hot', inRingBar(ptX(e), ptY(e)));
   var side = false;
   if (exprSlotEl.classList.contains('is-side') && !exprSlotEl.hidden){
     var sr = boxOf(exprSlotEl), ss = exprSlotEl.style;
@@ -16388,8 +16399,9 @@ exprSlotEl.parentNode.addEventListener('contextmenu', function(e){
 // worked in both groups at once ('iso', on the line between the rings)
 // offers both on its own right click. The main area's formulas ('fml')
 // offer both from their own menu, above Hide. The element colour key
-// ('legend', the pane's beside it too) offers both on its right click.
-var CARD_KINDS = ['clu', 'side', 'spin', 'key', 'lines', 'iso', 'fml', 'legend'];
+// ('legend', the pane's beside it too) offers both on its right click, and
+// so does the bottom bar ('bar') on its empty spots.
+var CARD_KINDS = ['clu', 'side', 'spin', 'key', 'lines', 'iso', 'fml', 'legend', 'bar'];
 function syncCardLooks(){
   var c = document.documentElement.classList;
   CARD_KINDS.forEach(function(k){
@@ -16442,6 +16454,31 @@ document.addEventListener('contextmenu', function(e){
     return menuTick('menuitemcheckbox', translate(look === 'frost' ? 'cyclicGroups.winKeepFrosted' : 'cyclicGroups.winKeepSolid'), state.cardLooks[kind] === look, function(){
       closeWinCtx();
       setCardLook(kind, state.cardLooks[kind] === look ? null : look);
+    });
+  }));
+  if (winCtxEl.hidden) winCtxReturn = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+  showCtxAt(winCtxEl, x, y);
+}, true);
+// Whether a point lies on the bottom bar, which lets the pointer through.
+function inRingBar(x, y){
+  var bar = $('ring-bar');
+  if (!bar || !bar.offsetParent) return false;
+  var r = boxOf(bar);
+  return r.width > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+}
+// The bottom bar's right click, on its empty spots (its buttons and the
+// zoom slider keep their own): Keep solid, then Keep frosted, one at most.
+document.addEventListener('contextmenu', function(e){
+  if (IS_MOBILE || IS_ISOPANE || !(e.target instanceof Element) || !exprSlotEl.parentNode.contains(e.target)) return;
+  if (e.target.closest(PANE_BTN_CTLS)) return;
+  var x = ptX(e), y = ptY(e);
+  if (!inRingBar(x, y)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  winCtxEl.replaceChildren.apply(winCtxEl, ['solid', 'frost'].map(function(look){
+    return menuTick('menuitemcheckbox', translate(look === 'frost' ? 'cyclicGroups.winKeepFrosted' : 'cyclicGroups.winKeepSolid'), state.cardLooks.bar === look, function(){
+      closeWinCtx();
+      setCardLook('bar', state.cardLooks.bar === look ? null : look);
     });
   }));
   if (winCtxEl.hidden) winCtxReturn = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
@@ -16619,7 +16656,7 @@ exprSlotEl.parentNode.addEventListener('pointerleave', function(){
   tellGenHot(false);
   tellCtlHot();
   subgroupsPanelEl.classList.remove('is-sub-hot');
-  exprSlotEl.parentNode.classList.remove('is-clu-hot');
+  exprSlotEl.parentNode.classList.remove('is-clu-hot', 'is-bar-hot');
   exprSlotEl.classList.remove('is-side-hot');
   var card = ringHeadEl.querySelector('.ring-hover-formula');
   if (card) card.classList.remove('is-hot');
