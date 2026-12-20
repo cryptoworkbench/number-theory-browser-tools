@@ -7538,9 +7538,12 @@ var paneHSent = null;
 // The formulas built anew can change the height of the band over the ring,
 // which moves the rows a settings window hangs from: an open one is held
 // where it stood on the screen, whatever the formulas shown.
-function syncSubFormula(G){
+// The head, rebuilt first, passes where they stood before (fsetTops), as
+// its new lines, without the formula yet, have moved them already.
+function fsetTops(){ return (FSET || []).map(function(w){ return w.el.hidden ? null : boxOf(w.el).top; }); }
+function syncSubFormula(G, before){
   var wins = FSET || [];
-  var tops = wins.map(function(w){ return w.el.hidden ? null : boxOf(w.el).top; });
+  var tops = before || fsetTops();
   buildSubFormula(G);
   wins.forEach(function(w, i){
     if (tops[i] === null || w.el.hidden) return;
@@ -8144,8 +8147,9 @@ function drawMath(G, subs){
   });
   // The formula box goes with the rest of the head: how its knobs stood is kept for the new one.
   fmapHeld = fmapCarryKey === G.key ? fmapSnapshot() : null;
+  var fsetAt = fsetTops();
   ringHeadEl.replaceChildren.apply(ringHeadEl, lines);
-  if (subFormulaAtRing()) syncSubFormula(G);
+  if (subFormulaAtRing()) syncSubFormula(G, fsetAt);
   fmapHeld = null;
   fitRingHead();
 }
