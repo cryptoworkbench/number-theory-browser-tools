@@ -7642,19 +7642,7 @@ var ringCtxItems = RING_CTX_ITEMS.map(function(l){
     item.appendChild(more);
   }
   // Its keyboard shortcut, at the right edge (before the tick).
-  if (l.keys){
-    var keys = document.createElement('span');
-    keys.className = 'ring-ctx-keys';
-    keys.setAttribute('aria-hidden', 'true');
-    keys.setAttribute('data-i18n', l.keys);
-    keys.textContent = translate(l.keys);
-    item.appendChild(keys);
-    // Room for a tick where it has none, so its shortcut lines up with theirs.
-    if (!l.on){
-      item.classList.add('is-tick-end');
-      item.appendChild(svgEl('svg', { viewBox: '0 0 16 16', 'class': 'sub-ctx-tick is-spacer', 'aria-hidden': 'true', focusable: 'false' }));
-    }
-  }
+  if (l.keys) ringCtxKeys(item, l.keys, !l.on);
   if (l.on){
     item.setAttribute('role', 'menuitemcheckbox');
     item.classList.add('is-tick-end');
@@ -7681,6 +7669,20 @@ var ringCtxItems = RING_CTX_ITEMS.map(function(l){
   ringCtxEl.appendChild(item);
   return { item: item, head: l.head ? head : null, mark: mark, label: label, value: value, valueOf: l.value, key: l.key, on: l.on };
 });
+// A ring menu item's keyboard shortcut (key, its dictionary entry), at the
+// right edge; spacer, for an item with no tick, takes a tick's room, so its
+// shortcut lines up with the others'.
+function ringCtxKeys(item, key, spacer){
+  var keys = document.createElement('span');
+  keys.className = 'ring-ctx-keys';
+  keys.setAttribute('aria-hidden', 'true');
+  keys.setAttribute('data-i18n', key);
+  keys.textContent = translate(key);
+  item.appendChild(keys);
+  if (!spacer) return;
+  item.classList.add('is-tick-end');
+  item.appendChild(svgEl('svg', { viewBox: '0 0 16 16', 'class': 'sub-ctx-tick is-spacer', 'aria-hidden': 'true', focusable: 'false' }));
+}
 // A plain item of a submenu: its mark, its label and, opening a submenu of
 // its own, the arrow.
 function ctxItem(role, label, more){
@@ -10917,6 +10919,7 @@ function syncTxtCtx(on){
   var it = ctxItem('menuitem', '');
   translateInto(it.item.children[1], 'finiteFields.subExportGroupDots', { group: groupNameNode(ex.G) });
   it.item.classList.add('ring-ctx-txt');
+  ringCtxKeys(it.item, 'finiteFields.exportKeys', true);
   it.item.setAttribute('aria-haspopup', 'dialog');
   it.item.addEventListener('pointerenter', function(){ setRingCopy(null); });
   it.item.addEventListener('click', function(){ setRingCtx(false); openExportWin(ex); });
@@ -23653,6 +23656,20 @@ exportWinEl.addEventListener('click', function(e){
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) exportWinEl.close();
 });
 exportWinEl.addEventListener('close', function(){ exportWin = null; });
+// Ctrl + E opens the export window on this ring's group, as the ring menu's
+// Export group… does, and closes it again, in place of the browser's
+// search, once the ring is up.
+window.addEventListener('keydown', function(e){
+  if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.code !== 'KeyE') return;
+  if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
+  e.preventDefault();
+  if (exportWinEl.open){ exportWinEl.close(); return; }
+  var ex = subExports[0];
+  if (ex && ex.G.key === drawn.G.key){
+    setRingCtx(false);
+    openExportWin(ex);
+  }
+});
 
 // The list as a PDF of its own, written out by hand: A4 pages in Courier,
 // the heading in bold, an exponent (g^k, or a superscript) raised and

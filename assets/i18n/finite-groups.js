@@ -1450,6 +1450,7 @@
       logBaseFollowTip: 'Use the generator the expression slider is on as the base for the logarithm, following the slider as it moves',
       flogMenu: 'Fixed logarithm',
       flogKeys: 'Ctrl + l',
+      exportKeys: 'Ctrl + e',
       flogTitle: 'Fixed logarithm',
       flogShow: 'Show the fixed logarithm',
       flogIntro: 'The rightmost bead always shows its logarithm, to the base picked here:',
