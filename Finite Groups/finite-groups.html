@@ -1145,8 +1145,16 @@
      under its head; only the chosen one's part shows. */
   .fset-tabs{ display:flex; align-self:center; margin:0 auto 8px; }
   .fset-tabs > .bar-check[aria-selected="true"]{ color:var(--text); background:color-mix(in srgb, var(--accent) 22%, transparent); }
-  .fmap-win.is-tab-look > :is(.fset-grid-slot, .fset-level, .fmap-win-body){ display:none; }
+  .fmap-win:is(.is-tab-look, .is-tab-wheel) > :is(.fset-grid-slot, .fset-level, .fmap-win-body){ display:none; }
   .fmap-win:not(.is-tab-look) > .fset-look{ display:none; }
+  .fmap-win:not(.is-tab-wheel) > .fset-wheel{ display:none; }
+  /* The Congruency wheel tab: a sentence and its control to a row. */
+  .fset-wheel{ display:grid; grid-template-columns:auto auto; align-items:center; justify-content:start; gap:8px 12px; padding:2px 2px 6px; font-size:.85rem; color:var(--text); }
+  .fset-wheel > label{ white-space:nowrap; }
+  .fset-wheel input[type="checkbox"]{ justify-self:start; margin:0; accent-color:var(--accent); width:15px; height:15px; }
+  .fset-wheel .is-off{ opacity:.5; }
+  /* The R button in mode Always carries a small A. */
+  #ring-raw-btn > sub{ font-size:.6em; line-height:0; margin-left:1px; vertical-align:-0.3em; }
   .fset-look{ display:flex; flex-direction:column; padding:2px 2px 6px; }
   /* Frost everything and Solid everything, one pill. */
   .fset-look > .fset-look-pill{ align-self:center; border-radius:999px; }
@@ -3793,8 +3801,9 @@
         </section>
         <section class="curve-plot fmap-win" id="fset-win-0" data-side="0" aria-labelledby="fset-title-0" hidden>
           <div class="lap-key-head"><h2 id="fset-title-0"></h2><button type="button" class="fs-win-btn lap-key-min is-close" id="fset-close-0" title="Close" aria-label="Close" data-i18n-title="cyclicGroups.dhClose" data-i18n-aria-label="cyclicGroups.dhClose"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="3" x2="9" y2="9"/><line x1="9" y1="3" x2="3" y2="9"/></svg></button><button type="button" class="fs-win-btn lap-key-min is-close" id="fset-x-0" title="Close" aria-label="Close" data-i18n-title="cyclicGroups.dhClose" data-i18n-aria-label="cyclicGroups.dhClose"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="3" x2="9" y2="9"/><line x1="9" y1="3" x2="3" y2="9"/></svg></button></div>
-          <div class="fset-tabs bar-seg" id="fset-tabs-0" role="tablist"><button type="button" class="bar-check" id="fset-tab-look" role="tab" aria-controls="fset-look-0" data-tab="look" data-i18n="cyclicGroups.fsetTabLook">Look and feel</button><button type="button" class="bar-check" id="fset-tab-formula" role="tab" data-tab="formula" data-i18n="cyclicGroups.fsetTabFormula">Formula settings</button></div>
+          <div class="fset-tabs bar-seg" id="fset-tabs-0" role="tablist"><button type="button" class="bar-check" id="fset-tab-look" role="tab" aria-controls="fset-look-0" data-tab="look" data-i18n="cyclicGroups.fsetTabLook">Look and feel</button><button type="button" class="bar-check" id="fset-tab-formula" role="tab" data-tab="formula" data-i18n="cyclicGroups.fsetTabFormula">Formula settings</button><button type="button" class="bar-check" id="fset-tab-wheel" role="tab" aria-controls="fset-wheel-0" data-tab="wheel" data-i18n="cyclicGroups.fsetTabWheel" hidden>Congruency wheel</button></div>
           <div class="fset-look" id="fset-look-0" role="tabpanel" aria-labelledby="fset-tab-look"><div class="bar-seg is-pair fset-look-pill" role="group"><button type="button" class="bar-check" id="all-frost" aria-pressed="false" data-i18n="cyclicGroups.allFrost">Frost everything</button><button type="button" class="bar-check" id="all-solid" aria-pressed="false" data-i18n="cyclicGroups.allSolid">Solid everything</button></div></div>
+          <div class="fset-wheel" id="fset-wheel-0" role="tabpanel" aria-labelledby="fset-tab-wheel"><label for="wheel-on" data-i18n="cyclicGroups.wheelEnable">Enable Congruency Wheel:</label><input type="checkbox" id="wheel-on"><label for="wheel-raw-mode" id="wheel-raw-label" data-i18n="cyclicGroups.wheelRawMode">Show raw results before reduction:</label><select id="wheel-raw-mode"><option value="off" data-i18n="cyclicGroups.wheelRawOff">Off</option><option value="always" data-i18n="cyclicGroups.wheelRawAlways">Always</option><option value="visible" data-i18n="cyclicGroups.wheelRawVisible">Only when the raw result is already visible</option></select></div>
           <div class="fset-grid-slot" id="fset-grid-0"></div>
           <div class="fset-level" id="fset-level-0"></div>
           <div class="fmap-win-body" id="fset-body-0"></div>
@@ -6397,7 +6406,7 @@ function drawRing(parent, G, beads, box, paint){
       return function(hop){
         var r = G.mode === 'multiplicative' ? hop.from * by : hop.from + by, q = Math.floor(r / G.n);
         if (q >= 1) rawReach.walks.push({ q: q, el: r - q * G.n });
-        if (q < 1 || q >= ringWheelDepth) return null;
+        if (q < 1 || (q >= ringWheelDepth && !ringRawAlways)) return null;
         return { raw: r, q: q, font: ringWheelNumSize(G, m, box.R + beadR + 4, ringWheelRing(box.R), ringWheelDepth), mix: mix };
       };
     };
@@ -6578,7 +6587,7 @@ function drawRingCombo(ring, G, beads, place, box, beadR, m, at){
       swSteps.forEach(function(h, s){
         var r = G.mode === 'multiplicative' ? h.from * swBy : h.from + swBy, q = Math.floor(r / G.n);
         if (q >= 1) rawReach.combo.push({ q: q, el: r - q * G.n });
-        if (q >= 1 && q < ringWheelDepth) swRaw[s] = { raw: r, q: q, font: swFont, turn: numTurn, mix: swMix };
+        if (q >= 1 && (q < ringWheelDepth || ringRawAlways)) swRaw[s] = { raw: r, q: q, font: swFont, turn: numTurn, mix: swMix };
       });
     }
     var swD = '', swLap = null, swOut = [];
@@ -6643,7 +6652,7 @@ function drawRingCombo(ring, G, beads, place, box, beadR, m, at){
   if (ringRawShown(G, 'ab') && comboLive(G) && !comboBOnly(G) && combo.k === null && combo.b !== null && G.els.indexOf(combo.b) !== -1){
     var abRaw = G.mode === 'multiplicative' || comboMul(G) ? combo.a * combo.b : combo.a + combo.b, abQ = Math.floor(abRaw / G.n);
     rawReach.combo.push({ q: abQ, el: abRaw - abQ * G.n });
-    if (abQ < ringWheelDepth) drawRawCombine(ring, G, place, m, box, beadR, { raw: abRaw, q: abQ, c: comboResult(G), font: ringWheelNumSize(G, m, box.R + beadR + 4, ringWheelRing(box.R), ringWheelDepth), turn: comboNumTurn(G, place, m), mix: ringRawMix('ab') });
+    if (abQ < ringWheelDepth || ringRawAlways) drawRawCombine(ring, G, place, m, box, beadR, { raw: abRaw, q: abQ, c: comboResult(G), font: ringWheelNumSize(G, m, box.R + beadR + 4, ringWheelRing(box.R), ringWheelDepth), turn: comboNumTurn(G, place, m), mix: ringRawMix('ab') });
   }
   // With aᵏ only the last visit's halo shows, in its lap's colour.
   var lastOnly = combo.k !== null && !!scalarWalk(G);
@@ -10537,8 +10546,15 @@ function toggleFset(i, tab){
   else openFset(i, tab);
 }
 function syncFsetTabs(){
+  // The Congruency wheel tab, while a group the wheel fits is in a pane;
+  // shown when it went away, the window turns to Look and feel.
+  var wheelTab = wheelTabOn();
+  $('fset-tab-wheel').hidden = !wheelTab;
+  if (state.fsetTab === 'wheel' && !wheelTab) state.fsetTab = 'look';
   var look = state.fsetTab === 'look';
   FSET[0].el.classList.toggle('is-tab-look', look);
+  FSET[0].el.classList.toggle('is-tab-wheel', state.fsetTab === 'wheel');
+  if (wheelTab) syncWheelTab();
   Array.prototype.forEach.call($('fset-tabs-0').children, function(b){
     var on = b.getAttribute('data-tab') === state.fsetTab;
     b.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -10616,7 +10632,42 @@ Array.prototype.forEach.call($('fset-tabs-0').children, function(b){
 $('fset-tabs-0').addEventListener('keydown', function(e){
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
   e.preventDefault();
-  pickFsetTab(state.fsetTab === 'look' ? 'formula' : 'look', true);
+  var tabs = Array.prototype.filter.call($('fset-tabs-0').children, function(b){ return !b.hidden; }).map(function(b){ return b.getAttribute('data-tab'); });
+  var at = tabs.indexOf(state.fsetTab), step = e.key === 'ArrowRight' ? 1 : -1;
+  pickFsetTab(tabs[(at + step + tabs.length) % tabs.length], true);
+});
+// The Congruency wheel tab: the wheel on or off and the raw results' mode
+// (off, always, or only when the raw result is already visible), for every
+// pane whose group the wheel fits: this ring's here, the pane's by a
+// message. It shows this ring's choices, or the pane's while only it fits.
+function wheelFitsHere(){ var G = barGroup(0); return !IS_ISOPANE && !!G && dhcWheelFits(G); }
+function wheelFitsPane(){ var H = fsetShared() ? barGroup(1) : null; return !!H && dhcWheelFits(H); }
+function wheelTabOn(){ return !IS_MOBILE && (wheelFitsHere() || wheelFitsPane()); }
+function paneWheelState(){
+  var p = new URLSearchParams(isoPane ? isoPane.q : '');
+  var any = Object.keys(RING_RAW).some(function(path){ return p.get(RING_RAW[path].param) === '1'; });
+  return { on: p.get('wheel') === '1', raw: !any ? 'off' : p.get('wheelrawalways') === '1' ? 'always' : 'visible' };
+}
+function syncWheelTab(){
+  var st = wheelFitsHere() ? { on: ringWheelOn, raw: ringRawMode() } : paneWheelState();
+  $('wheel-on').checked = st.on;
+  var sel = $('wheel-raw-mode');
+  sel.value = st.raw;
+  sel.disabled = !st.on;
+  $('wheel-raw-label').classList.toggle('is-off', !st.on);
+}
+skinSelect($('wheel-raw-mode'));
+$('wheel-on').addEventListener('change', function(){
+  var on = $('wheel-on').checked;
+  if (wheelFitsHere() && on !== ringWheelOn) toggleRingWheel();
+  if (wheelFitsPane()) tellPane({ ringhost: 'wheelset', on: on });
+  syncWheelTab();
+});
+$('wheel-raw-mode').addEventListener('change', function(){
+  var mode = $('wheel-raw-mode').value;
+  if (wheelFitsHere()) setRingRawMode(mode);
+  if (wheelFitsPane()) tellPane({ ringhost: 'wheelset', raw: mode });
+  syncWheelTab();
 });
 $('all-solid').addEventListener('click', function(){ setAllLook(state.allLook === 'solid' ? null : 'solid'); });
 $('all-frost').addEventListener('click', function(){ setAllLook(state.allLook === 'frost' ? null : 'frost'); });
@@ -13495,6 +13546,14 @@ if (IS_RINGWIN){
       if (IS_ISOPANE) isoReceive(d);
       return;
     }
+    // The Settings window's Congruency wheel tab, in the ring holding it.
+    if (d.ringhost === 'wheelset'){
+      if (IS_ISOPANE && drawn && dhcWheelFits(drawn.G)){
+        if (typeof d.on === 'boolean' && d.on !== ringWheelOn) toggleRingWheel();
+        if (d.raw === 'off' || d.raw === 'always' || d.raw === 'visible') setRingRawMode(d.raw);
+      }
+      return;
+    }
     if (d.ringhost === 'dirflip'){
       if (IS_ISOPANE) flipCoin();
       return;
@@ -14031,6 +14090,17 @@ var RING_RAW = {
   ak: { key: 'cyclic-groups-ring-wheel-raw-ak', param: 'wheelrawak' }
 };
 var ringRawOn = {};
+// Always (ringRawAlways): the raw results show even where they lie past the
+// rings the wheel draws, which otherwise give way to plain hops (only when
+// the raw result is already visible). A double click on the R button
+// turns it on, as the Settings window's Congruency wheel tab does; a link's
+// wheelrawalways (1 or 0) says it for this load, ahead of storage.
+var RING_RAW_ALWAYS_KEY = 'cyclic-groups-ring-wheel-raw-always';
+var ringRawAlways = (function(){
+  var w = new URLSearchParams(location.search).get('wheelrawalways');
+  if (w === '1' || w === '0') return w === '1';
+  try { return localStorage.getItem(RING_RAW_ALWAYS_KEY) === '1'; } catch (e) { return false; }
+})();
 Object.keys(RING_RAW).forEach(function(path){
   var w = new URLSearchParams(location.search).get(RING_RAW[path].param);
   if (w === '1' || w === '0') ringRawOn[path] = w === '1';
@@ -14089,10 +14159,53 @@ function syncRingSpinBtns(G){
   w.setAttribute('aria-pressed', ringWheelOn ? 'true' : 'false');
   b.hidden = !(ringDrawn(G) && ringWheelShown(G));
   b.setAttribute('aria-pressed', ringRawAny() ? 'true' : 'false');
+  syncRingRawBtn();
+}
+// The R button's face and words: a small A after the R in mode Always.
+function syncRingRawBtn(){
+  var b = $('ring-raw-btn'), always = ringRawMode() === 'always';
+  if (b.classList.contains('is-always') !== always || !b.firstChild){
+    b.classList.toggle('is-always', always);
+    var sub = document.createElement('sub');
+    sub.textContent = 'A';
+    if (always) b.replaceChildren('R', sub);
+    else b.replaceChildren('R');
+  }
+  var tip = translate(always ? 'cyclicGroups.ringRawAlwaysTip' : 'cyclicGroups.dhCylRawTip');
+  b.title = tip;
+  b.setAttribute('aria-label', tip);
+  b.removeAttribute('data-i18n-title');
+  b.removeAttribute('data-i18n-aria-label');
+  // The Settings window's Congruency wheel tab follows the row's buttons.
+  if (!IS_ISOPANE && typeof FSET !== 'undefined' && FSET && fsetShownNow(0) && wheelTabOn()) syncWheelTab();
+}
+// 'off', 'always' or 'visible' (only when the raw result is already visible).
+function ringRawMode(){ return !ringRawAny() ? 'off' : ringRawAlways ? 'always' : 'visible'; }
+function setRingRawAlways(on){
+  if (ringRawAlways === on) return false;
+  ringRawAlways = on;
+  try { localStorage.setItem(RING_RAW_ALWAYS_KEY, on ? '1' : '0'); } catch (e) { /* storage unavailable */ }
+  return true;
+}
+function setRingRawMode(mode){
+  if (mode === 'off'){ setRingRawAll(false); return; }
+  var changed = setRingRawAlways(mode === 'always');
+  if (ringRawAny()){
+    if (changed && drawn){ redrawRing(); mirrorToUrl(drawn.G); }
+  } else setRingRawAll(true);
+  if (drawn) syncRingSpinBtns(drawn.G);
 }
 $('ring-wheel-btn').appendChild(wheelMark());
 $('ring-wheel-btn').addEventListener('click', function(){ toggleRingWheel(); });
-$('ring-raw-btn').addEventListener('click', function(){ setRingRawAll(!ringRawAny()); });
+// A click turns the raw results off, or on as only when the raw result is
+// already visible; a double click turns them on as Always (its second click
+// left to the double click).
+$('ring-raw-btn').addEventListener('click', function(e){
+  if (e.detail > 1) return;
+  if (ringRawAny()) setRingRawAll(false);
+  else setRingRawMode('visible');
+});
+$('ring-raw-btn').addEventListener('dblclick', function(){ setRingRawMode('always'); });
 function setRingRawAll(on){
   Object.keys(RING_RAW).forEach(function(path){
     if (ringRawOn[path] === on) return;
@@ -28150,6 +28263,7 @@ window.addEventListener('message', function(e){
   if (d.ringwin === 'state' && typeof d.q === 'string' && d.q.length <= 4000){
     isoPane.q = cleanRingQuery(d.q);
     mirrorPaneToUrl();
+    if (fsetShownNow(0)) syncFsetTabs();
     syncIsoPaneLabels();
     postIsoShared(false);
     syncIsoKeys();
@@ -28747,6 +28861,7 @@ function stateQuery(){
   q.set('nathover', state.revealOff ? '0' : '1');
   q.set('wheel', ringWheelOn ? '1' : '0');
   Object.keys(RING_RAW).forEach(function(path){ q.set(RING_RAW[path].param, ringRawOn[path] ? '1' : '0'); });
+  q.set('wheelrawalways', ringRawAlways ? '1' : '0');
   if (ringWheelThick !== 1) q.set('wheelthick', String(ringWheelThick)); else q.delete('wheelthick');
   if (ringWheelUpright) q.set('wheelupright', '1'); else q.delete('wheelupright');
   if (!ringWheelModUpright) q.set('wheelmodupright', '0'); else q.delete('wheelmodupright');
@@ -28830,7 +28945,7 @@ function stateQuery(){
   else q.delete('fset');
   if (state.allLook) q.set('alllook', state.allLook);
   else q.delete('alllook');
-  if (state.fsetTab === 'formula') q.set('fsettab', 'formula');
+  if (state.fsetTab !== 'look') q.set('fsettab', state.fsetTab);
   else q.delete('fsettab');
   if (state.solidWins.length) q.set('solidwin', state.solidWins.join(','));
   else q.delete('solidwin');
@@ -32177,7 +32292,7 @@ function loadState(query, link){
   state.fsetGone = !state.fsetOpen[0] && openQ === 'closed';
   state.solidWins = (query.get('solidwin') || '').split(',').filter(function(id){ return solidables().some(function(el){ return el.id === id; }); });
   state.allLook = ROWS_LOOKS.indexOf(query.get('alllook')) !== -1 ? query.get('alllook') : null;
-  state.fsetTab = query.get('fsettab') === 'formula' ? 'formula' : 'look';
+  state.fsetTab = query.get('fsettab') === 'formula' || query.get('fsettab') === 'wheel' ? query.get('fsettab') : 'look';
   // Older links' solidrows=1 kept the rows frosted.
   state.rowsLook = ROWS_LOOKS.indexOf(query.get('rows')) !== -1 ? query.get('rows') : query.get('solidrows') === '1' ? 'frost' : null;
   syncRowsLook();
