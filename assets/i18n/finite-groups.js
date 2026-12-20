@@ -132,9 +132,9 @@
    translation: identityE (the tooltip of the E in E = 0, E = 1 or E = 𝒪
    after the pyramid, its {e} an italic <i>E</i> node and its {einheit}
    an <i>Einheit</i> node, both supplied by the page; a curve's alone
-   since identityEAdd and identityEMul, the tooltips of E₊ and E× in an
-   additive and a multiplicative group), identityAdd and identityMul (the tooltips of the 0 and the 1
-   after E =), and cayleyShort, cayleyTitle, cayleyTitlePairs, cayleyShow,
+   since E₊ and E× took identityAdd and identityMul), identityAdd and
+   identityMul (the tooltips of the 0 and the 1 after E =, and of E₊ and
+   E×), and cayleyShort, cayleyTitle, cayleyTitlePairs, cayleyShow,
    cayleyTask, cayleyMerge and cayleySplit (the Cayley table's window, its
    task in the bottom bar and the switch merging two locked rings' tables
    into one of linked pairs), and cayleyModeHover and cayleyModeReveal
@@ -827,8 +827,6 @@
       opKindEc: 'Elliptic Curve point addition',
       pointAtInfinity: 'Point at infinity',
       identityE: '{e}, the identity element, from German {einheit}',
-      identityEAdd: 'The additive identity element',
-      identityEMul: 'The multiplicative identity element',
       identityHybridAdd: '{e}, the additive identity element within this field, is 0',
       identityHybridMul: '{e}, the multiplicative identity element within this field, is 1',
       identityAdd: 'Additive identity',
