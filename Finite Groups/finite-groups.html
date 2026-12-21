@@ -550,9 +550,16 @@
   .sub-coset-toggle svg{ fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; transition:rotate 160ms ease; }
   .sub-coset-toggle[aria-expanded="false"] svg{ rotate:-90deg; }
   .subgroups li.sub-coset-item{ border-top:none; padding-left:18px; }
-  .coset-row{ font-family:var(--font-mono); font-size:.88rem; line-height:1.5; color:var(--text); padding:2px 8px 2px calc(8px + var(--sub-hang, 0px)); border-radius:var(--radius-ctl); overflow-wrap:anywhere; cursor:default; }
+  .coset-row{ font-family:var(--font-mono); font-size:.88rem; line-height:1.5; color:var(--text); padding:2px 8px 2px calc(8px + var(--sub-hang, 0px)); border-radius:var(--radius-ctl); overflow-wrap:anywhere; }
   .coset-row > :first-child{ margin-left:calc(-1 * var(--coset-head, 0px)); }
   .coset-row:hover{ background:color-mix(in srgb, var(--text) 6%, transparent); }
+  /* Selected (the arrow keys step onto coset rows too, and a click picks
+     one), a coset row is highlighted as a selected subgroup row is; its
+     subgroup's row keeps a fainter mark. */
+  .coset-row{ cursor:pointer; }
+  .coset-row:focus-visible{ outline:2px solid var(--accent); outline-offset:-2px; }
+  .coset-row.is-current{ background:color-mix(in srgb, var(--accent) 16%, transparent); }
+  .subgroup-row.has-current-coset{ background:color-mix(in srgb, var(--accent) 7%, transparent); }
   .coset-row-arrow{ color:var(--text-dim); margin-right:.4em; }
   .coset-row math.m-inline{ font-size:1.08em; }
   /* Grouped by gcd, a divider heads each group of rows. */
@@ -8227,7 +8234,7 @@ function drawMath(G, subs){
   // above the ring instead of making room for it: room would push the
   // subgroup list down from under the pointer, onto the row above, whose
   // preview takes the head away again, and so on.
-  ringHeadEl.classList.toggle('is-coset-peek', !!(coset && coset.peek));
+  ringHeadEl.classList.toggle('is-coset-peek', !!(coset && (coset.peek || coset.sel)));
   ringHeadEl.replaceChildren.apply(ringHeadEl, lines);
   if (subFormulaAtRing()) syncSubFormula(G, fsetAt);
   fmapHeld = null;
@@ -17676,11 +17683,18 @@ function redrawRing(){
   placeWheelMod();
 }
 function setPreview(g){
-  var peeked = !!(coset && coset.peek);
-  if (peeked) coset = null;
-  if ((g === preview && !peeked) || !drawn || coset) return;
+  // A running animation keeps the ring. A peek or a selected coset row
+  // gives way to any other preview, and with none the selected coset row,
+  // if any, is drawn again.
+  if (!drawn || cosetRun) return;
+  var soft = !!(coset && (coset.peek || coset.sel));
+  var next = g === null ? selCoset() : null;
+  if (g === preview && !(coset && coset.peek) && (!!coset === !!next) && (!next || (coset.h === next.h && coset.past.length === next.past.length))) return;
   preview = g;
+  coset = next;
+  if (soft || next) syncCosetRowMarks();
   redrawRing();
+  if (coset) coset.fresh = false;
   // A row of the merged list previews both rings at once: the pane draws the
   // image of the hovered subgroup as this ring draws it.
   if (!IS_ISOPANE && subInterlocked()) isoTell({ iso: 'preview', k: g === null ? -1 : isoPowers().indexOf(g) });
@@ -23778,6 +23792,7 @@ function turnBy(steps){
 // bead sits at the top, carrying on from a turn still under way rather than
 // jumping back.
 function selectGen(g){
+  cosetSel = null;
   var carry = spin && { steps: spin.steps, now: spin.now };
   state.gen = g;
   state.noSub = false;
@@ -24443,19 +24458,84 @@ function showCosets(shown){
 // other preview, or a run opening, ends it.
 function peekCoset(h, k){
   if (!drawn || cosetRun) return;
-  var G = drawn.G;
-  if (G.els.indexOf(h) === -1) return;
   if (coset && coset.peek && coset.h === h && coset.past.length === k) return;
+  var c = cosetStep(drawn.G, h, k);
+  if (!c) return;
+  c.peek = true;
+  preview = h;
+  coset = c;
+  redrawRing();
+  coset.fresh = false;
+}
+// The ring's coset at the animation's k-th step for ⟨h⟩ (0 the subgroup
+// itself), or null when there is no such step.
+function cosetStep(G, h, k){
+  if (G.els.indexOf(h) === -1 || G.orders[h] >= G.order) return null;
   var starts = cosetStarts(G, h);
-  if (k >= starts.length) return;
+  if (k < 0 || k >= starts.length) return null;
   var members = {};
   starts.slice(0, k + 1).forEach(function(a){
     lap(G, h, G.orders[h], a).forEach(function(x){ members[x] = true; });
   });
-  preview = h;
-  coset = { start: starts[k], past: starts.slice(0, k), members: members, count: starts.length, fresh: true, peek: true, h: h };
+  return { start: starts[k], past: starts.slice(0, k), members: members, count: starts.length, fresh: true, h: h };
+}
+// A coset row selected (by the arrow keys or a click): cosetSel holds its
+// subgroup's generator and its step, and while that subgroup stays the
+// selected one, and no animation runs, the ring draws that coset as the
+// animation's step does. Selecting any row, or another element, ends it.
+var cosetSel = null;
+function cosetSelOn(){
+  return !!cosetSel && !!drawn && !state.noSub && cosetSel.g === state.gen && cosetRowsOn() && subCosetsShown(drawn.G).indexOf(cosetSel.g) !== -1;
+}
+function selCoset(){
+  // Another element selected since (by any control) lets the row go.
+  if (cosetSel && drawn && cosetSel.g !== state.gen) cosetSel = null;
+  if (!cosetSelOn() || cosetRun) return null;
+  var c = cosetStep(drawn.G, cosetSel.g, cosetSel.k);
+  if (c) c.sel = true;
+  return c;
+}
+// The ring and the rows' highlight after cosetSel changed.
+function showCosetSel(){
+  if (!drawn || cosetRun) return;
+  preview = null;
+  coset = selCoset();
+  syncCosetRowMarks();
   redrawRing();
-  coset.fresh = false;
+  if (coset) coset.fresh = false;
+  mirrorToUrl(drawn.G);
+}
+// The selected coset row takes the highlight from its subgroup's row.
+function syncCosetRowMarks(){
+  var on = cosetSelOn();
+  subgroupsEl.querySelectorAll('.coset-row').forEach(function(row){
+    var cur = on && Number(row.getAttribute('data-gen')) === cosetSel.g && Number(row.getAttribute('data-k')) === cosetSel.k;
+    row.classList.toggle('is-current', cur);
+    row.setAttribute('aria-current', cur ? 'true' : 'false');
+  });
+  subgroupsEl.querySelectorAll('.subgroup-row').forEach(function(row){
+    var mine = !state.noSub && Number(row.getAttribute('data-gen')) === state.gen;
+    row.classList.toggle('is-current', mine && !on);
+    row.classList.toggle('has-current-coset', mine && on);
+  });
+}
+// Coset rows are drawn only in the list of this ring's own rows.
+function cosetRowsOn(){ return IS_ISOPANE || !subInterlocked(); }
+function selectCosetRow(g, k){
+  if (!drawn) return;
+  var G = drawn.G;
+  if (k === 0){
+    cosetSel = null;
+    if (g !== state.gen) selectGen(panelGen = g);
+    else showCosetSel();
+    return;
+  }
+  if (g !== state.gen){
+    unfoldSubRow(G, g);
+    selectGen(panelGen = g);
+  }
+  cosetSel = { g: g, k: k };
+  showCosetSel();
 }
 
 function groupPlain(G){
@@ -24849,9 +24929,9 @@ $('pizza-close').addEventListener('click', function(){
 // change closes it.
 function stopCosets(){
   clearTimeout(cosetTimer);
-  var peeked = !!(coset && coset.peek), was = coset !== null && !peeked;
+  var peeked = !!(coset && (coset.peek || coset.sel)), was = coset !== null && !peeked;
   cosetRun = null;
-  coset = null;
+  coset = selCoset();
   drawPizza();
   syncCosetControls();
   syncCosetButton();
@@ -25327,7 +25407,15 @@ function cosetRowItem(G, g, k, a, members, mathOf, px, hidden, parentRow){
   var row = document.createElement('div');
   row.className = 'coset-row';
   row.cosetParent = parentRow;
-  row.setAttribute('role', 'note');
+  row.setAttribute('data-gen', String(g));
+  row.setAttribute('data-k', String(k));
+  row.tabIndex = -1;
+  row.setAttribute('role', 'button');
+  row.addEventListener('click', function(){
+    if (followRefused()) return;
+    selectCosetRow(g, k);
+    row.focus({ preventScroll: true });
+  });
   row.setAttribute('aria-label', translate(G.mode === 'additive' ? 'cyclicGroups.cosetTitleAdd' : 'cyclicGroups.cosetTitleMul', { a: px(a), h: px(g), set: '{' + shownText(set, px) + '}' }));
   // The head, ↳ {, hangs as a subgroup row's ⟨g⟩ = { does.
   var head = document.createElement('span');
@@ -25390,6 +25478,7 @@ function refreshSubRows(G, hadFocus){
     row.classList.toggle('is-current', on);
     row.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
+  syncCosetRowMarks();
   syncGcdDividers(G);
   syncRowPaths(G);
   syncSubFormula(G);
@@ -25422,6 +25511,7 @@ function subRowButton(g, extraClass){
   return row;
 }
 function finishSubRows(G, hadFocus){
+  syncCosetRowMarks();
   syncGcdDividers(G);
   syncRowPaths(G);
   syncSubFormula(G);
@@ -25756,7 +25846,7 @@ if (window.ResizeObserver) new ResizeObserver(syncSubMore).observe(subgroupsEl);
 // which scrollIntoView would also move, pulling the ring out of view.
 // The selected row, or, folded away, the divider standing in for it.
 function currentRowEl(){
-  return subgroupsEl.querySelector('li:not([hidden]) > .subgroup-row.is-current, .sub-gcd-divider.is-current > .sub-gcd-toggle');
+  return subgroupsEl.querySelector('li:not([hidden]) > .subgroup-row.is-current, li:not([hidden]) > .coset-row.is-current, .sub-gcd-divider.is-current > .sub-gcd-toggle');
 }
 function showRow(row){
   var box = boxOf(subgroupsEl);
@@ -25792,7 +25882,7 @@ function restoreRowAnchor(){
 var shownRowKey = null;
 function keepCurrentRowInView(G){
   var row = currentRowEl();
-  var key = G.key + ' ' + state.gen;
+  var key = G.key + ' ' + state.gen + (cosetSelOn() ? ' ' + cosetSel.k : '');
   if (!row || key === shownRowKey || !subgroupsEl.clientHeight) return;
   shownRowKey = key;
   showRow(row);
@@ -26013,13 +26103,24 @@ function stepSubRow(delta){
   }
   var G = drawn.G, els = subOrder(G);
   if (!els.length) return false;
+  // Every row in the list's order, an unfolded subgroup's coset rows (its
+  // steps k from 1) after its own (k 0).
+  var open = cosetRowsOn() ? subCosetsShown(G) : [];
+  var stops = [];
+  els.forEach(function(g){
+    stops.push({ g: g, k: 0 });
+    if (open.indexOf(g) !== -1) for (var k = 1, n = G.order / G.orders[g]; k < n; k++) stops.push({ g: g, k: k });
+  });
   // Past the last row comes the first again, and before the first the last.
-  var at = els.indexOf(state.gen);
-  var i = at === -1 ? (delta > 0 ? 0 : els.length - 1) : (at + delta + els.length) % els.length;
-  if (els[i] === state.gen) return false;
-  unfoldSubRow(G, els[i]);
+  var curK = cosetSelOn() ? cosetSel.k : 0;
+  var at = -1;
+  stops.forEach(function(st, j){ if (st.g === state.gen && st.k === curK) at = j; });
+  var i = at === -1 ? (delta > 0 ? 0 : stops.length - 1) : (at + delta + stops.length) % stops.length;
+  var to = stops[i];
+  if (to.g === state.gen && to.k === curK) return false;
+  unfoldSubRow(G, to.g);
   keyNav = true;
-  selectGen(panelGen = els[i]);
+  selectCosetRow(to.g, to.k);
   return true;
 }
 
@@ -29603,6 +29704,7 @@ function render(){
   state.rot = ((state.rot % G.order) + G.order) % G.order;
   preview = null;
   drawn = { G: G, paint: paint };
+  coset = selCoset();
   if (!isoOrder()){ isoHot = null; isoHoverSent = null; }
   drawDhPlot(G);
   syncTabTitle();
