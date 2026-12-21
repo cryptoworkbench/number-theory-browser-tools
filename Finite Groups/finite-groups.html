@@ -24365,13 +24365,22 @@ function hasCosets(G){
 }
 
 // Each coset starts at its first element in the ring's own order: the
-// numbers' order, or, in a pane linked to a whole group, the images of that
-// group's numbers' order (isoHostOrder), so that both rings start each
-// coset at matching elements and show the cosets in matching order.
+// beads read round from the identity the preferred way on screen, so the
+// coset after ⟨h⟩ is the one holding the bead just clockwise of the
+// identity (just counterclockwise when that is the preferred direction).
+// In a pane linked to a whole group it is the images of that group's order
+// (isoHostOrder), so that both rings start each coset at matching elements
+// and show the cosets in matching order.
+function cosetOrder(G){
+  var arr = arrangement(G), m = arr.length, p0 = arr.indexOf(G.identity);
+  var s = dirSign() * prefSign(), out = [];
+  for (var i = 0; i < m; i++) out.push(arr[(((p0 + s * i) % m) + m) % m]);
+  return out;
+}
 function cosetStarts(G, h){
   var seen = {};
   var starts = [];
-  (isoHostOrder(G) || G.els).forEach(function(a){
+  (isoHostOrder(G) || cosetOrder(G)).forEach(function(a){
     if (seen[a]) return;
     starts.push(a);
     lap(G, h, G.orders[h], a).forEach(function(x){ seen[x] = true; });
@@ -28262,14 +28271,14 @@ var SEL_AWAIT = 'await';
 // how its numbers run (isoHostWhole).
 var isoHostWhole = { on: false, ks: null }, isoWholeSent = null;
 // ks: the exponent k of each element g^k of the holder's whole group, in the
-// order of its numbers; a permutation of 0 .. m-1, or null.
+// order its cosets are read in (cosetOrder); a permutation of 0 .. m-1, or null.
 function isoRanks(ks, m){
   if (!Array.isArray(ks) || ks.length !== m) return null;
   var seen = {};
   return ks.every(function(k){ return Number.isInteger(k) && k >= 0 && k < m && !seen[k] && (seen[k] = true); }) ? ks : null;
 }
-// The pane's elements, in the order of their images' numbers in the whole
-// group it is linked to, or null while it is not linked to one.
+// The pane's elements, in the order the whole group it is linked to reads
+// its cosets in (its cosetOrder), or null while it is not linked to one.
 function isoHostOrder(G){
   if (!IS_ISOPANE || !isoHostWhole.on || !isoHostWhole.ks || isoOrder() !== G.order) return null;
   var powers = isoPowers();
@@ -28453,7 +28462,7 @@ function syncInterlock(){
     }
     if (whole.on){
       var klog = exprLog(drawn.G, isoLinkGen());
-      whole.ks = drawn.G.els.map(function(x){ return klog[x]; });
+      whole.ks = cosetOrder(drawn.G).map(function(x){ return klog[x]; });
     }
     var wkey = JSON.stringify(whole);
     if (wkey !== isoWholeSent){
