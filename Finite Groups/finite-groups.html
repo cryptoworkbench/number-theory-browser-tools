@@ -2843,7 +2843,7 @@
   .expr-slot.is-side.is-adv:not(.is-sign-only) > .expr-scale{ grid-row:2; height:100%; }
   .expr-slot.is-side.is-adv:not(.is-sign-only) > .expr-now{ grid-row:3; }
   .expr-slot.is-side.is-adv:not(.is-sign-only) > .expr-side-lock{ grid-row:4; }
-  .fs-win-body.is-ring > .expr-slot.is-side:not([hidden]){ grid-area:ring; justify-self:start; align-self:stretch; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:6px; width:var(--expr-side); min-height:0; padding:12px 0; text-align:center; container:expr-side / size; }
+  .fs-win-body.is-ring > .expr-slot.is-side:not([hidden]){ grid-area:ring; justify-self:start; align-self:stretch; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:6px; width:var(--expr-side); min-height:0; padding:12px 0; text-align:center; container:expr-side / size; translate:var(--side-shift, 0px) 0; }
   /* (Its card reaches 8px past what it hugs: the padding keeps it clear of
      the rows above the ring when the track has shrunk to fit.) */
   :root.is-isopane .fs-win-body.is-ring > .expr-slot.is-side:not([hidden]){ justify-self:end; }
@@ -16307,11 +16307,33 @@ function sideSlotBox(){
   });
   return u;
 }
+// Screen px to one of this page's CSS px: the page's zoom, and in the
+// pane the scale its frame is drawn at in the holder too.
+function screenPerPx(){
+  var k = PAGE_ZOOM;
+  if (IS_ISOPANE){
+    try {
+      var fr = window.frameElement;
+      if (fr && fr.offsetWidth) k *= fr.getBoundingClientRect().width / fr.offsetWidth;
+    } catch (e) { /* a frame of another origin keeps the page's zoom */ }
+  }
+  return k || 1;
+}
+// The upright slider's card lies SIDE_EDGE screen px from the window's
+// edge beside it (the left, or the pane's right), the slot slid there.
+var SIDE_EDGE = 12;
 function hugSideSlot(){
   if (exprSlotEl.hidden || !exprSlotEl.classList.contains('is-side')) return;
   var r = boxOf(exprSlotEl), u = sideSlotBox();
   if (!u) return;
-  var cs = exprSlotEl.style;
+  var cs = exprSlotEl.style, body = boxOf(exprSlotEl.parentNode), gap = SIDE_EDGE / screenPerPx();
+  var shift = parseFloat(cs.getPropertyValue('--side-shift')) || 0;
+  shift += IS_ISOPANE ? (body.right - gap) - (u.right + 8) : (body.left + gap) - (u.left - 8);
+  if (Math.abs(shift - (parseFloat(cs.getPropertyValue('--side-shift')) || 0)) > 0.25){
+    cs.setProperty('--side-shift', num(shift) + 'px');
+    r = boxOf(exprSlotEl);
+    u = sideSlotBox();
+  }
   cs.setProperty('--side-x', num(u.left - 8 - r.left - exprSlotEl.clientLeft) + 'px');
   cs.setProperty('--side-y', num(u.top - 8 - r.top - exprSlotEl.clientTop) + 'px');
   cs.setProperty('--side-w', num(u.right - u.left + 16) + 'px');
