@@ -908,6 +908,9 @@
      forward path's button putting the theme's back. */
   .combine-key-item{ position:relative; }
   .combine-key-item > [id^="combine-key-"]{ flex:1 1 auto; min-width:0; }
+  #combine-key-outer.has-ghost{ display:grid; }
+  #combine-key-outer.has-ghost > *{ grid-area:1 / 1; min-width:0; }
+  #combine-key-outer > .akey-ghost{ visibility:hidden; }
   .combine-key-swatch.is-pickable{ position:relative; cursor:pointer; border-radius:2px; transition:border-top-width .12s ease; }
   .combine-key-swatch.is-pickable.is-grabbable{ cursor:grab; }
   .combine-key-swatch.is-pickable::before{ content:''; position:absolute; inset:-10px -6px -8px; }
@@ -17340,7 +17343,19 @@ function renderCombineKey(G){
   if (!akeyPairMode) translateInto(innerEl, 'cyclicGroups.combineForward', params());
   else orderText(innerEl, G, line1, 1);
   var line2 = akeyPairMode ? powerText(outerEl, G, 2) : null;
-  if (!akeyPairMode) translateInto(outerEl, merged ? 'cyclicGroups.combineSelfInverse' : 'cyclicGroups.combineBackward', params());
+  // The line's other wording lies hidden under it (akey-ghost), so the
+  // line takes the room of the longer of the two whichever element is
+  // selected: the key keeps its height, and the ring its size, as the
+  // selection moves between self-inverse elements and the rest.
+  outerEl.classList.toggle('has-ghost', !akeyPairMode);
+  if (!akeyPairMode){
+    var shownEl = document.createElement('span'), ghostEl = document.createElement('span');
+    ghostEl.className = 'akey-ghost';
+    ghostEl.setAttribute('aria-hidden', 'true');
+    translateInto(shownEl, merged ? 'cyclicGroups.combineSelfInverse' : 'cyclicGroups.combineBackward', params());
+    translateInto(ghostEl, merged ? 'cyclicGroups.combineBackward' : 'cyclicGroups.combineSelfInverse', params());
+    outerEl.replaceChildren(shownEl, ghostEl);
+  }
   innerEl.previousSibling.classList.toggle('is-both', merged);
   outerEl.previousSibling.classList.toggle('is-none', merged || (akeyPairMode && !powerFits(G, 2)));
   innerEl.previousSibling.classList.toggle('is-none', false);
