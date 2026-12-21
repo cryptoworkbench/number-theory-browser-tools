@@ -2480,6 +2480,10 @@
   .fs-win-body.is-ring > .is-docked-foot.is-foot-unplaced{ visibility:hidden; }
   .fs-win-body.is-ring > .cayley-plot.is-docked-foot{ background:none; border:0; border-radius:0; padding:0; box-shadow:none; }
   .fs-win-body.is-ring > .cayley-plot.is-docked-foot .cayley-scroll{ flex:0 1 auto; }
+  /* The holder's panel is cut open over it (syncPaneHoles), so over the
+     wheel it wears the panel's ground itself, by the same look. */
+  :root:root:not(#wl-0):not(#wl-1) .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .cayley-plot.is-docked-foot.is-rest-solid:not(:hover, :focus-within), :root:root:not(#wl-0):not(#wl-1) .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .cayley-plot.is-docked-foot.is-hot-solid:is(:hover, :focus-within){ background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none; }
+  :root:root:not(#wl-0):not(#wl-1) .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .cayley-plot.is-docked-foot.is-rest-frost:not(:hover, :focus-within), :root:root:not(#wl-0):not(#wl-1) .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .cayley-plot.is-docked-foot:not(.is-hot-solid):is(:hover, :focus-within){ background:var(--frost-tint); -webkit-backdrop-filter:var(--frost-blur); backdrop-filter:var(--frost-blur); }
   /* Under the ring the panel goes without its heading. With one group in it,
      the chevrons keep to its top corner, clear of the controls, and the
      labels shorten to one word as merged, so the controls take fewer lines
@@ -13680,7 +13684,7 @@ if (typeof ResizeObserver === 'function'){
 }
 // The pane tells the ring holding it whether its plot or its Cayley
 // table is docked, and how wide the two take, side by side.
-var plotDockSent = null;
+var plotDockSent = null, ringDockCut = '';
 function tellHostPlotDock(){
   var plot = plotDockWanted() && plotDockFoot(), cay = cayleyFoot();
   var on = plot || cay, w = 0;
@@ -13699,6 +13703,9 @@ function tellHostPlotDock(){
     var stripTop = Number.isFinite(hostDock.strip) ? hostDock.strip : hostDock.top;
     ringSvgEl.style.clipPath = 'inset(-9999px -9999px ' + Math.round((sb.bottom - stripTop) / sk) + 'px -9999px)';
   } else ringSvgEl.style.clipPath = '';
+  // The congruence wheel is not cut: it runs on under the holder's panel,
+  // seen through it as the holder's own wheel is (see syncPaneHoles).
+  if (ringSvgEl.style.clipPath !== ringDockCut){ ringDockCut = ringSvgEl.style.clipPath; if (ringWheelG()) syncWheelLayer(); }
   var msg = { isopane: 'plotdock', on: on, w: Math.round(w), grow: on && hostDock ? paneFootGrow() : null }, sent = JSON.stringify(msg);
   // Where they lie goes with it, so the holder lifts the frame over them as
   // it makes room for them, not a message later.
@@ -14251,7 +14258,7 @@ function syncWheelLayer(){
     st.width = num(r.width) + 'px';
     st.height = num(r.height) + 'px';
   });
-  hs.clipPath = clip;
+  hs.clipPath = ringDockCut ? 'none' : clip;
   fs.clipPath = clip;
   ps.clipPath = clip;
   cs.clipPath = clip;
