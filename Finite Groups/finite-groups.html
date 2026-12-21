@@ -69,7 +69,7 @@
   /* Math inside running text and panels, typeset as MathML. */
   math.m-inline{ font-family:var(--font-math); font-size:1.12em; font-weight:400; direction:ltr; }
   .subgroup-row math.m-inline{ font-size:1.08em; }
-  :is(.subgroup-row, #gen-super, .genexp-table) math.m-inline:not(.is-revealed) .sub-nat, :is(.subgroup-row, #gen-super, .genexp-table) math.m-inline.is-revealed .sub-ex{ display:none; }
+  :is(.subgroup-row, .coset-row, #gen-super, .genexp-table) math.m-inline:not(.is-revealed) .sub-nat, :is(.subgroup-row, .coset-row, #gen-super, .genexp-table) math.m-inline.is-revealed .sub-ex{ display:none; }
   mrow.sub-reveal:not(.is-revealed) > .sub-nat, mrow.sub-reveal.is-revealed > .sub-ex{ display:none; }
   .ring-hover-formula mrow.sub-reveal{ pointer-events:auto; }
 
@@ -535,6 +535,26 @@
   .subgroup-row:not(.is-merged){ padding-left:calc(8px + var(--sub-hang, 0px)); }
   .subgroup-row:not(.is-merged) > :first-child{ margin-left:calc(-1 * var(--sub-hang, 0px)); }
   .subgroups li + li{ border-top:1px dotted var(--panel-border); }
+  /* A proper subgroup's row has a chevron at its left that unfolds its
+     cosets into the rows below it (a row of the whole group keeps the
+     chevron's place empty, so the sets line up). Each coset row reads
+     ↳ {…}, under its subgroup's row; hovering it draws that coset on the
+     ring as the coset animation does. */
+  .subgroups.has-coset-folds > li:not(.sub-gcd-divider):not(.sub-coset-item){ display:flex; align-items:flex-start; }
+  .subgroups.has-coset-folds > li:not(.sub-gcd-divider):not(.sub-coset-item) > .subgroup-row{ flex:1 1 auto; min-width:0; }
+  .subgroups:not(.has-coset-folds) .sub-coset-toggle{ display:none; }
+  .sub-coset-toggle{ flex:none; display:grid; place-items:center; width:18px; height:calc(.88rem * 1.5 + 8px); padding:0; color:var(--text-dim); background:none; border:none; border-radius:var(--radius-ctl); cursor:pointer; }
+  .sub-coset-toggle:hover{ color:var(--text); background:color-mix(in srgb, var(--text) 6%, transparent); }
+  .sub-coset-toggle:focus-visible{ outline:2px solid var(--accent); outline-offset:-2px; }
+  .sub-coset-toggle.is-none{ cursor:default; }
+  .sub-coset-toggle svg{ fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; transition:rotate 160ms ease; }
+  .sub-coset-toggle[aria-expanded="false"] svg{ rotate:-90deg; }
+  .subgroups li.sub-coset-item{ border-top:none; padding-left:18px; }
+  .coset-row{ font-family:var(--font-mono); font-size:.88rem; line-height:1.5; color:var(--text); padding:2px 8px 2px calc(8px + var(--sub-hang, 0px)); border-radius:var(--radius-ctl); overflow-wrap:anywhere; cursor:default; }
+  .coset-row > :first-child{ margin-left:calc(-1 * var(--sub-hang, 0px)); }
+  .coset-row:hover{ background:color-mix(in srgb, var(--text) 6%, transparent); }
+  .coset-row-arrow{ color:var(--text-dim); margin-right:.4em; }
+  .coset-row math.m-inline{ font-size:1.08em; }
   /* Grouped by gcd, a divider heads each group of rows. */
   .subgroups li.sub-gcd-divider{ padding:4px 0 2px; }
   .subgroups li + li.sub-gcd-divider{ border-top:none; margin-top:4px; }
@@ -4693,7 +4713,7 @@ var diagramFrameEl = $('diagram-frame');
 var factsEl = $('facts');
 var subgroupsEl = $('subgroups');
 var cosetBtnEl = $('coset-btn');
-cosetBtnEl.addEventListener('click', function(){ coset ? stopCosets() : openCosets(); });
+cosetBtnEl.addEventListener('click', function(){ cosetRun ? stopCosets() : openCosets(); });
 subgroupsEl.addEventListener('mouseleave', function(){ setPreview(null); });
 var subExprRowEl = $('sub-expr-row');
 var subSortPairEl = $('sub-sort-pair');
@@ -13912,8 +13932,8 @@ function drawNecklace(G, paint){
     : translate('cyclicGroups.ringTitleIn', { group: G.label, h: elText(G, shownGen(G)) })));
   // While the cosets play, the coset in view is named under the title.
   if (coset){
-    var progress = translate('cyclicGroups.cosetProgress', { i: coset.past.length + 1, count: cosetRun.starts.length });
-    subs.push({ key: 'cyclicGroups.cosetProgress', params: { i: mNum(coset.past.length + 1), count: mNum(cosetRun.starts.length) }, plain: progress });
+    var progress = translate('cyclicGroups.cosetProgress', { i: coset.past.length + 1, count: coset.count });
+    subs.push({ key: 'cyclicGroups.cosetProgress', params: { i: mNum(coset.past.length + 1), count: mNum(coset.count) }, plain: progress });
     ringDynamicEl.appendChild(drawText('ring-sub is-plain', SIZE / 2, 72, progress));
   } else if (!kept){
     orderFormulas(G).forEach(function(f, i){
@@ -17648,7 +17668,9 @@ function redrawRing(){
   placeWheelMod();
 }
 function setPreview(g){
-  if (g === preview || !drawn || coset) return;
+  var peeked = !!(coset && coset.peek);
+  if (peeked) coset = null;
+  if ((g === preview && !peeked) || !drawn || coset) return;
   preview = g;
   redrawRing();
   // A row of the merged list previews both rings at once: the pane draws the
@@ -24400,12 +24422,32 @@ function showCosets(shown){
   });
   // fresh fades the new walks in on this draw only; the redraws a turn of
   // the ring makes afterwards leave them be.
-  coset = { start: starts[shown - 1], past: starts.slice(0, shown - 1), members: members, fresh: true };
+  coset = { start: starts[shown - 1], past: starts.slice(0, shown - 1), members: members, count: starts.length, fresh: true };
   redrawRing();
   coset.fresh = false;
   drawPizza();
   syncCosetControls();
   tellCosets();
+}
+
+// A coset row hovered: the ring drawn as the coset animation draws its k-th
+// step for ⟨h⟩, the cosets before it faded, without opening a run. Any
+// other preview, or a run opening, ends it.
+function peekCoset(h, k){
+  if (!drawn || cosetRun) return;
+  var G = drawn.G;
+  if (G.els.indexOf(h) === -1) return;
+  if (coset && coset.peek && coset.h === h && coset.past.length === k) return;
+  var starts = cosetStarts(G, h);
+  if (k >= starts.length) return;
+  var members = {};
+  starts.slice(0, k + 1).forEach(function(a){
+    lap(G, h, G.orders[h], a).forEach(function(x){ members[x] = true; });
+  });
+  preview = h;
+  coset = { start: starts[k], past: starts.slice(0, k), members: members, count: starts.length, fresh: true, peek: true, h: h };
+  redrawRing();
+  coset.fresh = false;
 }
 
 function groupPlain(G){
@@ -24799,13 +24841,13 @@ $('pizza-close').addEventListener('click', function(){
 // change closes it.
 function stopCosets(){
   clearTimeout(cosetTimer);
-  var was = coset !== null;
+  var peeked = !!(coset && coset.peek), was = coset !== null && !peeked;
   cosetRun = null;
   coset = null;
   drawPizza();
   syncCosetControls();
   syncCosetButton();
-  if (was) redrawRing();
+  if (was || peeked) redrawRing();
   if (was) tellCosets();
 }
 
@@ -25201,7 +25243,8 @@ function renderSubgroups(G){
   var width = subWidth(G), expWidth = subExpWidth(G);
   var fl = subFormat(lg, llog, width, expWidth, G), fr = subFormat(rg, rlog, width, expWidth, G);
   var mxl = fl.m, pxl = fl.p, mx = fr.m, px = fr.p;
-  var sig = getLang() + ' ' + G.key + ' ' + [lg, rg, sg, width, expWidth, state.subPad, state.natExpOff, state.signed, state.signedExp, state.revealSigned, state.revealSignedExp, state.ecMult, subRevealOn(), state.revealOff, revealTo(G), state.subFormulaRow, state.lagrangeOff, subGcdOn(G), state.subGcdDividers, Object.keys(state.subGcdFolded).join('.'), state.colorBy, state.colors].join(',') + ' ' + memberPaintKey(G) + ' ' + rows.map(function(r){ return r.members.join(','); }).join(';');
+  var unfolded = subCosetsShown(G);
+  var sig = getLang() + ' ' + G.key + ' ' + [lg, rg, sg, width, expWidth, state.subPad, state.natExpOff, state.signed, state.signedExp, state.revealSigned, state.revealSignedExp, state.ecMult, subRevealOn(), state.revealOff, revealTo(G), state.subFormulaRow, state.lagrangeOff, subGcdOn(G), state.subGcdDividers, Object.keys(state.subGcdFolded).join('.'), state.colorBy, state.colors].join(',') + ' ' + memberPaintKey(G) + ' ' + rows.map(function(r){ return r.members.join(','); }).join(';') + ' ' + unfolded.join('.') + (unfolded.length ? ' ' + cosetOrder(G).join(',') : '');
   if (sig === subgroupsSig){
     refreshSubRows(G, hadFocus);
     return;
@@ -25222,12 +25265,77 @@ function renderSubgroups(G){
     eachShown(members, function(x, i, last){
       row.appendChild(mInline(mrow(memberMath(x, fr.r(x)), last ? mo('}', true) : comma()), last ? px(x) + '}' : px(x) + ', '));
     }, function(){ row.appendChild(gapMath(false)); });
+    var open = unfolded.indexOf(g) !== -1;
+    li.appendChild(cosetFoldToggle(G, g, open, pxl));
     li.appendChild(row);
     subgroupsEl.appendChild(li);
+    if (open) cosetStarts(G, g).forEach(function(a, k){
+      if (k) subgroupsEl.appendChild(cosetRowItem(G, g, k, a, members, fr.r, px, li.hidden));
+    });
   });
+  subgroupsEl.classList.toggle('has-coset-folds', rows.some(function(r){ return G.orders[r.g] < G.order; }));
   hangSubRows();
   if (subWin && subgroupsPanelEl.classList.contains('sub-win')) subWin.fit();
   finishSubRows(G, hadFocus);
+}
+// A proper subgroup's row unfolds its cosets into the rows below it, one per
+// coset after the subgroup itself, in the order the coset animation shows
+// them (cosetStarts): ↳ {a∘x, …} for each member x as the row reads them.
+// Hovering one draws the ring as that step of the animation does
+// (peekCoset). subCosetsOpen holds the unfolded rows' generators.
+var subCosetsOpen = {};
+function subCosetsShown(G){
+  return Object.keys(subCosetsOpen).map(Number).filter(function(g){ return G.els.indexOf(g) !== -1 && G.orders[g] < G.order; });
+}
+function cosetFoldToggle(G, g, open, pxl){
+  if (G.orders[g] >= G.order){
+    var gap = document.createElement('span');
+    gap.className = 'sub-coset-toggle is-none';
+    gap.setAttribute('aria-hidden', 'true');
+    return gap;
+  }
+  var btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'sub-coset-toggle';
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  btn.title = translate(open ? 'cyclicGroups.subCosetsFold' : 'cyclicGroups.subCosetsUnfold', { h: '⟨' + pxl(g) + '⟩' });
+  btn.setAttribute('aria-label', btn.title);
+  var svg = svgEl('svg', { viewBox: '0 0 16 16', width: 12, height: 12, 'aria-hidden': 'true', focusable: 'false' });
+  svg.appendChild(svgEl('path', { d: 'M4 6 8 10 12 6' }));
+  btn.appendChild(svg);
+  btn.addEventListener('click', function(){
+    if (subCosetsOpen[g]) delete subCosetsOpen[g];
+    else subCosetsOpen[g] = true;
+    setPreview(null);
+    renderSubgroups(G);
+  });
+  return btn;
+}
+function cosetRowItem(G, g, k, a, members, mathOf, px, hidden){
+  var li = document.createElement('li');
+  li.className = 'sub-coset-item';
+  li.hidden = hidden;
+  var set = members.map(function(x){ return G.combine(a, x); });
+  var row = document.createElement('div');
+  row.className = 'coset-row';
+  row.setAttribute('role', 'note');
+  row.setAttribute('aria-label', translate(G.mode === 'additive' ? 'cyclicGroups.cosetTitleAdd' : 'cyclicGroups.cosetTitleMul', { a: px(a), h: px(g), set: '{' + shownText(set, px) + '}' }));
+  // The head, ↳ {, hangs as a subgroup row's ⟨g⟩ = { does.
+  var head = document.createElement('span');
+  head.className = 'coset-row-head';
+  var arrow = document.createElement('span');
+  arrow.className = 'coset-row-arrow';
+  arrow.setAttribute('aria-hidden', 'true');
+  arrow.textContent = '↳';
+  head.appendChild(arrow);
+  head.appendChild(mInline(mo('{', true), '{'));
+  row.appendChild(head);
+  eachShown(set, function(x, i, last){
+    row.appendChild(mInline(mrow(memberMath(x, mathOf(x)), last ? mo('}', true) : comma()), last ? px(x) + '}' : px(x) + ', '));
+  }, function(){ row.appendChild(gapMath(false)); });
+  row.addEventListener('mouseenter', function(){ if (!keyNav){ heldRow = null; peekCoset(g, k); } });
+  li.appendChild(row);
+  return li;
 }
 // Each row's hanging indent: how far its first member starts from its head's
 // left edge, so a wrapped set's later lines start under that member. A
@@ -25243,7 +25351,7 @@ function headHang(head, first){
 }
 function hangSubRows(){
   if (!subgroupsEl.offsetParent) return;
-  var rows = Array.prototype.slice.call(subgroupsEl.querySelectorAll('.subgroup-row:not(.is-merged)'));
+  var rows = Array.prototype.slice.call(subgroupsEl.querySelectorAll('.subgroup-row:not(.is-merged), .coset-row'));
   var lefts = Array.prototype.slice.call(subgroupsEl.querySelectorAll('.subgroup-row.is-merged > .sub-row-l'));
   var tails = Array.prototype.slice.call(subgroupsEl.querySelectorAll('.subgroup-row.is-merged > .sub-row-r > .sub-row-tail'));
   var hangs = rows.map(function(row){ return headHang(row.children[0], row.children[1]); });
@@ -25706,7 +25814,7 @@ document.addEventListener('mousemove', function(e){
   pointerClient = { x: ptX(e), y: ptY(e) };
   if (!keyNav || !moved) return;
   keyNav = false;
-  var row = e.target.closest && e.target.closest('.subgroup-row');
+  var row = e.target.closest && e.target.closest('.subgroup-row, .coset-row');
   if (row) row.dispatchEvent(new MouseEvent('mouseenter'));
 });
 

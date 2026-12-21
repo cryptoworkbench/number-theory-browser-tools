@@ -1049,6 +1049,8 @@
       'formula.mulCosetCountSteps': '|{group}| / |⟨{h}⟩| = gcd(|{group}|, log_{g}({h})) = gcd(φ({n}), log_{g}({g}^{q})) = gcd({k}, {q}) = {d}',
       subGcdCollapse: 'Fold this group of rows away',
       subGcdExpand: 'Unfold this group of rows',
+      subCosetsUnfold: 'Show the cosets of {h} in the rows below',
+      subCosetsFold: 'Hide the cosets of {h}',
       subPad: 'Pad numbers with leading zeros',
       subAlign: 'Align numbers with blank space',
       subWidthLabel: 'Line up numbers',
