@@ -3095,9 +3095,6 @@
   .wheel-mark .wheel-mark-pivot{ fill:currentColor; stroke:none; }
   .fs-menu{ position:absolute; left:4px; bottom:calc(100% + 6px); min-width:260px; padding:6px; background:var(--surface); border:1px solid var(--panel-border-strong); border-radius:8px; box-shadow:0 8px 24px var(--scrim); }
   .fs-menu[hidden]{ display:none; }
-  /* A window's or a control's Behaviour submenu (behaviourItems), beside
-     the item that opens it. */
-  .fs-menu.look-sub{ position:fixed; left:0; top:0; bottom:auto; z-index:1; min-width:240px; }
   .fs-menu-head{ margin:4px 8px 6px; font-size:.72rem; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--text-dim); }
   /* A name in a heading keeps the heading's look, but not its upper case
      (a curve by its equation would read Y² = X³ …); a curve's +_EC has its
@@ -10998,84 +10995,35 @@ fsetCtxEl.addEventListener('keydown', function(e){
 // Right-clicking a window's title opens the window's own menu: Keep solid,
 // the window staying opaque even where it lies over the ring.
 var winCtxEl = $('win-ctx'), winCtxReturn = null;
-// The five looks a window or a control can take (the settings window's
-// Overall look and feel for all of them at once, and each one's Behaviour
-// submenu): not hovered see-through, frosted or solid, hovered frosted or
-// solid. Older links' Keep frosted and Keep solid read as the two whole
-// ones.
+// The five looks of the settings window's Overall look and feel, the
+// theme every window and control takes: not hovered see-through, frosted
+// or solid, hovered frosted or solid.
 var LOOKS = ['clear-frost', 'clear-solid', 'frost-frost', 'frost-solid', 'solid-solid'];
-function lookOf(v){ return v === 'frost' ? 'frost-frost' : v === 'solid' ? 'solid-solid' : LOOKS.indexOf(v) !== -1 ? v : null; }
-function lookNow(own){ return lookOf(own) || state.winRest + '-' + state.winHot; }
-// The classes a look gives a place: kept frosted or solid as before (frost,
-// solid; their own rules), its look not hovered (rest-frost, rest-solid)
-// and hovered (hot-solid).
+// A window or a control may be kept (own 'keep'): its hovered look not
+// hovered too, frosted or solid as the theme's hover is. Older links' Keep
+// frosted and Keep solid, and their five looks of a place's own, read as
+// kept where the look was the same hovered or not.
+function lookOf(v){ return v === 'keep' || v === 'frost' || v === 'solid' || v === 'frost-frost' || v === 'solid-solid' ? 'keep' : null; }
+function lookNow(own){ return lookOf(own) ? (state.winHot === 'solid' ? 'solid-solid' : 'frost-frost') : state.winRest + '-' + state.winHot; }
+// The classes a look gives a place: kept frosted or solid (frost, solid;
+// their own rules), its look not hovered (rest-frost, rest-solid) and
+// hovered (hot-solid).
 function lookClasses(look){
   var p = look.split('-');
   return { frost: look === 'frost-frost', solid: look === 'solid-solid', 'rest-frost': p[0] === 'frost', 'rest-solid': p[0] === 'solid', 'hot-solid': p[1] === 'solid' };
 }
-// A place's Behaviour item in its menu, opening beside it the submenu of
-// the five looks, own's ticked (the place's look, else the Overall one);
-// choose takes the look picked, close shuts the menu first.
-function behaviourItems(own, choose, close){
-  var it = ctxItem('menuitem', translate('cyclicGroups.lookBehaviour'), true), item = it.item;
-  var sub = document.createElement('div');
-  sub.className = 'fs-menu look-sub';
-  sub.setAttribute('role', 'menu');
-  sub.setAttribute('aria-label', translate('cyclicGroups.lookBehaviour'));
-  sub.hidden = true;
-  var now = lookNow(own);
-  LOOKS.forEach(function(look, i){
-    var tick = menuTick('menuitemradio', translate('cyclicGroups.winLook' + (i + 1)), look === now, function(){ close(); choose(look); });
-    sub.appendChild(tick);
-  });
-  var menu = null;
-  function away(e){ if (!item.contains(e.target) && !sub.contains(e.target)) shut(); }
-  function open(focus){
-    menu = item.parentNode;
-    sub.hidden = false;
-    item.setAttribute('aria-expanded', 'true');
-    var box = boxOf(menu), at = boxOf(item), w = sub.offsetWidth, h = sub.offsetHeight;
-    var vw = (document.documentElement.clientWidth / PAGE_ZOOM), vh = (document.documentElement.clientHeight / PAGE_ZOOM);
-    // Beside the menu on its right, or on its left where the right has no room.
-    var x = box.right - 2;
-    if (x + w > vw - 4) x = Math.max(4, box.left - w + 2);
-    var y = Math.max(4, Math.min(at.top - 7, vh - h - 4));
-    sub.style.left = x + 'px';
-    sub.style.top = y + 'px';
-    // Inside a menu that contains its fixed children, against its corner.
-    var got = boxOf(sub);
-    sub.style.left = (2 * x - got.left) + 'px';
-    sub.style.top = (2 * y - got.top) + 'px';
-    menu.addEventListener('pointerover', away);
-    if (focus) sub.firstChild.focus();
-  }
-  function shut(){
-    sub.hidden = true;
-    item.setAttribute('aria-expanded', 'false');
-    if (menu) menu.removeEventListener('pointerover', away);
-  }
-  item.addEventListener('pointerenter', function(){ if (sub.hidden) open(false); });
-  item.addEventListener('click', function(e){ e.stopPropagation(); open(true); });
-  item.addEventListener('keydown', function(e){
-    if (e.key !== 'ArrowRight' && e.key !== 'Enter' && e.key !== ' ') return;
-    e.preventDefault();
-    e.stopPropagation();
-    open(true);
-  });
-  sub.addEventListener('keydown', function(e){
-    var its = Array.prototype.slice.call(sub.children), at = its.indexOf(document.activeElement);
-    if (e.key === 'ArrowLeft' || e.key === 'Escape'){
-      e.preventDefault();
-      e.stopPropagation();
-      shut();
-      item.focus();
-    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End'){
-      e.preventDefault();
-      e.stopPropagation();
-      its[e.key === 'Home' ? 0 : e.key === 'End' ? its.length - 1 : (at + (e.key === 'ArrowDown' ? 1 : -1) + its.length) % its.length].focus();
-    }
-  });
-  return [item, sub];
+// A place's item at the top of its menu: under a theme see-through not
+// hovered and frosted hovered, Keep frosted; under one that is solid
+// hovered but not not hovered, Keep solid; under one that looks the same
+// hovered or not, none. Ticked while the place is kept; set takes 'keep'
+// or null, close shuts the menu first.
+function keepItems(own, set, close){
+  if (state.winRest === 'solid' || state.winRest === state.winHot) return [];
+  var kept = !!lookOf(own);
+  return [menuTick('menuitemcheckbox', translate(state.winHot === 'solid' ? 'cyclicGroups.winKeepSolid' : 'cyclicGroups.winKeepFrosted'), kept, function(){
+    close();
+    set(kept ? null : 'keep');
+  })];
 }
 // The bottom panel keeps its card solid the same way, from its own menu.
 function solidables(){ return ringWins().filter(function(el){ return el !== subgroupsPanelEl; }).concat([subgroupsPanelEl]); }
@@ -11094,7 +11042,7 @@ function setWinPlaceLook(el, look){
   if (drawn) mirrorToUrl(drawn.G);
 }
 function winLookItems(el, close){
-  return behaviourItems(state.winLooks[el.id], function(look){ setWinPlaceLook(el, look); }, close);
+  return keepItems(state.winLooks[el.id], function(look){ setWinPlaceLook(el, look); }, close);
 }
 // How the windows neither kept solid nor kept frosted look over the
 // congruence wheel, the settings window's five choices: not hovered
@@ -11123,19 +11071,18 @@ function setBlurBeads(on){
   postIsoShared();
   if (drawn) mirrorToUrl(drawn.G);
 }
-// Chosen in the settings window, the look is every window's and every
-// control's at once, their own Behaviour let go.
+// Chosen in the settings window, the theme every window and control takes;
+// one kept takes the new theme's hovered look.
 function setWinLook(rest, hot){
-  state.winLooks = {};
-  state.rowsLook = null;
-  state.cardLooks = {};
   applyWinLook(rest, hot);
   if (IS_ISOPANE) return;
   postIsoShared();
   if (drawn) mirrorToUrl(drawn.G);
 }
 function openWinCtx(win, x, y){
-  winCtxEl.replaceChildren.apply(winCtxEl, winLookItems(win, closeWinCtx));
+  var items = winLookItems(win, closeWinCtx);
+  if (!items.length){ closeWinCtx(); return; }
+  winCtxEl.replaceChildren.apply(winCtxEl, items);
   if (winCtxEl.hidden) winCtxReturn = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
   showCtxAt(winCtxEl, x, y);
 }
@@ -11156,6 +11103,7 @@ document.addEventListener('contextmenu', function(e){
   // round its list, opens the menu too.
   var head = e.target.closest && e.target.closest('.lap-key-head, .sub-win > .panel-head'), win = head ? head.parentElement : e.target === subgroupsPanelEl ? subgroupsPanelEl : null;
   if (!win || ringWins().indexOf(win) === -1 || (e.target.closest && e.target.closest('button'))) return;
+  if (!winLookItems(win, closeWinCtx).length) return;
   e.preventDefault();
   e.stopPropagation();
   openWinCtx(win, ptX(e), ptY(e));
@@ -16612,8 +16560,11 @@ exprSlotEl.parentNode.addEventListener('contextmenu', function(e){
   if (IS_MOBILE || e.defaultPrevented || !band || !onEmptyRow(body, e.target)) return;
   var x = ptX(e), y = ptY(e);
   if (x < band.left || x > band.right || y < band.top || y > band.bottom) return;
+  // Nothing to offer (a theme the same hovered or not): the page's own.
+  var items = keepItems(state.rowsLook, setRowsLook, closeWinCtx);
+  if (!items.length) return;
   e.preventDefault();
-  winCtxEl.replaceChildren.apply(winCtxEl, behaviourItems(state.rowsLook, setRowsLook, closeWinCtx));
+  winCtxEl.replaceChildren.apply(winCtxEl, items);
   if (winCtxEl.hidden) winCtxReturn = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
   showCtxAt(winCtxEl, x, y);
 });
@@ -16644,7 +16595,7 @@ function readCardLooks(v){
 }
 // A control's own look, or (null) the Overall one.
 function cardLookItems(kind, close){
-  return behaviourItems(state.cardLooks[kind], function(look){ setCardLook(kind, look); }, close);
+  return keepItems(state.cardLooks[kind], function(look){ setCardLook(kind, look); }, close);
 }
 function setCardLook(kind, look){
   if (lookOf(look)) state.cardLooks[kind] = lookOf(look);
@@ -16679,10 +16630,11 @@ document.addEventListener('contextmenu', function(e){
   if (t.closest('button, input, select, textarea, a, label, output, math, svg, [role], [tabindex], .expr-nat, .expr-name, .expr-stop')) return;
   if (!t.closest('#combine-key') && Array.prototype.some.call(t.childNodes, function(n){ return n.nodeType === 3 && n.nodeValue.trim(); })) return;
   var x = ptX(e), y = ptY(e), kind = cardAt(x, y);
-  if (!kind) return;
+  var items = kind ? cardLookItems(kind, closeWinCtx) : [];
+  if (!items.length) return;
   e.preventDefault();
   e.stopPropagation();
-  winCtxEl.replaceChildren.apply(winCtxEl, cardLookItems(kind, closeWinCtx));
+  winCtxEl.replaceChildren.apply(winCtxEl, items);
   if (winCtxEl.hidden) winCtxReturn = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
   showCtxAt(winCtxEl, x, y);
 }, true);
@@ -16723,10 +16675,11 @@ document.addEventListener('contextmenu', function(e){
   if (IS_MOBILE || IS_ISOPANE || !(e.target instanceof Element) || !exprSlotEl.parentNode.contains(e.target)) return;
   if (e.target.closest(PANE_BTN_CTLS)) return;
   var x = ptX(e), y = ptY(e);
-  if (!inRingBar(x, y)) return;
+  var items = inRingBar(x, y) ? cardLookItems('bar', closeWinCtx) : [];
+  if (!items.length) return;
   e.preventDefault();
   e.stopPropagation();
-  winCtxEl.replaceChildren.apply(winCtxEl, cardLookItems('bar', closeWinCtx));
+  winCtxEl.replaceChildren.apply(winCtxEl, items);
   if (winCtxEl.hidden) winCtxReturn = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
   showCtxAt(winCtxEl, x, y);
 }, true);
@@ -16735,10 +16688,12 @@ document.addEventListener('contextmenu', function(e){
 ['genexp-info', 'genexp-info-pane'].forEach(function(id){
   if ($(id)) $(id).addEventListener('contextmenu', function(e){
     if (IS_MOBILE || e.defaultPrevented || !(e.target instanceof Element) || e.target.closest('button, input, select, textarea, a')) return;
+    var items = cardLookItems('genexp', closeWinCtx);
+    if (!items.length) return;
     e.preventDefault();
     e.stopPropagation();
     var x = ptX(e), y = ptY(e);
-    winCtxEl.replaceChildren.apply(winCtxEl, cardLookItems('genexp', closeWinCtx));
+    winCtxEl.replaceChildren.apply(winCtxEl, items);
     if (winCtxEl.hidden) winCtxReturn = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     showCtxAt(winCtxEl, x, y);
   });
@@ -16746,10 +16701,12 @@ document.addEventListener('contextmenu', function(e){
 ['legend-panel', 'legend-panel-pane'].forEach(function(id){
   $(id).addEventListener('contextmenu', function(e){
     if (IS_MOBILE || e.defaultPrevented || !(e.target instanceof Element) || e.target.closest(PANE_BTN_CTLS)) return;
+    var items = cardLookItems('legend', closeWinCtx);
+    if (!items.length) return;
     e.preventDefault();
     e.stopPropagation();
     var x = ptX(e), y = ptY(e);
-    winCtxEl.replaceChildren.apply(winCtxEl, cardLookItems('legend', closeWinCtx));
+    winCtxEl.replaceChildren.apply(winCtxEl, items);
     if (winCtxEl.hidden) winCtxReturn = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     showCtxAt(winCtxEl, x, y);
   });
@@ -22321,7 +22278,7 @@ function openCombineGenCtx(G, x, y, onSwitch){
     copyText(combineText());
   });
   items.push(copy);
-  if (ringDynamicEl.querySelector('.ring-combine-plate')) items = items.concat(combineLookItems());
+  if (ringDynamicEl.querySelector('.ring-combine-plate')) items = combineLookItems().concat(items);
   items = items.concat(combineCardItems());
   fsetCtxEl.replaceChildren.apply(fsetCtxEl, items);
   if (fsetCtxEl.hidden) fsetCtxReturn = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
@@ -30527,8 +30484,9 @@ function setSubCtx(open, x, y, h, side, paneGen){
   subCtxEl.replaceChildren();
   // Below the ring, first, Keep solid, as a window's menu offers it: the
   // panel's card opaque even where it lies over the ring.
-  if (subgroupsPanelEl.closest('.ring-split')){
-    winLookItems(subgroupsPanelEl, function(){ setSubCtx(false); }).forEach(function(it){ subCtxEl.appendChild(it); });
+  var keep = subgroupsPanelEl.closest('.ring-split') ? winLookItems(subgroupsPanelEl, function(){ setSubCtx(false); }) : [];
+  if (keep.length){
+    keep.forEach(function(it){ subCtxEl.appendChild(it); });
     subCtxEl.appendChild(subCtxRule());
   }
   // The formula settings of the group the row is of: the pane's on its
@@ -31993,7 +31951,9 @@ if (isoCombineEl) isoCombineEl.addEventListener('contextmenu', function(e){
   var sep = document.createElement('div');
   sep.className = 'ring-ctx-sep';
   sep.setAttribute('role', 'separator');
-  winCtxEl.replaceChildren.apply(winCtxEl, copies.concat(copies.length ? [sep] : [], cardLookItems('iso', closeWinCtx)));
+  var keep = cardLookItems('iso', closeWinCtx);
+  if (!keep.length && !copies.length) return;
+  winCtxEl.replaceChildren.apply(winCtxEl, keep.concat(keep.length && copies.length ? [sep] : [], copies));
   if (winCtxEl.hidden) winCtxReturn = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
   showCtxAt(winCtxEl, ptX(e), ptY(e));
 });
