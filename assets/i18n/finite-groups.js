@@ -1441,7 +1441,7 @@
       ringRawAlwaysTip: 'Show ‘raw’ results before reduction: always',
       allSolid: 'Solid everything',
       allFrost: 'Frost everything',
-      winRestLabel: 'Default window behaviour, when the congruency wheel is turned on:',
+      winRestLabel: 'Default window behaviour when the congruency wheel is turned on:',
       winRestClear: 'See-through',
       winRestSolid: 'Solid, frosted over the ring',
       fsetMenu: 'Formula settings',
