@@ -2481,10 +2481,11 @@
   .fs-win-body.is-ring > .cayley-plot.is-docked-foot{ background:none; border:0; border-radius:0; padding:0; box-shadow:none; }
   .fs-win-body.is-ring > .cayley-plot.is-docked-foot .cayley-scroll{ flex:0 1 auto; }
   /* The holder's panel is cut open over it (syncPaneHoles), so over the
-     wheel it wears the panel's ground itself, by the same look. */
+     wheel it wears the panel's ground itself, by the same look, hot while
+     the panel is (is-host-hot, told by the holder). */
   .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .cayley-plot.is-docked-foot{ background:color-mix(in srgb, var(--text) 6%, transparent); }
-  :root:root:not(#wl-0):not(#wl-1) .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .cayley-plot.is-docked-foot.is-rest-solid:not(:hover, :focus-within), :root:root:not(#wl-0):not(#wl-1) .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .cayley-plot.is-docked-foot.is-hot-solid:is(:hover, :focus-within){ background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none; }
-  :root:root:not(#wl-0):not(#wl-1) .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .cayley-plot.is-docked-foot.is-rest-frost:not(:hover, :focus-within), :root:root:not(#wl-0):not(#wl-1) .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .cayley-plot.is-docked-foot:not(.is-hot-solid):is(:hover, :focus-within){ background:var(--frost-tint); -webkit-backdrop-filter:var(--frost-blur); backdrop-filter:var(--frost-blur); }
+  :root:root:not(#wl-0):not(#wl-1) .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .cayley-plot.is-docked-foot.is-rest-solid:not(:hover, :focus-within, .is-host-hot), :root:root:not(#wl-0):not(#wl-1) .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .cayley-plot.is-docked-foot.is-hot-solid:is(:hover, :focus-within, .is-host-hot){ background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none; }
+  :root:root:not(#wl-0):not(#wl-1) .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .cayley-plot.is-docked-foot.is-rest-frost:not(:hover, :focus-within, .is-host-hot), :root:root:not(#wl-0):not(#wl-1) .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .cayley-plot.is-docked-foot:not(.is-hot-solid):is(:hover, :focus-within, .is-host-hot){ background:var(--frost-tint); -webkit-backdrop-filter:var(--frost-blur); backdrop-filter:var(--frost-blur); }
   /* Under the ring the panel goes without its heading. With one group in it,
      the chevrons keep to its top corner, clear of the controls, and the
      labels shorten to one word as merged, so the controls take fewer lines
@@ -13988,6 +13989,10 @@ if (IS_RINGWIN){
     }
     if (d.ringhost === 'subopen'){
       if (IS_ISOPANE) setSubWin(true);
+      return;
+    }
+    if (d.ringhost === 'subhot'){
+      if (IS_ISOPANE) cayleyEl.classList.toggle('is-host-hot', !!d.on);
       return;
     }
     if (d.ringhost === 'cayleyopen'){
@@ -27020,6 +27025,8 @@ function loadIsoFrame(){
     // A frame that loads again (reloaded, or moved with a parent) starts
     // afresh too, unmerged: everything it was told is told again.
     isoInterlockSent = false;
+    subHotSent = false;
+    tellSubHot();
     exprLockSent = undefined;
     isoWholeSent = null;
     isoCosetSent = null;
@@ -27085,6 +27092,17 @@ function syncPaneHoles(){
   });
 }
 if (typeof ResizeObserver === 'function' && !IS_ISOPANE) new ResizeObserver(function(){ if (paneHoles.length) syncPaneHoles(); }).observe(ringSplitEl);
+// The panel hot (pointed at, or a control in it focused) is hot over the
+// pane's table in it too: the pane is told, as the pointer there is the
+// holder's.
+var subHotSent = false;
+function tellSubHot(){
+  var on = subgroupsPanelEl.classList.contains('is-sub-hot') || subgroupsPanelEl.classList.contains('has-fv-sub');
+  if (on === subHotSent) return;
+  subHotSent = on;
+  tellPane({ ringhost: 'subhot', on: on });
+}
+if (!IS_ISOPANE && window.MutationObserver) new MutationObserver(tellSubHot).observe(subgroupsPanelEl, { attributes: true, attributeFilter: ['class'] });
 // A menu open in the pane: the pane goes over the line's controls and its
 // frame runs on down to the window's foot, over the subgroups panel, its
 // place in the layout unchanged; the pane is told how far.
