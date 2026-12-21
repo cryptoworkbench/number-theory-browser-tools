@@ -2920,6 +2920,12 @@
      the pane padding its own right side that much more to match. */
   .fs-win-body.is-ring.ring-body > .iso-pane > iframe{ width:calc(100% + 20px); margin-right:-20px; }
   .fs-win-body.is-ring > .iso-pane > iframe.is-lifted{ position:relative; z-index:2; }
+  /* The pane's plots docked into the bottom panel: the panel's grounds are
+     cut open over them (--pane-holes, see syncPaneHoles), and the split's
+     slot for them lets clicks through to the pane under it. */
+  .ring-split.has-pane-holes :is(#subgroups-list-panel, #cayley-plot)::before{ clip-path:var(--pane-holes, none); }
+  .ring-split.has-pane-holes{ pointer-events:none; }
+  .ring-split.has-pane-holes > :not(.split-pane-slot){ pointer-events:auto; }
   .fs-win-body.is-ring:is(.has-iso-pane, .iso-pane:not([hidden])) > :is(#rotate-ctl, #spin-ruler, #combine-key, .genexp-info, #legend-panel-pane, .ring-split){ position:relative; z-index:1; }
   /* Raised so, the key leaves its stand-alone offsets (right, bottom) behind. */
   .fs-win-body.is-ring:is(.has-iso-pane, .iso-pane:not([hidden])) > #combine-key{ inset:auto; }
@@ -22173,7 +22179,7 @@ function tellPlotsOver(){
   [curvePlotEl, polyPlotEl, cayleyEl, dhPlotEl, dhcPlotEl, lapKeyEl].forEach(function(el){
     if (el.hidden || el.closest('.fs-win-body') !== body) return;
     var r = boxOf(el);
-    if (r.width && r.bottom > line) rects.push([r.left, r.top, r.right, r.bottom].map(Math.round));
+    if (r.width && r.bottom > line) rects.push([r.left, r.top, r.right, r.bottom].map(Math.round).concat(el.classList.contains('is-docked') ? [1] : []));
   });
   var msg = { isopane: 'over', line: Math.round(line), rects: rects }, sent = JSON.stringify(msg);
   if (sent === plotsOverSent) return;
@@ -27030,15 +27036,47 @@ function loadIsoFrame(){
 }
 // The pane's plots hanging over its foot: its frame goes over the rows
 // there, cut to what lies above its foot (line) and to those plots.
+// Plots docked into the bottom panel alone (a fifth entry, 1) lie in the
+// room the panel keeps for them (the split's pane slot): the frame stays
+// under the panel, so the pane's congruence wheel shows through it there
+// as the holder's does, and the panel's grounds are cut open over those
+// plots instead (paneHoles), clicks there going through to the pane.
+var paneHoles = [];
 function liftPaneOver(line, rects){
   var f = isoPaneFrame;
   if (!f) return;
+  var docked = rects.length > 0 && rects.every(function(r){ return r[4] === 1; });
+  paneHoles = docked ? rects : [];
+  syncPaneHoles();
+  if (docked) rects = [];
   f.classList.toggle('is-lifted', rects.length > 0);
   if (!rects.length){ f.style.removeProperty('clip-path'); return; }
   var w = Math.ceil(f.offsetWidth), d = 'M0 0H' + w + 'V' + line + 'H0Z';
   rects.forEach(function(r){ d += 'M' + (r[0] - 2) + ' ' + (r[1] - 2) + 'H' + (r[2] + 2) + 'V' + (r[3] + 2) + 'H' + (r[0] - 2) + 'Z'; });
   f.style.clipPath = 'path("' + d + '")';
 }
+// The holes, in each docked ground's ::before (the subgroups panel's, the
+// docked Cayley table's), as an even-odd path in its own box, unzoomed.
+function syncPaneHoles(){
+  var f = isoPaneFrame, on = paneHoles.length > 0 && !!f && !isoPaneEl.hidden;
+  ringSplitEl.classList.toggle('has-pane-holes', on);
+  [subgroupsPanelEl, cayleyEl].forEach(function(el){
+    if (!on || !el.offsetParent){ el.style.removeProperty('--pane-holes'); return; }
+    var fb = boxOf(f), k = f.offsetWidth ? fb.width / f.offsetWidth : 1;
+    var b = boxOf(el), cs = getComputedStyle(el, '::before');
+    var ox = b.left + el.clientLeft + (parseFloat(cs.left) || 0), oy = b.top + el.clientTop + (parseFloat(cs.top) || 0);
+    // The outer box is the ground's own: Chrome drops a path reaching far
+    // past it.
+    var w = num((parseFloat(cs.width) || 0) + 1), h = num((parseFloat(cs.height) || 0) + 1);
+    var d = 'M-1 -1H' + w + 'V' + h + 'H-1Z';
+    paneHoles.forEach(function(r){
+      var x0 = fb.left + r[0] * k - ox, y0 = fb.top + r[1] * k - oy, x1 = fb.left + r[2] * k - ox, y1 = fb.top + r[3] * k - oy;
+      d += 'M' + num(x0) + ' ' + num(y0) + 'H' + num(x1) + 'V' + num(y1) + 'H' + num(x0) + 'Z';
+    });
+    el.style.setProperty('--pane-holes', 'path(evenodd, "' + d + '")');
+  });
+}
+if (typeof ResizeObserver === 'function' && !IS_ISOPANE) new ResizeObserver(function(){ if (paneHoles.length) syncPaneHoles(); }).observe(ringSplitEl);
 // A menu open in the pane: the pane goes over the line's controls and its
 // frame runs on down to the window's foot, over the subgroups panel, its
 // place in the layout unchanged; the pane is told how far.
