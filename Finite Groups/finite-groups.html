@@ -7626,8 +7626,9 @@ function barTask(title, label, kind, open){
     icon.appendChild(svgEl('path', { d: 'M7.8 3.6H6.6a2.4 2.4 0 0 0 0 4.8h1.2M4.2 6h3.6' }));
   }
   else if (kind === 'genexp'){
-    icon.appendChild(svgEl('rect', { x: 1.5, y: 2, width: 9, height: 8, rx: 1 }));
-    icon.appendChild(svgEl('path', { d: 'M1.5 5h9M4.5 2v8' }));
+    // xᵏ: an element written as a power, the table's matter.
+    icon.appendChild(svgEl('path', { d: 'M1.5 4.6 6.5 10.5M6.5 4.6 1.5 10.5' }));
+    icon.appendChild(svgEl('path', { d: 'M8.2 1v4.6M10.7 1.6 8.2 3.7 10.9 5.6' }));
   }
   else if (kind === 'lap'){
     icon.appendChild(svgEl('circle', { cx: 6, cy: 6, r: 4.5 }));
@@ -9313,6 +9314,8 @@ var genExpEl = $('genexp-info'), genExpBodyEl = $('genexp-body');
 // in the bar's middle, right of the complexity slider (barSharedTasks).
 var genExpWinEl = $('genexp-win'), genExpWin = plotWindow(genExpWinEl, $('genexp-grip'), false, null, true);
 genExpWin.tiles = true;
+// Tiled or maximized, it keeps under the top rows (see tileRoom).
+genExpWin.underRows = true;
 genExpWin.hi = function(body){ return boxOf(body).right; };
 var genExpMin = false;
 function setGenExpMin(on){
@@ -21829,7 +21832,7 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
     if (!win.max) win.max = { at: win.at, w: el.style.width, h: el.style.height, mh: el.style.maxHeight, sized: el.classList.contains('is-sized') };
     win.max.kind = kind;
     var t = WIN_TILES[kind], maxed = kind === 'max' || !!t, left = roomLeft(body), right = roomRight(body);
-    var room = t ? tileRoom(body, t) : maxRoom(body, maxed), top = room.top, bottom = room.bottom;
+    var room = t ? tileRoom(body, t) : maxRoom(body, maxed && !win.underRows), top = room.top, bottom = room.bottom;
     // A tile: its share of the maximized room, a half or a quarter.
     if (t){
       var w = right - left, h = bottom - top;
@@ -21921,8 +21924,9 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
   // bottom panel while it is open.
   // A tile's room: the ring's own (as Fill's) for the ring's quarters,
   // else the tiles' room (see WIN_TILES).
-  // One kept under the rows (win.underRows, the settings window) takes
-  // every tile of the room under them instead, never lying over the rows.
+  // One kept under the rows (win.underRows: the settings window, the element
+  // expression reference table) takes every tile of the room under them
+  // instead, and maximized the room under them too, never lying over the rows.
   var tileRoom = function(body, t){ return maxRoom(body, !t[4] && !win.underRows, true); };
   var maxRoom = function(body, maxed, tiled){
     var b = boxOf(body), top = maxed ? b.top : topRowsBottom(body), bottom = maxed && !tiled ? b.bottom : plotFloor(body);
