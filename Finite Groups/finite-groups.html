@@ -3331,7 +3331,7 @@
   .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed):has(> .ring-split:not([hidden]) > .cayley-plot.is-dock-on-ring) > .sub-foot-band:not([hidden]){ display:block; position:absolute; left:0; right:0; top:var(--foot-t, 0px); height:var(--foot-h, 0px); pointer-events:none; background:color-mix(in srgb, var(--text) 6%, transparent); transition:background-color .18s, backdrop-filter .18s; }
   .fs-win-body.is-ring:is(.has-wheel-ring, svg.ring-svg.has-wheel):has(> .ring-split:not([hidden]) > .cayley-plot.is-dock-on-ring) > .sub-foot-band:not([hidden]), .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed):has(> .ring-split:not([hidden]) > .cayley-plot.is-dock-on-ring:is(:hover, :focus-within)) > .sub-foot-band:not([hidden]){ background-color:color-mix(in srgb, var(--panel) 55%, transparent); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
   .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed):has(> .ring-split:not([hidden]) > .cayley-plot.is-dock-on-ring.is-solid) > .sub-foot-band.sub-foot-band:not([hidden]){ background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none; }
-  .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed):has(> .ring-split:not([hidden]) > .cayley-plot.is-dock-on-ring):has(> .sub-foot-band:not([hidden])) > :is(#spin-ruler.is-own-card, #combine-key.combine-key){ background:none; box-shadow:none; border-color:transparent; -webkit-backdrop-filter:none; backdrop-filter:none; }
+  .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed):has(> .ring-split:not([hidden]) > .cayley-plot.is-dock-on-ring):has(> .sub-foot-band:not([hidden])) > :is(#spin-ruler.is-own-card, #combine-key.combine-key).is-in-foot{ background:none; box-shadow:none; border-color:transparent; -webkit-backdrop-filter:none; backdrop-filter:none; }
   /* Frosted so, its control row names its controls in the text's full colour. */
   .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > .ring-split #subgroups-list-panel.is-sub-on-ring:is(.is-sub-hot, .has-fv-sub) .sub-ctls{ --text-dim:var(--text); }
   /* The forward-direction switch frosts while hovered or focused too,
@@ -3419,10 +3419,12 @@
   :root:root.is-card-key-frost .fs-win-body.is-ring:has(> #combine-key) > #combine-key.combine-key.is-on-ring{ background:linear-gradient(var(--panel), var(--panel)), color-mix(in srgb, var(--panel) 55%, transparent); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
   :root:root.is-card-key-solid .fs-win-body.is-ring:has(> #combine-key) > #combine-key.combine-key.is-on-ring{ background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none; }
   /* With the bottom panel up, its band down to the bottom bar takes the
-     turning ruler's card and the arrow key's card into itself: no ground,
+     turning ruler's card and the arrow key's card into itself while they
+     lie in it (is-in-foot; elsewhere, as with the panel docked below the
+     ring, they keep their own card and its look): no ground,
      edge or frost of their own, at rest, hovered or kept, the band's look
      (the panel's, frosted, solid or faint) theirs. */
-  .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed):has(> .ring-split:not([hidden]) #subgroups-list-panel.is-sub-on-ring):has(> .sub-foot-band:not([hidden])) > :is(#spin-ruler.is-own-card, #combine-key.combine-key){ background:none; box-shadow:none; border-color:transparent; -webkit-backdrop-filter:none; backdrop-filter:none; }
+  .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed):has(> .ring-split:not([hidden]) #subgroups-list-panel.is-sub-on-ring):has(> .sub-foot-band:not([hidden])) > :is(#spin-ruler.is-own-card, #combine-key.combine-key).is-in-foot{ background:none; box-shadow:none; border-color:transparent; -webkit-backdrop-filter:none; backdrop-filter:none; }
   /* The element expression table's card is a banner too, as the colour
      key's is: from the window's one edge to the other, its ground and its
      top and bottom edges on a layer of its own, the frost under the
@@ -16082,6 +16084,12 @@ function placeSubFoot(){
     subFootEl.style.setProperty('--foot-t', num(sb.bottom - boxOf(body).top - body.clientTop) + 'px');
     subFootEl.style.setProperty('--foot-h', num(h) + 'px');
   }
+  // The cards the band takes in are the ones whose middle lies in it.
+  [spinRulerEl, $('combine-key')].forEach(function(el){
+    if (!el) return;
+    var b = h > 0 && el.offsetParent ? boxOf(el) : null, mid = b ? (b.top + b.bottom) / 2 : 0;
+    el.classList.toggle('is-in-foot', !!b && b.height > 0 && mid >= sb.bottom && mid <= bb.top);
+  });
 }
 // How far the ring's drawing (its beads and its arrows) reaches from the
 // ring's centre, in the drawing's own units: sampled along every path once
@@ -16209,6 +16217,8 @@ function syncRingOverlap(){
   // The turning ruler and the arrow key are on the ring
   // wherever they are over the congruence wheel (as set again below).
   var onWheel = ringSvgEl.classList.contains('has-wheel') ? [spinRulerEl, key] : [];
+  // The band under the panel, and the cards it takes in, as laid out now.
+  placeSubFoot();
   [spinRulerEl, key, legendPanelEl, $('legend-panel-pane'), $('genexp-info'), $('genexp-info-pane')].forEach(function(el){
     if (el) el.classList.toggle('is-on-ring', !!el.offsetParent && (onWheel.indexOf(el) !== -1 || over(boxOf(el))));
   });
