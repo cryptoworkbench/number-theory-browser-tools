@@ -24450,6 +24450,8 @@ function showCosets(shown){
   coset = { start: starts[shown - 1], past: starts.slice(0, shown - 1), members: members, count: starts.length, fresh: true };
   redrawRing();
   coset.fresh = false;
+  syncCosetRowMarks();
+  keepCurrentRowInView(G);
   drawPizza();
   syncCosetControls();
   tellCosets();
@@ -24508,24 +24510,54 @@ function showCosetSel(){
   mirrorToUrl(drawn.G);
 }
 // The selected coset row takes the highlight from its subgroup's row.
+// While the coset animation runs, the row of the coset it shows takes it,
+// the subgroup's own row on the first step: the run and the rows are one
+// selection (see activeCosetRow).
 function syncCosetRowMarks(){
-  var on = cosetSelOn();
+  var act = drawn ? activeCosetRow() : null, G = drawn && drawn.G;
+  var onCoset = !!act;
   subgroupsEl.querySelectorAll('.coset-row').forEach(function(row){
-    var cur = on && Number(row.getAttribute('data-gen')) === cosetSel.g && Number(row.getAttribute('data-k')) === cosetSel.k;
+    var cur = onCoset && Number(row.getAttribute('data-gen')) === act.g && cosetKey(G, act.g, Number(row.getAttribute('data-start'))) === act.key;
     row.classList.toggle('is-current', cur);
     row.setAttribute('aria-current', cur ? 'true' : 'false');
   });
   subgroupsEl.querySelectorAll('.subgroup-row').forEach(function(row){
     var mine = !state.noSub && Number(row.getAttribute('data-gen')) === state.gen;
-    row.classList.toggle('is-current', mine && !on);
-    row.classList.toggle('has-current-coset', mine && on);
+    row.classList.toggle('is-current', mine && !onCoset);
+    row.classList.toggle('has-current-coset', mine && onCoset);
   });
+}
+// A coset of ⟨h⟩ named by its least element, however its row or the run
+// reaches it.
+function cosetKey(G, h, a){ return Math.min.apply(null, lap(G, h, G.orders[h], a)); }
+// The coset the rows mark as selected: the run's, while it runs, else the
+// selected coset row's; { g, key }, or null for the subgroup's own row.
+function activeCosetRow(){
+  var G = drawn.G, g, a;
+  if (cosetRun && coset && !coset.peek && !coset.sel){ g = cosetRun.h; a = coset.start; }
+  else if (cosetSelOn()){ g = cosetSel.g; a = cosetStarts(G, g)[cosetSel.k]; }
+  if (a === undefined) return null;
+  var key = cosetKey(G, g, a);
+  return key === cosetKey(G, g, G.identity) ? null : { g: g, key: key };
+}
+// The run's step showing the coset of a, from 1.
+function runStepOf(a){
+  var G = drawn.G, h = cosetRun.h, key = cosetKey(G, h, a);
+  for (var i = 0; i < cosetRun.starts.length; i++) if (cosetKey(G, h, cosetRun.starts[i]) === key) return i + 1;
+  return 1;
 }
 // Coset rows are drawn only in the list of this ring's own rows.
 function cosetRowsOn(){ return IS_ISOPANE || !subInterlocked(); }
 function selectCosetRow(g, k){
   if (!drawn) return;
   var G = drawn.G;
+  // During the run of this subgroup's cosets, a row of it is a step of the
+  // run: the run goes there, playing on from there if it plays.
+  if (cosetRun && g === cosetRun.h){
+    var starts = cosetStarts(G, g);
+    showCosets(k > 0 && k < starts.length ? runStepOf(starts[k]) : 1);
+    return;
+  }
   if (k === 0){
     cosetSel = null;
     if (g !== state.gen) selectGen(panelGen = g);
@@ -24617,9 +24649,14 @@ function syncCosetControls(){
 function openCosets(){
   if (!drawn || cosetRun || !hasCosets(drawn.G)) return;
   setPreview(null);
-  cosetRun = { h: state.gen, starts: cosetStarts(drawn.G, state.gen), shown: 1, playing: false };
+  var G = drawn.G, h = state.gen;
+  // The run starts at the selected coset row, if one is; and the subgroup's
+  // coset rows unfold, so the row of every coset it shows is there to mark.
+  var from = cosetSelOn() ? cosetStarts(G, h)[cosetSel.k] : null;
+  if (cosetRowsOn() && !subCosetsOpen[h]){ subCosetsOpen[h] = true; renderSubgroups(G); }
+  cosetRun = { h: h, starts: cosetStarts(G, h), shown: 1, playing: false };
   pizzaClosed = false;
-  showCosets(1);
+  showCosets(from === null || from === undefined ? 1 : runStepOf(from));
 }
 
 function playCosets(){
@@ -24931,6 +24968,8 @@ $('pizza-close').addEventListener('click', function(){
 // change closes it.
 function stopCosets(){
   clearTimeout(cosetTimer);
+  // A run ending leaves its subgroup's own row selected.
+  if (cosetRun) cosetSel = null;
   var peeked = !!(coset && (coset.peek || coset.sel)), was = coset !== null && !peeked;
   cosetRun = null;
   coset = selCoset();
@@ -24939,6 +24978,7 @@ function stopCosets(){
   syncCosetButton();
   if (was || peeked) redrawRing();
   if (was) tellCosets();
+  if (drawn) syncCosetRowMarks();
 }
 
 // Linked rings explore their cosets together: while the link is between the
@@ -25411,6 +25451,7 @@ function cosetRowItem(G, g, k, a, members, mathOf, px, hidden, parentRow){
   row.cosetParent = parentRow;
   row.setAttribute('data-gen', String(g));
   row.setAttribute('data-k', String(k));
+  row.setAttribute('data-start', String(a));
   row.tabIndex = -1;
   row.setAttribute('role', 'button');
   row.addEventListener('click', function(){
@@ -25884,7 +25925,8 @@ function restoreRowAnchor(){
 var shownRowKey = null;
 function keepCurrentRowInView(G){
   var row = currentRowEl();
-  var key = G.key + ' ' + state.gen + (cosetSelOn() ? ' ' + cosetSel.k : '');
+  var act = activeCosetRow();
+  var key = G.key + ' ' + state.gen + (act ? ' ' + act.key : '');
   if (!row || key === shownRowKey || !subgroupsEl.clientHeight) return;
   shownRowKey = key;
   showRow(row);
@@ -26111,15 +26153,19 @@ function stepSubRow(delta){
   var stops = [];
   els.forEach(function(g){
     stops.push({ g: g, k: 0 });
-    if (open.indexOf(g) !== -1) for (var k = 1, n = G.order / G.orders[g]; k < n; k++) stops.push({ g: g, k: k });
+    if (open.indexOf(g) !== -1) cosetStarts(G, g).forEach(function(a, k){ if (k) stops.push({ g: g, k: k, a: a }); });
   });
   // Past the last row comes the first again, and before the first the last.
-  var curK = cosetSelOn() ? cosetSel.k : 0;
+  // The row marked now: the run's coset while it runs, else the selected one.
+  var act = activeCosetRow();
   var at = -1;
-  stops.forEach(function(st, j){ if (st.g === state.gen && st.k === curK) at = j; });
+  stops.forEach(function(st, j){
+    if (st.g !== state.gen) return;
+    if (act ? st.k > 0 && cosetKey(G, st.g, st.a) === act.key : st.k === 0) at = j;
+  });
   var i = at === -1 ? (delta > 0 ? 0 : stops.length - 1) : (at + delta + stops.length) % stops.length;
   var to = stops[i];
-  if (to.g === state.gen && to.k === curK) return false;
+  if (i === at) return false;
   unfoldSubRow(G, to.g);
   keyNav = true;
   selectCosetRow(to.g, to.k);
