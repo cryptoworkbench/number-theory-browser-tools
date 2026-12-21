@@ -1440,7 +1440,7 @@
       wheelRawVisible: 'Only when the cell containing the raw result is visible.',
       ringRawAlwaysTip: 'Show ‘raw’ results before reduction: always',
       winLookLabel: 'Overall look and feel',
-      lookBlurBeads: 'Always blur windows superimposing the circle of beads',
+      lookBlurBeads: 'Prevent windows from solidifying above circle of beads',
       lookBehaviour: 'Behaviour',
       winLook1: 'No hover: see-through, hover: frosted',
       winLook2: 'No hover: see-through, hover: solid',
