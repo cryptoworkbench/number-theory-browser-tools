@@ -2735,7 +2735,7 @@
   .expr-more[aria-expanded="true"]{ color:var(--accent); border-color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, var(--surface)); }
   .expr-slot:is(:not(.is-adv), .is-sign-only) .expr-more-wrap{ position:relative; display:inline-flex; flex:none; }
   .expr-slot:is(:not(.is-adv), .is-sign-only) .expr-more{ display:grid; }
-  .expr-slot:is(:not(.is-adv), .is-sign-only) .expr-signs{ position:absolute; z-index:20; left:50%; bottom:calc(100% + 6px); translate:-50% 0; display:none; flex-direction:column; align-items:center; gap:6px; padding:6px; border:1px solid var(--panel-border); border-radius:8px; transition:background-color .18s, backdrop-filter .18s; }
+  .expr-slot:is(:not(.is-adv), .is-sign-only) .expr-signs{ position:absolute; z-index:20; left:50%; bottom:calc(100% + var(--more-dy, 14px)); translate:-50% 0; display:none; flex-direction:column; align-items:center; gap:6px; padding:6px; border:1px solid var(--panel-border); border-radius:8px; transition:background-color .18s, backdrop-filter .18s; }
   /* It wears its slider's card's look (side upright, clu across), as the
      Overall look and feel or the card's Keep sets it: see-through at rest
      and frosted hovered by default. */
@@ -5105,11 +5105,13 @@ function exprMenuMode(){ return !exprSlotEl.classList.contains('is-adv') || expr
 function inExprMenu(el){ return exprMenuMode() && exprSignsEl.contains(el); }
 function setExprMore(open){
   if (exprMoreWrapEl.classList.contains('is-open') === open) return;
-  // Beside an upright slider it opens clear of the slider's card (its
-  // plate reaching 8px past its contents), a little way past its edge.
-  if (open && exprSlotEl.classList.contains('is-side')){
+  // It opens clear of the slider's card (its plate reaching 8px past its
+  // contents), a little way past its edge, as far beside an upright slider
+  // as above one lying across: 14px from the contents.
+  if (open){
     var u = sideSlotBox(), w = boxOf(exprMoreWrapEl);
-    if (u) exprSignsEl.style.setProperty('--more-dx', Math.max(6, IS_ISOPANE ? w.left - u.left + 14 : u.right - w.right + 14) + 'px');
+    if (u && exprSlotEl.classList.contains('is-side')) exprSignsEl.style.setProperty('--more-dx', Math.max(6, IS_ISOPANE ? w.left - u.left + 14 : u.right - w.right + 14) + 'px');
+    else if (u) exprSignsEl.style.setProperty('--more-dy', Math.max(6, w.top - u.top + 14) + 'px');
   }
   exprMoreWrapEl.classList.toggle('is-open', open);
   exprMoreEl.setAttribute('aria-expanded', String(open));
@@ -16229,7 +16231,7 @@ window.addEventListener('resize', placeZoom);
 // turning ruler when they sit under the slider (beside a locked pane they
 // sit on the middle line: the button keeps its own look, the ruler a card
 // of its own). With the slider at the side or hidden there is no card.
-// The box the upright slider's contents fill, its ⋯ menu left out.
+// The box the slider's contents fill, its ⋯ menu left out.
 function sideSlotBox(){
   var u = null;
   exprSlotEl.querySelectorAll('*').forEach(function(el){
