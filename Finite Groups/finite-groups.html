@@ -2722,6 +2722,24 @@
   .expr-sign-exp sup{ font-size:.62rem; line-height:1; margin-left:1px; translate:0 -.35em; vertical-align:baseline; }
   /* On a curve written as multiples kP, it reads ℕP, or lit ℤP. */
   .expr-sign-exp.is-mult{ font-family:var(--font-math); font-weight:400; font-size:.78rem; }
+  /* With the On hover slider folded away, the three switches (±, g^±, E)
+     fold into a menu behind the ⋯ button at the slider's start, opened as a
+     right-click menu is: a column of them, above the button where the slider
+     lies across, beside it on the ring's inner side where it stands upright
+     (to the right of the left ring's, to the left of the pane's), running
+     down from the button's top. Unfolded,
+     the button goes and the switches stand in the row as before. */
+  .expr-more-wrap, .expr-signs{ display:contents; }
+  .expr-more{ display:none; }
+  .expr-more svg{ width:14px; height:14px; fill:currentColor; }
+  .expr-more[aria-expanded="true"]{ color:var(--accent); border-color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+  .expr-slot:is(:not(.is-adv), .is-sign-only) .expr-more-wrap{ position:relative; display:inline-flex; flex:none; }
+  .expr-slot:is(:not(.is-adv), .is-sign-only) .expr-more{ display:grid; }
+  .expr-slot:is(:not(.is-adv), .is-sign-only) .expr-signs{ position:absolute; z-index:20; left:50%; bottom:calc(100% + 6px); translate:-50% 0; display:none; flex-direction:column; align-items:center; gap:6px; padding:6px; background:var(--surface); border:1px solid var(--panel-border-strong); border-radius:8px; box-shadow:0 8px 24px var(--scrim); }
+  .expr-slot:is(:not(.is-adv), .is-sign-only) .expr-more-wrap.is-open > .expr-signs{ display:flex; }
+  .expr-slot:is(:not(.is-adv), .is-sign-only) .expr-signs > .expr-sign-exp.is-void{ display:none; }
+  .expr-slot.is-side:is(:not(.is-adv), .is-sign-only) .expr-signs{ left:calc(100% + 6px); bottom:auto; top:0; translate:none; }
+  :root.is-isopane .expr-slot.is-side:is(:not(.is-adv), .is-sign-only) .expr-signs{ left:auto; right:calc(100% + 6px); }
   /* At the slider's end, the unfold icon opens the advanced mode: a second
      slider under it, On hover, picking what Reveal on hover shows (the same
      pick as the eyes in the element expression reference table), the first
@@ -4076,9 +4094,14 @@
         <div class="expr-slot" id="expr-slot" hidden>
           <span class="expr-name" aria-hidden="true"></span>
           <div class="expr-scale">
-            <button type="button" class="expr-sign" id="expr-sign" aria-pressed="false">±</button>
-            <button type="button" class="expr-sign expr-sign-exp" id="expr-sign-exp" aria-pressed="false"><span class="expr-sign-base">g</span><sup>±</sup></button>
-            <button type="button" class="expr-sign expr-id-e" id="expr-id-e" aria-pressed="false"><span class="expr-id-e-glyph">E</span></button>
+            <span class="expr-more-wrap" id="expr-more-wrap">
+              <button type="button" class="expr-sign expr-more" id="expr-more" aria-expanded="false" aria-controls="expr-signs" aria-label="Expression options" data-i18n-aria-label="cyclicGroups.exprMore" title="Expression options" data-i18n-title="cyclicGroups.exprMore"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="12.5" cy="8" r="1.4"/></svg></button>
+              <span class="expr-signs" id="expr-signs" role="group" aria-label="Expression options" data-i18n-aria-label="cyclicGroups.exprMore">
+                <button type="button" class="expr-sign" id="expr-sign" aria-pressed="false">±</button>
+                <button type="button" class="expr-sign expr-sign-exp" id="expr-sign-exp" aria-pressed="false"><span class="expr-sign-base">g</span><sup>±</sup></button>
+                <button type="button" class="expr-sign expr-id-e" id="expr-id-e" aria-pressed="false"><span class="expr-id-e-glyph">E</span></button>
+              </span>
+            </span>
             <span class="expr-nat" id="expr-nat" aria-hidden="true" data-i18n="cyclicGroups.exprNatural">Natural</span>
             <div class="expr-track">
               <input type="range" class="expr-range" id="expr-slider" min="0" max="0" step="1" value="0" aria-orientation="horizontal" aria-label="Element expression" data-i18n-aria-label="cyclicGroups.exprLabel">
@@ -5062,6 +5085,30 @@ var exprHoverStopsEl = $('expr-hover-stops');
 var exprHoverNatEl = $('expr-hover-nat');
 var exprHoverNowEl = $('expr-hover-now');
 var exprSignEl = $('expr-sign');
+// The ⋯ button and the menu it opens with the three switches, while the On
+// hover slider is folded away (see .expr-more-wrap). A press elsewhere, the
+// page losing focus (a press in the pane beside it) or Escape closes it;
+// the switches in it leave it open, showing what they turned.
+var exprMoreEl = $('expr-more'), exprMoreWrapEl = $('expr-more-wrap'), exprSignsEl = $('expr-signs');
+function exprMenuMode(){ return !exprSlotEl.classList.contains('is-adv') || exprSlotEl.classList.contains('is-sign-only'); }
+function inExprMenu(el){ return exprMenuMode() && exprSignsEl.contains(el); }
+function setExprMore(open){
+  if (exprMoreWrapEl.classList.contains('is-open') === open) return;
+  exprMoreWrapEl.classList.toggle('is-open', open);
+  exprMoreEl.setAttribute('aria-expanded', String(open));
+}
+exprMoreEl.addEventListener('click', function(){ setExprMore(!exprMoreWrapEl.classList.contains('is-open')); });
+document.addEventListener('pointerdown', function(e){
+  if (exprMoreWrapEl.classList.contains('is-open') && !exprMoreWrapEl.contains(e.target)) setExprMore(false);
+}, true);
+window.addEventListener('blur', function(){ setExprMore(false); });
+exprMoreWrapEl.addEventListener('keydown', function(e){
+  if (e.key !== 'Escape' || !exprMoreWrapEl.classList.contains('is-open')) return;
+  e.preventDefault();
+  e.stopPropagation();
+  setExprMore(false);
+  exprMoreEl.focus();
+});
 var exprSignExpEl = $('expr-sign-exp'), exprIdEEl = $('expr-id-e'), exprHoverIdEEl = $('expr-hover-id-e');
 var exprHoverSignEl = $('expr-hover-sign');
 var exprHoverSignExpEl = $('expr-hover-sign-exp');
@@ -5886,6 +5933,7 @@ function exprNow(G, g){
 function syncExprHover(G){
   var open = state.exprAdv;
   exprSlotEl.classList.toggle('is-adv', open);
+  if (!exprMenuMode()) setExprMore(false);
   exprSlotEl.classList.toggle('is-reveal-off', state.revealOff);
   // Tied, the On hover row shows what the No hover row says, its ± switches
   // working both rows'.
@@ -16168,7 +16216,7 @@ function hugSideSlot(){
   var r = boxOf(exprSlotEl), u = null;
   exprSlotEl.querySelectorAll('*').forEach(function(el){
     var b = boxOf(el);
-    if (!b.width || !b.height) return;
+    if (!b.width || !b.height || inExprMenu(el)) return;
     u = u ? { left: Math.min(u.left, b.left), right: Math.max(u.right, b.right), top: Math.min(u.top, b.top), bottom: Math.max(u.bottom, b.bottom) } : { left: b.left, right: b.right, top: b.top, bottom: b.bottom };
   });
   if (!u) return;
@@ -16446,7 +16494,7 @@ function hugBottomCluster(){
     var top = boxOf(exprSlotEl);
     exprSlotEl.querySelectorAll('.expr-name, .expr-sign, .expr-nat, .expr-track, .expr-now').forEach(function(el){
       var b = boxOf(el);
-      if (!b.width || getComputedStyle(el).visibility === 'hidden') return;
+      if (!b.width || getComputedStyle(el).visibility === 'hidden' || inExprMenu(el)) return;
       lo = Math.min(lo, b.left);
       hi = Math.max(hi, b.right);
     });

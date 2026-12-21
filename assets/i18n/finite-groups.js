@@ -984,6 +984,7 @@
       exprUntie: 'Unlock the two sliders',
       exprAdvOpen: 'Open the advanced mode: a second slider for the expression on hover',
       exprAdvClose: 'Close the advanced mode',
+      exprMore: 'Expression options',
       subExprLeft: 'Expression of the element generating the subgroup',
       subExprRight: 'Expression of the permutation in the {}s',
       subSortLabel: 'Sort subgroups by',
