@@ -538,7 +538,7 @@
   /* A proper subgroup's row has a chevron at its left that unfolds its
      cosets into the rows below it (a row of the whole group keeps the
      chevron's place empty, so the sets line up). Each coset row reads
-     ↳ {…}, under its subgroup's row; hovering it draws that coset on the
+     ↳ {…}, its members under its subgroup's; hovering it draws that coset on the
      ring as the coset animation does. */
   .subgroups.has-coset-folds > li:not(.sub-gcd-divider):not(.sub-coset-item){ display:flex; align-items:flex-start; }
   .subgroups.has-coset-folds > li:not(.sub-gcd-divider):not(.sub-coset-item) > .subgroup-row{ flex:1 1 auto; min-width:0; }
@@ -551,7 +551,7 @@
   .sub-coset-toggle[aria-expanded="false"] svg{ rotate:-90deg; }
   .subgroups li.sub-coset-item{ border-top:none; padding-left:18px; }
   .coset-row{ font-family:var(--font-mono); font-size:.88rem; line-height:1.5; color:var(--text); padding:2px 8px 2px calc(8px + var(--sub-hang, 0px)); border-radius:var(--radius-ctl); overflow-wrap:anywhere; cursor:default; }
-  .coset-row > :first-child{ margin-left:calc(-1 * var(--sub-hang, 0px)); }
+  .coset-row > :first-child{ margin-left:calc(-1 * var(--coset-head, 0px)); }
   .coset-row:hover{ background:color-mix(in srgb, var(--text) 6%, transparent); }
   .coset-row-arrow{ color:var(--text-dim); margin-right:.4em; }
   .coset-row math.m-inline{ font-size:1.08em; }
@@ -25270,7 +25270,7 @@ function renderSubgroups(G){
     li.appendChild(row);
     subgroupsEl.appendChild(li);
     if (open) cosetStarts(G, g).forEach(function(a, k){
-      if (k) subgroupsEl.appendChild(cosetRowItem(G, g, k, a, members, fr.r, px, li.hidden));
+      if (k) subgroupsEl.appendChild(cosetRowItem(G, g, k, a, members, fr.r, px, li.hidden, row));
     });
   });
   subgroupsEl.classList.toggle('has-coset-folds', rows.some(function(r){ return G.orders[r.g] < G.order; }));
@@ -25311,13 +25311,14 @@ function cosetFoldToggle(G, g, open, pxl){
   });
   return btn;
 }
-function cosetRowItem(G, g, k, a, members, mathOf, px, hidden){
+function cosetRowItem(G, g, k, a, members, mathOf, px, hidden, parentRow){
   var li = document.createElement('li');
   li.className = 'sub-coset-item';
   li.hidden = hidden;
   var set = members.map(function(x){ return G.combine(a, x); });
   var row = document.createElement('div');
   row.className = 'coset-row';
+  row.cosetParent = parentRow;
   row.setAttribute('role', 'note');
   row.setAttribute('aria-label', translate(G.mode === 'additive' ? 'cyclicGroups.cosetTitleAdd' : 'cyclicGroups.cosetTitleMul', { a: px(a), h: px(g), set: '{' + shownText(set, px) + '}' }));
   // The head, ↳ {, hangs as a subgroup row's ⟨g⟩ = { does.
@@ -25351,13 +25352,22 @@ function headHang(head, first){
 }
 function hangSubRows(){
   if (!subgroupsEl.offsetParent) return;
-  var rows = Array.prototype.slice.call(subgroupsEl.querySelectorAll('.subgroup-row:not(.is-merged), .coset-row'));
+  var rows = Array.prototype.slice.call(subgroupsEl.querySelectorAll('.subgroup-row:not(.is-merged)'));
+  // A coset row's members start where its subgroup row's do, its ↳ { head
+  // hanging left of them by its own width (--coset-head).
+  var cosets = Array.prototype.slice.call(subgroupsEl.querySelectorAll('.coset-row'));
+  var heads = cosets.map(function(row){ return headHang(row.children[0], row.children[1]); });
   var lefts = Array.prototype.slice.call(subgroupsEl.querySelectorAll('.subgroup-row.is-merged > .sub-row-l'));
   var tails = Array.prototype.slice.call(subgroupsEl.querySelectorAll('.subgroup-row.is-merged > .sub-row-r > .sub-row-tail'));
   var hangs = rows.map(function(row){ return headHang(row.children[0], row.children[1]); });
   var hangsL = lefts.map(function(side){ return headHang(side.children[0], side.children[1]); });
   var hangsR = tails.map(function(tail){ return boxOf(tail).width; });
   rows.forEach(function(row, i){ row.style.setProperty('--sub-hang', num(hangs[i]) + 'px'); });
+  cosets.forEach(function(row, i){
+    var k = rows.indexOf(row.cosetParent);
+    row.style.setProperty('--sub-hang', num(k === -1 ? heads[i] : hangs[k]) + 'px');
+    row.style.setProperty('--coset-head', num(heads[i]) + 'px');
+  });
   lefts.forEach(function(side, i){ side.parentNode.style.setProperty('--sub-hang-l', num(hangsL[i]) + 'px'); });
   tails.forEach(function(tail, i){ tail.parentNode.parentNode.style.setProperty('--sub-hang-r', num(hangsR[i]) + 'px'); });
 }
