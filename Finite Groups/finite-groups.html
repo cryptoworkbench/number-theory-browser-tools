@@ -2738,8 +2738,8 @@
   .expr-slot:is(:not(.is-adv), .is-sign-only) .expr-signs{ position:absolute; z-index:20; left:50%; bottom:calc(100% + 6px); translate:-50% 0; display:none; flex-direction:column; align-items:center; gap:6px; padding:6px; background:var(--surface); border:1px solid var(--panel-border-strong); border-radius:8px; box-shadow:0 8px 24px var(--scrim); }
   .expr-slot:is(:not(.is-adv), .is-sign-only) .expr-more-wrap.is-open > .expr-signs{ display:flex; }
   .expr-slot:is(:not(.is-adv), .is-sign-only) .expr-signs > .expr-sign-exp.is-void{ display:none; }
-  .expr-slot.is-side:is(:not(.is-adv), .is-sign-only) .expr-signs{ flex-direction:row; left:calc(100% + 6px); bottom:auto; top:50%; translate:0 -50%; }
-  :root.is-isopane .expr-slot.is-side:is(:not(.is-adv), .is-sign-only) .expr-signs{ flex-direction:row-reverse; left:auto; right:calc(100% + 6px); }
+  .expr-slot.is-side:is(:not(.is-adv), .is-sign-only) .expr-signs{ flex-direction:row; left:calc(100% + var(--more-dx, 6px)); bottom:auto; top:50%; translate:0 -50%; }
+  :root.is-isopane .expr-slot.is-side:is(:not(.is-adv), .is-sign-only) .expr-signs{ flex-direction:row-reverse; left:auto; right:calc(100% + var(--more-dx, 6px)); }
   /* At the slider's end, the unfold icon opens the advanced mode: a second
      slider under it, On hover, picking what Reveal on hover shows (the same
      pick as the eyes in the element expression reference table), the first
@@ -5094,9 +5094,16 @@ function exprMenuMode(){ return !exprSlotEl.classList.contains('is-adv') || expr
 function inExprMenu(el){ return exprMenuMode() && exprSignsEl.contains(el); }
 function setExprMore(open){
   if (exprMoreWrapEl.classList.contains('is-open') === open) return;
+  // Beside an upright slider it opens clear of the slider's card (its
+  // plate reaching 8px past its contents), a little way past its edge.
+  if (open && exprSlotEl.classList.contains('is-side')){
+    var u = sideSlotBox(), w = boxOf(exprMoreWrapEl);
+    if (u) exprSignsEl.style.setProperty('--more-dx', Math.max(6, IS_ISOPANE ? w.left - u.left + 14 : u.right - w.right + 14) + 'px');
+  }
   exprMoreWrapEl.classList.toggle('is-open', open);
   exprMoreEl.setAttribute('aria-expanded', String(open));
 }
+window.addEventListener('resize', function(){ setExprMore(false); });
 exprMoreEl.addEventListener('click', function(){ setExprMore(!exprMoreWrapEl.classList.contains('is-open')); });
 document.addEventListener('pointerdown', function(e){
   if (exprMoreWrapEl.classList.contains('is-open') && !exprMoreWrapEl.contains(e.target)) setExprMore(false);
@@ -16211,14 +16218,19 @@ window.addEventListener('resize', placeZoom);
 // turning ruler when they sit under the slider (beside a locked pane they
 // sit on the middle line: the button keeps its own look, the ruler a card
 // of its own). With the slider at the side or hidden there is no card.
-function hugSideSlot(){
-  if (exprSlotEl.hidden || !exprSlotEl.classList.contains('is-side')) return;
-  var r = boxOf(exprSlotEl), u = null;
+// The box the upright slider's contents fill, its ⋯ menu left out.
+function sideSlotBox(){
+  var u = null;
   exprSlotEl.querySelectorAll('*').forEach(function(el){
     var b = boxOf(el);
     if (!b.width || !b.height || inExprMenu(el)) return;
     u = u ? { left: Math.min(u.left, b.left), right: Math.max(u.right, b.right), top: Math.min(u.top, b.top), bottom: Math.max(u.bottom, b.bottom) } : { left: b.left, right: b.right, top: b.top, bottom: b.bottom };
   });
+  return u;
+}
+function hugSideSlot(){
+  if (exprSlotEl.hidden || !exprSlotEl.classList.contains('is-side')) return;
+  var r = boxOf(exprSlotEl), u = sideSlotBox();
   if (!u) return;
   var cs = exprSlotEl.style;
   cs.setProperty('--side-x', num(u.left - 8 - r.left - exprSlotEl.clientLeft) + 'px');
