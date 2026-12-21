@@ -16625,7 +16625,13 @@ exprSlotEl.parentNode.addEventListener('pointermove', function(e){
   // The band under the panel, with the cards it takes in, is the panel's too.
   var pb = pt + (parseFloat(subgroupsPanelEl.style.getPropertyValue('--sub-h')) || 0);
   if (!subFootEl.hidden && subFootEl.offsetParent) pb = Math.max(pb, boxOf(subFootEl).bottom);
-  subgroupsPanelEl.classList.toggle('is-sub-hot', pr.width > 0 && ptX(e) >= pr.left - 8 && ptX(e) <= pr.right + 8 && ptY(e) >= pt && ptY(e) <= pb);
+  subPtrHot = pr.width > 0 && ptX(e) >= pr.left - 8 && ptX(e) <= pr.right + 8 && ptY(e) >= pt && ptY(e) <= pb;
+  // A Cayley table docked in the panel beside the list is the panel's too.
+  if (!subPtrHot && cayleyInPanel()){
+    var cr = boxOf(cayleyEl);
+    subPtrHot = ptX(e) >= cr.left && ptX(e) <= cr.right && ptY(e) >= cr.top && ptY(e) <= cr.bottom;
+  }
+  syncSubHot();
   var card = ringHeadEl.querySelector('.ring-hover-formula');
   if (card){
     var fr = boxOf(card);
@@ -17029,7 +17035,8 @@ exprSlotEl.parentNode.addEventListener('pointerleave', function(){
   markTopRow(-1);
   tellGenHot(false);
   tellCtlHot();
-  subgroupsPanelEl.classList.remove('is-sub-hot');
+  subPtrHot = false;
+  syncSubHot();
   exprSlotEl.parentNode.classList.remove('is-clu-hot', 'is-bar-hot');
   exprSlotEl.classList.remove('is-side-hot');
   var card = ringHeadEl.querySelector('.ring-hover-formula');
@@ -22202,6 +22209,20 @@ function tellPlotsOver(){
   plotsOverSent = sent;
   tellHost(msg);
 }
+// The pointer on the pane's table docked in the holder's panel makes the
+// panel hot, as on the holder's own docked table.
+var cayHotSent = false;
+function tellCayHot(on){
+  on = !!on && cayleyEl.classList.contains('is-docked-foot');
+  if (on === cayHotSent) return;
+  cayHotSent = on;
+  tellHost({ isopane: 'cayhot', on: on });
+}
+if (IS_ISOPANE){
+  cayleyEl.addEventListener('pointerenter', function(){ tellCayHot(true); });
+  cayleyEl.addEventListener('pointerleave', function(){ tellCayHot(false); });
+  new MutationObserver(function(){ if (!cayleyEl.classList.contains('is-docked-foot')) tellCayHot(false); }).observe(cayleyEl, { attributes: true, attributeFilter: ['class'] });
+}
 if (IS_ISOPANE && !IS_MOBILE && window.MutationObserver){
   var plotsOverMo = new MutationObserver(tellPlotsOver);
   [curvePlotEl, polyPlotEl, cayleyEl, dhPlotEl, dhcPlotEl, lapKeyEl].forEach(function(el){ plotsOverMo.observe(el, { attributes: true, attributeFilter: ['hidden', 'style', 'class'] }); });
@@ -27029,6 +27050,8 @@ function loadIsoFrame(){
     // afresh too, unmerged: everything it was told is told again.
     isoInterlockSent = false;
     subHotSent = false;
+    paneCayHot = false;
+    syncSubHot();
     tellSubHot();
     exprLockSent = undefined;
     isoWholeSent = null;
@@ -27098,6 +27121,13 @@ if (typeof ResizeObserver === 'function' && !IS_ISOPANE) new ResizeObserver(func
 // The panel hot (pointed at, or a control in it focused) is hot over the
 // pane's table in it too: the pane is told, as the pointer there is the
 // holder's.
+// Hot from the pointer on this page (subPtrHot) or on the pane's table
+// docked in the panel (paneCayHot, told by the pane).
+var subPtrHot = false, paneCayHot = false;
+function syncSubHot(){ subgroupsPanelEl.classList.toggle('is-sub-hot', subPtrHot || (paneCayHot && !!isoPaneFrame && !isoPaneEl.hidden)); }
+function cayleyInPanel(){
+  return !cayleyEl.hidden && cayleyEl.parentNode === ringSplitEl && cayleyEl.classList.contains('is-docked') && !!cayleyEl.offsetParent && subListInPanel();
+}
 var subHotSent = false;
 function tellSubHot(){
   var on = subgroupsPanelEl.classList.contains('is-sub-hot') || subgroupsPanelEl.classList.contains('has-fv-sub');
@@ -29186,6 +29216,9 @@ window.addEventListener('message', function(e){
     syncBarFormulas();
   } else if (d.isopane === 'btnrows'){
     if (Number.isFinite(d.w) && Array.isArray(d.rects)){ paneBtnRows = { w: d.w, rects: d.rects }; fitPaneBtnsSoon(); }
+  } else if (d.isopane === 'cayhot'){
+    paneCayHot = !!d.on;
+    syncSubHot();
   } else if (d.isopane === 'over'){
     if (Number.isFinite(d.line) && Array.isArray(d.rects)) liftPaneOver(d.line, d.rects);
   } else if (d.isopane === 'polymin'){
