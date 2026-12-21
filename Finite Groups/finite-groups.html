@@ -145,13 +145,14 @@
   svg.ring-svg{ width:100%; height:auto; display:block; overflow:visible; }
   /* The necklace turns under a drag, one bead at a time. */
   svg.ring-svg{ cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
-  /* The height mode (Change height): a drag over the ring moves its centre up or down. */
-  :root.is-lift-mode svg.ring-svg, :root.is-lift-mode svg.ring-svg *{ cursor:ns-resize; }
-  /* While it is on, a dotted line marks the axis the centre moves along,
-     and a bar over the ring names the mode, with its Reset. */
+  /* The position mode (Change position): a drag over the ring moves its centre anywhere. */
+  :root.is-lift-mode svg.ring-svg, :root.is-lift-mode svg.ring-svg *{ cursor:move; }
+  /* While it is on, a dotted '+' marks the centre and dotted lines the
+     place Reset brings it back to, and a bar over the ring names the mode,
+     with its Reset. */
   .lift-lines, .lift-bar{ display:none; }
   :root.is-lift-mode .lift-lines{ display:inline; stroke:var(--text); stroke-linecap:round; pointer-events:none; }
-  /* With the '+' moved off it, the reference line's two pieces grey out. */
+  /* With the '+' moved off one, that reference line's two pieces grey out. */
   .lift-lines > line{ transition:stroke .15s; }
   .lift-lines > line.is-left{ stroke:var(--text-dim); }
   /* Opened from the other locked ring, the mode shows its bar on that ring alone. */
@@ -792,7 +793,7 @@
      own child, and shows in a frame as on the page, as does E's (id-tip). */
   /* The ring's right-click menu is a child of the diagram too, and shows in a frame. */
   :root.is-ringwin .diagram-frame > .ring-ctx:not([hidden]){ display:block !important; }
-  /* So is the height mode's bar, on the ring where the mode was opened. */
+  /* So is the position mode's bar, on the ring where the mode was opened. */
   :root.is-ringwin.is-lift-mode:not(.is-lift-told) .diagram-frame > .lift-bar{ display:flex !important; }
   :root.is-ringwin .app, :root.is-ringwin .layout, :root.is-ringwin .stage, :root.is-ringwin .diagram-frame{
     display:block; position:static; height:auto; width:auto; max-width:none; padding:0; margin:0; border:0; background:none; }
@@ -3174,7 +3175,7 @@
   .sub-ctx-tick{ flex:none; width:14px; height:14px; fill:none; stroke:var(--accent); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .fs-menu-item[aria-checked="false"] .sub-ctx-tick{ visibility:hidden; }
   .fs-menu-item.is-tick-end > .sub-ctx-tick{ margin-inline-start:auto; }
-  /* A ring menu item's shortcut (Ctrl + h, Ctrl + w, …), at the right edge, before its tick (an
+  /* A ring menu item's shortcut (Ctrl + p, Ctrl + w, …), at the right edge, before its tick (an
      unseen one where the item has none), in a box of one width, its text at the box's start, so
      the shortcuts all start at one place. */
   .ring-ctx-keys{ margin-inline-start:auto; padding-inline-start:24px; box-sizing:content-box; min-width:4.2em; text-align:start; color:var(--text-dim); font-size:.85em; white-space:nowrap; }
@@ -4047,9 +4048,9 @@
         <svg class="ring-svg" id="ring-svg" viewBox="0 0 760 760" role="img">
           <g id="ring-dynamic"></g>
           <g id="flog-layer"></g>
-          <g class="lift-lines" id="lift-lines"><line/><line/><line/><line/><line/><line/></g>
+          <g class="lift-lines" id="lift-lines"><line/><line/><line/><line/><line/><line/><line/><line/></g>
         </svg>
-        <div class="lift-bar" id="lift-bar" role="status"><span data-i18n="cyclicGroups.liftModeHint">Height mode: drag the ring up or down</span><button type="button" class="lift-reset" id="lift-reset" data-i18n="cyclicGroups.liftReset">Reset</button><button type="button" class="lift-reset" id="lift-done" data-i18n="cyclicGroups.liftDone">Done</button></div>
+        <div class="lift-bar" id="lift-bar" role="status"><span data-i18n="cyclicGroups.liftModeHint">Position mode: drag the ring to move it</span><button type="button" class="lift-reset" id="lift-reset" data-i18n="cyclicGroups.liftReset">Reset</button><button type="button" class="lift-reset" id="lift-done" data-i18n="cyclicGroups.liftDone">Done</button></div>
         <section class="lap-key" id="lap-key" aria-labelledby="lap-key-title" hidden>
           <div class="lap-key-head"><h2 id="lap-key-title" data-i18n="cyclicGroups.lapKeyTitle">Laps of the path</h2><button type="button" class="fs-win-btn lap-key-min" id="lap-key-min" title="Minimize" aria-label="Minimize" data-i18n-title="cyclicGroups.lapKeyMin" data-i18n-aria-label="cyclicGroups.lapKeyMin"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="6" x2="9" y2="6"/></svg></button></div>
           <ul class="lap-key-list" id="lap-key-list"></ul>
@@ -4866,8 +4867,9 @@ var comboHostEl = $('ring-combo-host'), comboLayerEl = $('ring-combo-svg'), comb
 // Where the ring's centre lies in the wheel svg, in px, for turning it.
 var wheelOrigin = null;
 function ringWheelG(){ return wheelTurnEl.querySelector('.ring-wheel') || ringDynamicEl.querySelector('.ring > .ring-wheel'); }
-// How far the ring's centre is lifted (the height mode, Change height, below).
-var ringLift = 0;
+// How far the ring's centre is lifted and slid right (the position mode,
+// Change position, below).
+var ringLift = 0, ringShift = 0;
 var ringDynamicEl = $('ring-dynamic');
 var diagramFrameEl = $('diagram-frame');
 var factsEl = $('facts');
@@ -8788,8 +8790,8 @@ var RING_CTX_ITEMS = [
   // The fixed logarithm's window, on either ring, ticked while it
   // is on (open, or minimized to the taskbar).
   { key: 'cyclicGroups.flogMenu', icon: '\u33d2', keys: 'cyclicGroups.flogKeys', on: function(){ return flogOn; }, run: function(){ openFlog(); } },
-  // The height mode (see setLiftMode), ticked while it is on.
-  { key: 'cyclicGroups.liftMenu', icon: '\u21d5', keys: 'cyclicGroups.liftKeys', on: function(){ return liftMode; }, run: function(){ setLiftMode(!liftMode); } },
+  // The position mode (see setLiftMode), ticked while it is on.
+  { key: 'cyclicGroups.liftMenu', icon: '\u2725', keys: 'cyclicGroups.liftKeys', on: function(){ return liftMode; }, run: function(){ setLiftMode(!liftMode); } },
   // The element expression reference table's window (one for both rings,
   // see toggleGenExp), ticked while it is open: the one way to open it,
   // with Ctrl + E.
@@ -14250,7 +14252,7 @@ function drawNecklace(G, paint){
     // Zoomed, the view shrinks or grows about the ring's centre.
     var top = ringTopCut(box), z = RING_ZOOMS[ringZoom];
     var low = SIZE + combineViewLines(G) * COMBINE_LINE;
-    ringSvgEl.setAttribute('viewBox', [box.cx - box.cx / z, box.cy - (box.cy - top) / z + ringLift, SIZE / z, (low - top) / z].map(num).join(' '));
+    ringSvgEl.setAttribute('viewBox', [box.cx - box.cx / z - ringShift, box.cy - (box.cy - top) / z + ringLift, SIZE / z, (low - top) / z].map(num).join(' '));
     ringSvgEl.classList.toggle('is-zoomed', z > 1);
     syncRingBodyHas();
     refitRingWheel(box, beads.length);
@@ -15759,50 +15761,57 @@ window.addEventListener('keydown', function(e){
   openReduceAsk();
 });
 
-/* ---------- Ring height mode ---------- */
-// Change height, in the ring's right-click menu, or Ctrl + H, turns on a
-// mode in which the ring's centre moves up and down: dragged over the ring,
-// or with the up and down arrow keys. Done in its bar, Esc, the menu item
-// or Ctrl + H again, turns it off. The height (ringLift, in the drawing's
-// units, up positive) shifts the view, so it holds through every redraw.
+/* ---------- Ring position mode ---------- */
+// Change position, in the ring's right-click menu, or Ctrl + P, turns on a
+// mode in which the ring's centre moves anywhere: dragged over the ring, or
+// with the arrow keys. Done in its bar, Esc, the menu item or Ctrl + P
+// again, turns it off. The height (ringLift, in the drawing's units, up
+// positive) and the shift (ringShift, right positive) move the view, so
+// they hold through every redraw.
 var liftMode = false, liftDrag = null;
 var RING_LIFT_MAX = SIZE / 2, RING_LIFT_STEP = 10;
-// Within this many screen pixels of Reset's height, above or below, a drag snaps the
-// centre onto it, and holds it there until pulled further.
+// Within this many screen pixels of Reset's place, along either axis, a
+// drag snaps the centre onto that axis's line, and holds it there until
+// pulled further.
 var LIFT_SNAP_PX = 6;
-function setRingLift(v){
-  v = Math.max(-RING_LIFT_MAX, Math.min(RING_LIFT_MAX, v));
-  var d = v - ringLift;
-  if (!d) return;
+function clampLift(v){ return Math.max(-RING_LIFT_MAX, Math.min(RING_LIFT_MAX, v)); }
+function setRingPos(h, v){
+  h = clampLift(h);
+  v = clampLift(v);
+  var dh = h - ringShift, dv = v - ringLift;
+  if (!dh && !dv) return;
+  ringShift = h;
   ringLift = v;
   var vb = (ringSvgEl.getAttribute('viewBox') || '').split(/[\s,]+/).map(Number);
   if (vb.length !== 4 || vb.some(isNaN)) return;
-  vb[1] += d;
+  vb[0] -= dh;
+  vb[1] += dv;
   ringSvgEl.setAttribute('viewBox', vb.map(num).join(' '));
   var g = ringWheelG();
   if (g && g.cells) refitRingWheel(ringBox(), g.cells.m);
   else syncWheelLayer();
   syncLiftUi();
   tellLift();
-  // The address takes the height once a drag or the keys rest a moment.
+  // The address takes the place once a drag or the keys rest a moment.
   clearTimeout(liftUrlWait);
   liftUrlWait = setTimeout(function(){ if (drawn) mirrorToUrl(drawn.G); }, 250);
 }
 var liftUrlWait = null;
-// Dotted lines: the axis, through the ring's centre and past the window's
-// top and bottom edges, and a short arm across it at the centre,
-// a '+' that moves with the ring; and, from the window's one side to the
-// other, the reference line at the height Reset brings the centre back to,
-// broken where the arm lies, so at that height the three read as one
-// cross. Each is drawn outward from the centre or the break, its dots
-// spaced in screen pixels, so a dot falls on the centre and on either end
-// of the arm. The bar sits on the axis at the top of the drawing.
+// Dotted lines: a '+' at the ring's centre, which moves with the ring; and
+// the reference lines through the place Reset brings the centre back to,
+// one from the window's one side to the other, the other past its top and
+// bottom edges. The across line is broken where the '+' crosses its
+// height, the upright one where the '+' crosses its place across, so at
+// Reset's place they read as one cross. Each is drawn outward from the
+// centre or the break, its dots spaced in screen pixels, so a dot falls on
+// the centre and on the end of each arm. The bar sits over Reset's place,
+// at the top of the drawing.
 var LIFT_DOT = 2, LIFT_DOT_EVERY = 8, LIFT_ARM_DOTS = 6;
 var liftLineEls = $('lift-lines').children, liftBarEl = $('lift-bar'), liftResetEl = $('lift-reset');
 function syncLiftUi(){
   if (!liftMode) return;
-  // At the ring's own height there is nothing to reset.
-  liftResetEl.disabled = ringLift === 0;
+  // At the ring's own place there is nothing to reset.
+  liftResetEl.disabled = ringLift === 0 && ringShift === 0;
   var ctm = ringSvgEl.getScreenCTM();
   if (!ctm || !ctm.d) return;
   // The drawing's matrix is in screen pixels, as getBoundingClientRect is;
@@ -15814,13 +15823,13 @@ function syncLiftUi(){
   var lines = $('lift-lines');
   lines.style.strokeWidth = num(LIFT_DOT * px);
   lines.style.strokeDasharray = num(0.01 * px) + ' ' + num(every - 0.01 * px);
-  // The axis runs past the window's top and bottom edges wherever the
-  // ring is, so its ends are never seen.
+  // The upright line runs past the window's top and bottom edges wherever
+  // the ring is, so its ends are never seen.
   var up = Math.ceil((y - (side.top - ctm.f) / ctm.d) / every + 1) * every;
   var down = Math.ceil(((side.bottom - ctm.f) / ctm.d - y) / every + 1) * every;
-  // The lift shifts the view, so the home height is ringLift further down
-  // in the drawing.
-  var home = y + ringLift, left = (side.left - ctm.e) / ctm.a, right = (side.right - ctm.e) / ctm.a;
+  // The lift and shift move the view, so the home place is ringLift further
+  // down and ringShift further left in the drawing.
+  var home = y + ringLift, homeX = x - ringShift, left = (side.left - ctm.e) / ctm.a, right = (side.right - ctm.e) / ctm.a;
   // Beside a pane the reference line stops at the pane's edge, so it never
   // runs over the pane's own, broken where the pane's arm lies.
   if (twoRings()){
@@ -15828,23 +15837,24 @@ function syncLiftUi(){
     if (pr.left >= cx) right = Math.min(right, (pr.left - ctm.e) / ctm.a);
     else if (pr.right <= cx) left = Math.max(left, (pr.right - ctm.e) / ctm.a);
   }
-  [[x, y, x, y - up], [x, y, x, y + down], [x, y, x - arm, y], [x, y, x + arm, y],
-   [x - arm, home, left, home], [x + arm, home, right, home]].forEach(function(c, i){
+  [[x, y, x, y - arm], [x, y, x, y + arm], [x, y, x - arm, y], [x, y, x + arm, y],
+   [x - arm, home, left, home], [x + arm, home, right, home],
+   [homeX, y - arm, homeX, y - up], [homeX, y + arm, homeX, y + down]].forEach(function(c, i){
     var el = liftLineEls[i];
     el.setAttribute('x1', num(c[0]));
     el.setAttribute('y1', num(c[1]));
     el.setAttribute('x2', num(c[2]));
     el.setAttribute('y2', num(c[3]));
-    if (i >= 4) el.classList.toggle('is-left', ringLift !== 0);
+    if (i >= 4) el.classList.toggle('is-left', i < 6 ? ringLift !== 0 : ringShift !== 0);
   });
   if (!body) return;
-  liftBarEl.style.left = num((ctm.e + ctm.a * x - side.left) / PAGE_ZOOM + body.scrollLeft) + 'px';
+  liftBarEl.style.left = num((ctm.e + ctm.a * homeX - side.left) / PAGE_ZOOM + body.scrollLeft) + 'px';
   liftBarEl.style.top = num((r.top - side.top) / PAGE_ZOOM + body.scrollTop + 8) + 'px';
 }
-// Ctrl + H turns the mode on and off, once the ring is up, in place of the
-// browser's history.
+// Ctrl + P turns the mode on and off, once the ring is up, in place of the
+// browser's Print.
 window.addEventListener('keydown', function(e){
-  if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.code !== 'KeyH') return;
+  if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.code !== 'KeyP') return;
   if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
   e.preventDefault();
   setLiftMode(!liftMode);
@@ -15878,25 +15888,27 @@ function setLiftMode(on){
   tellLift();
 }
 // Beside a pane, while the rings turn together, the mode opens and closes
-// on both at once and the one ring's height is the other's: each tells the
-// other its mode and height (ringhost and isopane 'lift'), and does as told
-// without telling back (liftHeard).
+// on both at once, the one ring's height is the other's, and the pane's
+// shift mirrors the left ring's (the two move apart or together): each
+// tells the other its mode, height and shift as the left ring's (ringhost
+// and isopane 'lift'), and does as told without telling back (liftHeard).
 var liftHeard = false;
 function liftLinked(){ return (IS_ISOPANE || twoRings()) && isoTurnsTogether(); }
 function tellLift(){
   if (liftHeard || !liftLinked()) return;
-  if (IS_ISOPANE) tellHost({ isopane: 'lift', on: liftMode, v: ringLift });
-  else tellPane({ ringhost: 'lift', on: liftMode, v: ringLift });
+  if (IS_ISOPANE) tellHost({ isopane: 'lift', on: liftMode, v: ringLift, h: -ringShift });
+  else tellPane({ ringhost: 'lift', on: liftMode, v: ringLift, h: ringShift });
 }
 function heardLift(d){
   if (!liftLinked() || typeof d.on !== 'boolean' || !Number.isFinite(d.v)) return;
   liftHeard = true;
   try {
     if (d.on !== liftMode) setLiftMode(d.on);
-    setRingLift(d.v);
+    var h = Number.isFinite(d.h) ? d.h : 0;
+    setRingPos(IS_ISOPANE ? -h : h, d.v);
   } finally { liftHeard = false; }
 }
-liftResetEl.addEventListener('click', function(){ setRingLift(0); });
+liftResetEl.addEventListener('click', function(){ setRingPos(0, 0); });
 // Done turns the mode off, as Esc does where Esc is the browser's own (it
 // leaves full screen first).
 $('lift-done').addEventListener('click', function(){ setLiftMode(false); });
@@ -15906,34 +15918,40 @@ window.addEventListener('resize', syncLiftUi);
 window.addEventListener('keydown', function(e){
   if (liftMode && !e.ctrlKey && !e.metaKey && !e.altKey){
     if (e.key === 'Escape'){ e.preventDefault(); e.stopImmediatePropagation(); setLiftMode(false); return; }
-    var step = { ArrowUp: 1, ArrowDown: -1 }[e.key];
-    if (step){
+    var up = { ArrowUp: 1, ArrowDown: -1 }[e.key], across = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (up || across){
       e.preventDefault();
       e.stopImmediatePropagation();
-      // A step that crosses Reset's height, or ends nearer it than half a
+      // A step that crosses Reset's line, or ends nearer it than half a
       // step, lands on it.
-      var next = ringLift + step * RING_LIFT_STEP;
-      if (ringLift !== 0 && (Math.sign(next) !== Math.sign(ringLift) || Math.abs(next) < RING_LIFT_STEP / 2)) next = 0;
-      setRingLift(next);
+      var step = function(at, by){
+        var next = at + by * RING_LIFT_STEP;
+        if (at !== 0 && (Math.sign(next) !== Math.sign(at) || Math.abs(next) < RING_LIFT_STEP / 2)) next = 0;
+        return next;
+      };
+      if (up) setRingPos(ringShift, step(ringLift, up));
+      else setRingPos(step(ringShift, across), ringLift);
       return;
     }
   }
 }, true);
-// In the mode a drag over the ring lifts it instead of turning it, and a
+// In the mode a drag over the ring moves it instead of turning it, and a
 // click there picks nothing; a right-click still opens the ring's menu,
-// whose Change height turns the mode off.
+// whose Change position turns the mode off.
 window.addEventListener('pointerdown', function(e){
   if (!liftMode || e.button !== 0 || !ringSvgEl.contains(e.target)) return;
   e.preventDefault();
   e.stopPropagation();
   var ctm = ringSvgEl.getScreenCTM();
-  liftDrag = { id: e.pointerId, y: e.clientY, lift: ringLift, scale: ctm && ctm.d ? ctm.d : 1 };
+  liftDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, lift: ringLift, shift: ringShift,
+    scale: ctm && ctm.d ? ctm.d : 1, scaleX: ctm && ctm.a ? ctm.a : 1 };
 }, true);
 window.addEventListener('pointermove', function(e){
   if (!liftDrag || e.pointerId !== liftDrag.id) return;
   e.preventDefault();
   var v = liftDrag.lift - (e.clientY - liftDrag.y) / liftDrag.scale;
-  setRingLift(Math.abs(v) * liftDrag.scale < LIFT_SNAP_PX ? 0 : v);
+  var h = liftDrag.shift + (e.clientX - liftDrag.x) / liftDrag.scaleX;
+  setRingPos(Math.abs(h) * liftDrag.scaleX < LIFT_SNAP_PX ? 0 : h, Math.abs(v) * liftDrag.scale < LIFT_SNAP_PX ? 0 : v);
 }, true);
 ['pointerup', 'pointercancel'].forEach(function(type){
   window.addEventListener(type, function(e){
@@ -16197,8 +16215,8 @@ function previewRingZoom(i){
     if (!ctm || IS_PREVIEW){ setRingZoom(i); return; }
     if (ringEase){ ringEase.cancel(); ringEase = null; ringSvgEl.style.transformOrigin = ''; }
     // The point the view box keeps in place as it zooms: the ring's centre,
-    // moved by its lift (see render).
-    var box = ringBox(), ux = box.cx, uy = box.cy + ringLift;
+    // moved by its lift and shift (see render).
+    var box = ringBox(), ux = box.cx - ringShift, uy = box.cy + ringLift;
     var px = (ctm.a * ux + ctm.c * uy + ctm.e) / PAGE_ZOOM, py = (ctm.b * ux + ctm.d * uy + ctm.f) / PAGE_ZOOM;
     var slide = !(reduceMotionMq && reduceMotionMq.matches);
     zoomPreview = { from: ringZoom, i: i, timer: 0, els: zoomLayerEls() };
@@ -17214,7 +17232,7 @@ function ringZoomFitter(G, m, clear){
   if (band) y0 = Math.max(y0, band.bottom - boxOf(ringSvgEl).top + pad);
   return { box: box, R0: R0, turn: turned ? +turned[1] : 0, fits: function(i, pts){
     var z = RING_ZOOMS[i], vw = SIZE / z, vh = (v.low - v.top) / z;
-    var vx = box.cx - box.cx / z, vy = box.cy - (box.cy - v.top) / z + ringLift;
+    var vx = box.cx - box.cx / z - ringShift, vy = box.cy - (box.cy - v.top) / z + ringLift;
     var k = Math.min(map.w / vw, map.h / vh), ox = (map.w - vw * k) / 2 - vx * k, oy = (map.h - vh * k) / 2 - vy * k;
     return pts.every(function(p){
       var x = ox + p[0] * k, y = oy + p[1] * k;
@@ -26825,6 +26843,7 @@ function isoHref(mode, n, gen, curve){
   // A new tab or pane starts with its own group's view.
   q.delete('zoom');
   q.delete('lift');
+  q.delete('shift');
   // A new tab or pane starts from its own group's default base.
   q.delete('logbase');
   q.delete('logbaser');
@@ -29824,6 +29843,7 @@ function stateQuery(){
   q.set('prefdir', state.prefDir);
   if (ringZoom !== RING_ZOOM_FIT) q.set('zoom', String(RING_ZOOMS[ringZoom])); else q.delete('zoom');
   if (ringLift) q.set('lift', num(ringLift)); else q.delete('lift');
+  if (ringShift) q.set('shift', num(ringShift)); else q.delete('shift');
   if (state.signed) q.set('signed', '1');
   else q.delete('signed');
   // Written with autoflip=0, lock=dir is spelled out: alone, an older
@@ -33372,12 +33392,14 @@ function loadState(query, link){
 }
 var startQuery = new URLSearchParams(location.search);
 loadState(new URLSearchParams(location.search), readModeNParams());
-// A link's zoom and height, for this ring's first drawing.
+// A link's zoom, height and shift, for this ring's first drawing.
 (function(){
   var z = RING_ZOOMS.indexOf(parseFloat(startQuery.get('zoom')));
   if (z !== -1) ringZoom = paneZoom = z;
   var l = parseFloat(startQuery.get('lift'));
-  if (isFinite(l)) ringLift = Math.max(-RING_LIFT_MAX, Math.min(RING_LIFT_MAX, l));
+  if (isFinite(l)) ringLift = clampLift(l);
+  var sh = parseFloat(startQuery.get('shift'));
+  if (isFinite(sh)) ringShift = clampLift(sh);
 })();
 
 if (IS_RINGWIN) enterRingWin();

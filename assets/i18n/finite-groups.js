@@ -291,9 +291,9 @@
    right-click menus of the control rows, keeping all three frosted or all
    three opaque, and of the cards under the ring: the expression slider's,
    the turning ruler's and the arrow key's), and liftMenu, liftModeHint,
-   liftKeys, liftReset and liftDone (Change height, in the ring's right-click menu,
-   with its shortcut Ctrl + h at the right,
-   and the bar over the ring in the height mode it turns on, with its Reset
+   liftKeys, liftReset and liftDone (Change position, in the ring's right-click menu,
+   with its shortcut Ctrl + p at the right,
+   and the bar over the ring in the position mode it turns on, with its Reset
    and its Done, which turns the mode off), and
    relatedRowLabel, relSwap and relReduce (the Related groups row, the
    desktop's SUBGROUP row renamed for holding Divide, Multiply and Swap
@@ -1454,11 +1454,11 @@
       fsetTabMap: 'Map',
       fsetDevViews: 'Views',
       winCtxLabel: 'Window',
-      liftMenu: 'Change height',
-      liftKeys: 'Ctrl + h',
+      liftMenu: 'Change position',
+      liftKeys: 'Ctrl + p',
       genExpMenu: 'Show element expression reference table',
       genExpKeys: 'Ctrl + e',
-      liftModeHint: 'Height mode: drag the ring up or down',
+      liftModeHint: 'Position mode: drag the ring to move it',
       liftReset: 'Reset',
       liftDone: 'Done',
       barSwapCols: 'Swap the choices in the Size and Index columns',
