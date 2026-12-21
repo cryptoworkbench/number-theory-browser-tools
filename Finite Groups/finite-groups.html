@@ -2170,6 +2170,9 @@
   .fs-win-body.is-ring.ring-body > .fs-win-row-ctl{ padding-right:44px; }
   .fs-win-body.is-ring.ring-body:is(.has-iso-pane, .iso-pane:not([hidden])) > .fs-win-row-ctl{ padding-right:58px; }
   .fs-win-body.is-ring > .ring-head{ grid-area:head; }
+  /* A coset row hovered: the coset's head lies over the space above the
+     ring, taking none, so nothing under the pointer moves. */
+  .fs-win-body.is-ring > .ring-head.is-coset-peek{ position:absolute; left:0; right:0; bottom:0; z-index:2; pointer-events:none; }
   /* A formula in pieces, each from an equals sign on, as the copy
      submenu shows it at its top. */
   .formula-pieces{ display:flex; flex-wrap:wrap; align-items:baseline; }
@@ -7750,7 +7753,7 @@ function buildSubFormula(G){
 // difference empty above its drawing, under its frosted band of rows
 // (never as a taller, empty head, which the band would blur).
 var headOther = 0, headSent = null;
-function headNatural(){ return Math.round(boxOf(ringHeadEl).height * 100) / 100; }
+function headNatural(){ return ringHeadEl.classList.contains('is-coset-peek') ? 0 : Math.round(boxOf(ringHeadEl).height * 100) / 100; }
 function headMatchOn(){ return IS_ISOPANE ? isoTurnsTogether() : twoRings() && isoTurnsTogether(); }
 function syncHeadMatch(){
   var own = headNatural();
@@ -8220,6 +8223,11 @@ function drawMath(G, subs){
   // The formula box goes with the rest of the head: how its knobs stood is kept for the new one.
   fmapHeld = fmapCarryKey === G.key ? fmapSnapshot() : null;
   var fsetAt = fsetTops();
+  // A coset row's hover (peekCoset) draws the coset's head over the space
+  // above the ring instead of making room for it: room would push the
+  // subgroup list down from under the pointer, onto the row above, whose
+  // preview takes the head away again, and so on.
+  ringHeadEl.classList.toggle('is-coset-peek', !!(coset && coset.peek));
   ringHeadEl.replaceChildren.apply(ringHeadEl, lines);
   if (subFormulaAtRing()) syncSubFormula(G, fsetAt);
   fmapHeld = null;
