@@ -1504,13 +1504,17 @@
   .ring-wheel-lit.is-free{ display:none; }
   .ring-wheel-lit.is-kept{ animation:none; }
   /* Over the wheel the combination's lines (a ∗ b, aᵏ) sit on a rounded
-     half see-through card of their own, the wheel under it always drawn
-     blurred (cardCombineLines); its tint firms up while the pointer is
-     over it. */
+     see-through card of their own (cardCombineLines), as the windows over
+     the wheel do: the wheel under it is drawn blurred, and its tint firms
+     up, while the pointer is over it (is-lines-hot) or while it is kept
+     frosted. */
   .ring-combine-plate{ fill:color-mix(in srgb, var(--text) 6%, transparent); stroke:var(--panel-border); stroke-width:1; pointer-events:none; transition:fill .18s; }
   .ring-combine-plate.is-hot{ fill:color-mix(in srgb, var(--panel) 55%, transparent); }
   .ring-combine-frost{ pointer-events:none; }
   .ring-combine-frost > .ring-frost-wheel{ filter:blur(5px); }
+  .ring-frost-window, .ring-combine-frost{ transition:opacity .18s; }
+  :root:not(.is-lines-hot, .is-card-lines-frost) :is(.ring-frost-window, .ring-combine-frost){ opacity:0; }
+  :root.is-card-lines-frost .ring-combine-plate{ fill:color-mix(in srgb, var(--panel) 55%, transparent); }
   /* Kept solid (its menu's Keep solid, state.cardLooks.lines): the card on
      the window's own opaque ground, hiding what lies under it. */
   :root.is-card-lines-solid .ring-combine-plate, :root.is-card-lines-solid .ring-combine-plate.is-hot{ fill:var(--surface); }
@@ -10947,9 +10951,9 @@ function toggleWinLook(el, look){
   if (drawn) mirrorToUrl(drawn.G);
 }
 function toggleSolid(el){ toggleWinLook(el, 'solid'); }
-// The windows offering Keep frosted under Keep solid: the Settings window
-// and the subgroups window.
-function frostable(el){ return el === FSET[0].el || el === subgroupsPanelEl; }
+// The windows offering Keep frosted under Keep solid: the Settings window,
+// the subgroups window and the a ∗ b window.
+function frostable(el){ return el === FSET[0].el || el === subgroupsPanelEl || el === $('combine-win'); }
 function winLookItems(el, close){
   return ['solid', 'frost'].filter(function(look){ return look === 'solid' || frostable(el); }).map(function(look){
     var on = (look === 'frost' ? state.frostWins : state.solidWins).indexOf(el.id) !== -1;
@@ -12987,11 +12991,11 @@ ringSvgEl.addEventListener('contextmenu', function(e){
       openCombineGenCtx(drawn.G, ptX(e), ptY(e), onSw);
       return;
     }
-    // On the lines' card around them, Keep solid alone.
+    // On the lines' card around them, its looks and its place.
     var plate = ringDynamicEl.querySelector('.ring-combine-plate');
     if (plate && onLineAt(plate)){
       setRingCtx(false);
-      fsetCtxEl.replaceChildren.apply(fsetCtxEl, [combineSolidItem()].concat(combineCardItems()));
+      fsetCtxEl.replaceChildren.apply(fsetCtxEl, combineLookItems().concat(combineCardItems()));
       if (fsetCtxEl.hidden) fsetCtxReturn = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
       showCtxAt(fsetCtxEl, ptX(e), ptY(e));
       return;
@@ -14859,9 +14863,10 @@ function syncCombineCardHot(e){
   };
   var copies = ringDynamicEl.querySelector('.ring-combine-copies'), area = copies && copies.querySelector('.ring-combine-area');
   if (area) copies.classList.toggle('is-hot', over(area));
-  var plate = ringDynamicEl.querySelector('.ring-combine-plate');
+  var plate = ringDynamicEl.querySelector('.ring-combine-plate'), hot = !!plate && over(plate);
+  document.documentElement.classList.toggle('is-lines-hot', hot);
   if (!plate) return;
-  plate.classList.toggle('is-hot', over(plate));
+  plate.classList.toggle('is-hot', hot);
 }
 // The first opaque background behind el.
 function groundBehind(el){
@@ -16256,11 +16261,11 @@ var winHeld = null;
 // The subgroups list is one of them while it floats (sub-win), not under
 // the ring or on the page.
 function ringWins(){ return [curvePlotEl, polyPlotEl, cayleyEl, $('dh-plot'), $('dhc-plot'), $('pizza-plot'), $('fset-win-0'), $('fset-win-1'), $('flog-win'), $('combine-win'), subgroupsPanelEl.classList.contains('sub-win') ? subgroupsPanelEl : null].filter(Boolean); }
-// The subgroups window, floating, and the settings windows lie over the
-// congruence wheel wherever they are, as the control rows and the bottom
+// The subgroups window, floating, the settings windows and the a ∗ b
+// window lie over the congruence wheel wherever they are, as the control rows and the bottom
 // cluster do: see-through at rest, frosted under the pointer.
 function syncWinsOnRing(over){
-  var wheel = ringSvgEl.classList.contains('has-wheel') || paneWheel, onWheel = [subgroupsPanelEl, $('fset-win-0'), $('fset-win-1')];
+  var wheel = ringSvgEl.classList.contains('has-wheel') || paneWheel, onWheel = [subgroupsPanelEl, $('fset-win-0'), $('fset-win-1'), combineWinEl];
   ringWins().forEach(function(w){
     w.classList.toggle('is-on-ring', !w.hidden && !w.classList.contains('is-docked') && !w.classList.contains('is-docked-foot') && ((wheel && onWheel.indexOf(w) !== -1) || over(boxOf(w))));
   });
@@ -22170,10 +22175,13 @@ function unfoldLines(G){ return foldShown(G) ? COMBINE_LIMITS / COMBINE_LINE : 0
 // The switchable line's menu, of one switch.
 // Keep general on the powers line; on every line, Copy these formulas.
 // Keep solid, for the lines' card while it shows (over the wheel).
-function combineSolidItem(){
-  return menuTick('menuitemcheckbox', translate('cyclicGroups.winKeepSolid'), state.cardLooks.lines === 'solid', function(){
-    closeFsetCtx();
-    setCardLook('lines', state.cardLooks.lines === 'solid' ? null : 'solid');
+// The lines' card's Keep solid and Keep frosted, as the other cards have.
+function combineLookItems(){
+  return ['solid', 'frost'].map(function(look){
+    return menuTick('menuitemcheckbox', translate(look === 'frost' ? 'cyclicGroups.winKeepFrosted' : 'cyclicGroups.winKeepSolid'), state.cardLooks.lines === look, function(){
+      closeFsetCtx();
+      setCardLook('lines', state.cardLooks.lines === look ? null : look);
+    });
   });
 }
 function openCombineGenCtx(G, x, y, onSwitch){
@@ -22190,7 +22198,7 @@ function openCombineGenCtx(G, x, y, onSwitch){
     copyText(combineText());
   });
   items.push(copy);
-  if (ringDynamicEl.querySelector('.ring-combine-plate')) items.push(combineSolidItem());
+  if (ringDynamicEl.querySelector('.ring-combine-plate')) items = items.concat(combineLookItems());
   items = items.concat(combineCardItems());
   fsetCtxEl.replaceChildren.apply(fsetCtxEl, items);
   if (fsetCtxEl.hidden) fsetCtxReturn = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
