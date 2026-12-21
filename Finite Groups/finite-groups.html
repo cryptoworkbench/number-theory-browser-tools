@@ -4868,8 +4868,14 @@ var comboHostEl = $('ring-combo-host'), comboLayerEl = $('ring-combo-svg'), comb
 var wheelOrigin = null;
 function ringWheelG(){ return wheelTurnEl.querySelector('.ring-wheel') || ringDynamicEl.querySelector('.ring > .ring-wheel'); }
 // How far the ring's centre is lifted and slid right (the position mode,
-// Change position, below).
+// Change position, below), from its default place.
 var ringLift = 0, ringShift = 0;
+// Beside a pane each ring's default place lies RING_SPREAD further out,
+// the left ring's to the left and the pane's to the right, mirrored.
+var RING_SPREAD = 69;
+function ringSpread(){ return IS_ISOPANE ? RING_SPREAD : twoRings() ? -RING_SPREAD : 0; }
+// The ring's whole slide right, its default place's and the mode's.
+function ringViewShift(){ return ringShift + ringSpread(); }
 var ringDynamicEl = $('ring-dynamic');
 var diagramFrameEl = $('diagram-frame');
 var factsEl = $('facts');
@@ -14252,7 +14258,7 @@ function drawNecklace(G, paint){
     // Zoomed, the view shrinks or grows about the ring's centre.
     var top = ringTopCut(box), z = RING_ZOOMS[ringZoom];
     var low = SIZE + combineViewLines(G) * COMBINE_LINE;
-    ringSvgEl.setAttribute('viewBox', [box.cx - box.cx / z - ringShift, box.cy - (box.cy - top) / z + ringLift, SIZE / z, (low - top) / z].map(num).join(' '));
+    ringSvgEl.setAttribute('viewBox', [box.cx - box.cx / z - ringViewShift(), box.cy - (box.cy - top) / z + ringLift, SIZE / z, (low - top) / z].map(num).join(' '));
     ringSvgEl.classList.toggle('is-zoomed', z > 1);
     syncRingBodyHas();
     refitRingWheel(box, beads.length);
@@ -16216,7 +16222,7 @@ function previewRingZoom(i){
     if (ringEase){ ringEase.cancel(); ringEase = null; ringSvgEl.style.transformOrigin = ''; }
     // The point the view box keeps in place as it zooms: the ring's centre,
     // moved by its lift and shift (see render).
-    var box = ringBox(), ux = box.cx - ringShift, uy = box.cy + ringLift;
+    var box = ringBox(), ux = box.cx - ringViewShift(), uy = box.cy + ringLift;
     var px = (ctm.a * ux + ctm.c * uy + ctm.e) / PAGE_ZOOM, py = (ctm.b * ux + ctm.d * uy + ctm.f) / PAGE_ZOOM;
     var slide = !(reduceMotionMq && reduceMotionMq.matches);
     zoomPreview = { from: ringZoom, i: i, timer: 0, els: zoomLayerEls() };
@@ -16995,10 +17001,11 @@ function cutAtSwitch(){
 // Merged, each ring's G sits right over the middle of its own ring: a
 // shift (--g-shift) from its place in the row, back no further than just
 // after the row's name (the name's column is wider than the word). The
-// middle is the ring's place before the position mode moved it (ringShift),
-// so the G stays put as the ring moves.
+// middle is the ring's middle unmoved (by neither its default place beside
+// the pane nor the position mode, ringViewShift), so the G stays put as
+// the ring moves.
 function ringCentreX(){
-  var ctm = ringSvgEl.getScreenCTM(), b = ringBox(), x = b.cx - ringShift;
+  var ctm = ringSvgEl.getScreenCTM(), b = ringBox(), x = b.cx - ringViewShift();
   return ctm ? (ctm.a * x + ctm.c * b.cy + ctm.e) / PAGE_ZOOM : null;
 }
 // The merged row's switch sits right on the line between the rings: x of
@@ -17234,7 +17241,7 @@ function ringZoomFitter(G, m, clear){
   if (band) y0 = Math.max(y0, band.bottom - boxOf(ringSvgEl).top + pad);
   return { box: box, R0: R0, turn: turned ? +turned[1] : 0, fits: function(i, pts){
     var z = RING_ZOOMS[i], vw = SIZE / z, vh = (v.low - v.top) / z;
-    var vx = box.cx - box.cx / z - ringShift, vy = box.cy - (box.cy - v.top) / z + ringLift;
+    var vx = box.cx - box.cx / z - ringViewShift(), vy = box.cy - (box.cy - v.top) / z + ringLift;
     var k = Math.min(map.w / vw, map.h / vh), ox = (map.w - vw * k) / 2 - vx * k, oy = (map.h - vh * k) / 2 - vy * k;
     return pts.every(function(p){
       var x = ox + p[0] * k, y = oy + p[1] * k;
