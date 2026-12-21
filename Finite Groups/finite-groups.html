@@ -3587,6 +3587,8 @@
   .genexp-win .genexp-info:not([hidden]){ position:relative; display:flex; flex-direction:column; flex:1 1 0; min-width:0; min-height:0; }
   .genexp-win.is-sized .genexp-body{ flex:1 1 0; max-height:none; }
   :root.is-isopane:not(.is-iso-unlinked) .genexp-win{ display:none !important; }
+  /* Minimized, it waits in the holding ring's bar: the pane's own (unlinked) has no bar to wait in. */
+  :root.is-isopane #genexp-min{ display:none; }
   .fs-win-body.is-ring > .genexp-info:not([hidden]){ grid-area:gx; justify-self:stretch; align-self:start; display:flex; flex-direction:column; align-items:center; gap:4px; min-width:0; max-width:100%; margin:0; padding:10px 0 0; }
   .fs-win-body.is-ring > .genexp-info > h2{ margin:0; font-size:.78rem; }
   /* Over a ring's drawing or its combination, under the pointer, its heading
@@ -4085,7 +4087,7 @@
           <div class="fmap-win-body" id="flog-body"></div>
         </section>
         <section class="curve-plot genexp-win" id="genexp-win" aria-labelledby="genexp-win-title" hidden>
-          <div class="lap-key-head"><h2 id="genexp-win-title" data-i18n="cyclicGroups.genExpTitle">Element expression reference table</h2><button type="button" class="fs-win-btn lap-key-min is-close" id="genexp-close" title="Close" aria-label="Close" data-i18n-title="cyclicGroups.dhClose" data-i18n-aria-label="cyclicGroups.dhClose"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="3" x2="9" y2="9"/><line x1="9" y1="3" x2="3" y2="9"/></svg></button></div>
+          <div class="lap-key-head"><h2 id="genexp-win-title" data-i18n="cyclicGroups.genExpTitle">Element expression reference table</h2><button type="button" class="fs-win-btn lap-key-min" id="genexp-min" title="Minimize" aria-label="Minimize" data-i18n-title="cyclicGroups.lapKeyMin" data-i18n-aria-label="cyclicGroups.lapKeyMin"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="6" x2="9" y2="6"/></svg></button><button type="button" class="fs-win-btn lap-key-min is-close" id="genexp-close" title="Close" aria-label="Close" data-i18n-title="cyclicGroups.dhClose" data-i18n-aria-label="cyclicGroups.dhClose"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="3" x2="9" y2="9"/><line x1="9" y1="3" x2="3" y2="9"/></svg></button></div>
           <div class="genexp-win-tables">
             <div class="genexp-info" id="genexp-info" hidden>
               <div class="genexp-body" id="genexp-body"></div>
@@ -7522,6 +7524,10 @@ function barSharedTasks(G){
   if (subShared() && subWinOn() && !subWinOpen){
     tasks.push(barTask(translate('cyclicGroups.subWinShow'), translate('cyclicGroups.subWinShow'), 'sub', function(){ setSubWin(true); }));
   }
+  // The element expression reference table's window, one for both rings.
+  if (genExpShown() && genExpMin){
+    tasks.push(barTask(translate('cyclicGroups.genExpMenu'), translate('cyclicGroups.genExpMenu'), 'genexp', function(){ setGenExpMin(false); }));
+  }
   return tasks;
 }
 // The task of the ring's own window of this kind, on the left or, shared,
@@ -7607,6 +7613,10 @@ function barTask(title, label, kind, open){
     // ⟨∈⟩: the subgroup an element generates.
     icon.appendChild(svgEl('path', { d: 'M2.6 2 1 6l1.6 4M9.4 2 11 6l-1.6 4' }));
     icon.appendChild(svgEl('path', { d: 'M7.8 3.6H6.6a2.4 2.4 0 0 0 0 4.8h1.2M4.2 6h3.6' }));
+  }
+  else if (kind === 'genexp'){
+    icon.appendChild(svgEl('rect', { x: 1.5, y: 2, width: 9, height: 8, rx: 1 }));
+    icon.appendChild(svgEl('path', { d: 'M1.5 5h9M4.5 2v8' }));
   }
   else if (kind === 'lap'){
     icon.appendChild(svgEl('circle', { cx: 6, cy: 6, r: 4.5 }));
@@ -8771,7 +8781,7 @@ var RING_CTX_ITEMS = [
   // The element expression reference table's window (one for both rings,
   // see toggleGenExp), ticked while it is open: the one way to open it,
   // with Ctrl + E.
-  { key: 'cyclicGroups.genExpMenu', icon: '\u25a6', keys: 'cyclicGroups.genExpKeys', on: function(){ return genExpShown(); }, run: function(){ toggleGenExp(); } },
+  { key: 'cyclicGroups.genExpMenu', icon: '\u25a6', keys: 'cyclicGroups.genExpKeys', on: function(){ return genExpShown(); }, run: function(){ menuGenExp(); } },
   { head: 'cyclicGroups.fsExport', key: 'cyclicGroups.exportPng', icon: '⤓', keys: 'cyclicGroups.exportPngKeys', run: function(){ exportBtnEl.click(); } }
 ];
 var ringCtxEl = $('ring-ctx');
@@ -9287,11 +9297,31 @@ function jsonNode(j){
 var genExpEl = $('genexp-info'), genExpBodyEl = $('genexp-body');
 // Its window: shown while the table is on, put where it does not lie over
 // another window as it opens.
+// It moves over the whole Ring window, both rings' halves alike (hi).
+// Minimized (genExpMin), the table stays on but its window waits as a task
+// in the bar's middle, right of the complexity slider (barSharedTasks).
 var genExpWinEl = $('genexp-win'), genExpWin = plotWindow(genExpWinEl, $('genexp-grip'), false, null, true);
 genExpWin.tiles = true;
+genExpWin.hi = function(body){ return boxOf(body).right; };
+var genExpMin = false;
+function setGenExpMin(on){
+  genExpMin = on;
+  syncGenExpWin();
+  syncBarFormulas();
+  if (!on) blinkLinked(genExpWinEl);
+}
+$('genexp-min').addEventListener('click', function(){ setGenExpMin(true); });
+// The ring menu's item and Ctrl + E: a minimized window opens again, else
+// the table goes on or off. The pane's ask the ring holding it.
+function menuGenExp(){
+  if (IS_ISOPANE){ tellHost({ isopane: 'genexp-menu' }); return; }
+  if (genExpShown() && genExpMin) setGenExpMin(false);
+  else toggleGenExp();
+}
 function syncGenExpWin(){
-  var spawned = genExpWinEl.hidden && genExpShown();
-  genExpWinEl.hidden = !genExpShown();
+  if (!genExpShown()) genExpMin = false;
+  var spawned = genExpWinEl.hidden && genExpShown() && !genExpMin;
+  genExpWinEl.hidden = !genExpShown() || genExpMin;
   if (!spawned) return;
   // Filled first, so it is placed at the size it opens at.
   if (drawn) fillGenExp(drawn.G);
@@ -9576,6 +9606,7 @@ function toggleGenExp(){
   genExpEl.hidden = !genExpEl.hidden;
   syncGenExpWin();
   if (genExpShown() && drawn) fillGenExp(drawn.G);
+  syncBarFormulas();
   postIsoShared(false);
   syncPaneGenExp();
 }
@@ -15808,7 +15839,7 @@ window.addEventListener('keydown', function(e){
   if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.code !== 'KeyE') return;
   if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
   e.preventDefault();
-  toggleGenExp();
+  menuGenExp();
 });
 function setLiftMode(on){
   liftMode = on;
@@ -29123,6 +29154,8 @@ window.addEventListener('message', function(e){
     }
   } else if (d.isopane === 'genexp'){
     if (typeof d.on === 'boolean' && d.on !== genExpShown()) toggleGenExp();
+  } else if (d.isopane === 'genexp-menu'){
+    menuGenExp();
   } else if (d.isopane === 'genexp-link'){
     var l = d.link, ok = function(v){ return v === null || (Number.isInteger(v) && v >= 0); };
     if (l && typeof l === 'object' && ok(l.from) && Number.isInteger(l.x) && ok(l.to)) genExpLink(l.from, l.x, l.to, genExpPaneBodyEl);
