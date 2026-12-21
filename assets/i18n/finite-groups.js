@@ -1441,7 +1441,7 @@
       ringRawAlwaysTip: 'Show ‘raw’ results before reduction: always',
       allSolid: 'Solid everything',
       allFrost: 'Frost everything',
-      winLookLabel: 'Window behaviour when the congruency wheel is on:',
+      winLookLabel: 'Overall look and feel when the congruency wheel is on:',
       winLook1: 'No hover: see-through, hover: frosted',
       winLook2: 'No hover: see-through, hover: solid',
       winLook3: 'No hover: frosted, hover: frosted',
