@@ -3731,7 +3731,7 @@
      flashes round it. */
   .formula-level.is-flash-no{ border-radius:8px; animation:formula-level-no 1.1s ease-out; }
   @keyframes formula-level-no{ 0%, 75%{ outline:2px solid var(--role-warn); outline-offset:3px; } 100%{ outline:2px solid transparent; outline-offset:3px; } }
-  .ring-corner > :is(.key-corner, .genexp-corner)[aria-pressed="true"], #zoom-fit[aria-pressed="true"], #zoom-wheel[aria-pressed="true"]{ color:var(--accent); border-color:var(--accent); background:color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+  .ring-corner > .key-corner[aria-pressed="true"], #zoom-fit[aria-pressed="true"], #zoom-wheel[aria-pressed="true"]{ color:var(--accent); border-color:var(--accent); background:color-mix(in srgb, var(--accent) 12%, var(--surface)); }
   .fs-win-body.is-ring > .genexp-info{ position:relative; }
   :root.is-isopane:not(.is-iso-unlinked) .fs-win-body.is-ring > .genexp-info:not([hidden]){ display:none; }
   /* Past its height the table scrolls as the subgroup list does: no
@@ -4451,7 +4451,6 @@
         <span class="ring-corner-sep" aria-hidden="true"></span>
         <button type="button" class="fs-win-btn key-corner" id="legend-corner" aria-pressed="false" aria-controls="legend-panel" title="Show element colour key" aria-label="Show element colour key" data-i18n-title="cyclicGroups.showElementKey" data-i18n-aria-label="cyclicGroups.showElementKey"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><circle class="icon-fill" cx="2.8" cy="2.5" r="1.4"/><circle class="icon-fill" cx="2.8" cy="6" r="1.4"/><circle class="icon-fill" cx="2.8" cy="9.5" r="1.4"/><line x1="6" y1="2.5" x2="10.5" y2="2.5"/><line x1="6" y1="6" x2="10.5" y2="6"/><line x1="6" y1="9.5" x2="10.5" y2="9.5"/></svg></button>
         <button type="button" class="fs-win-btn key-corner" id="akey-corner" aria-pressed="false" aria-controls="combine-key" title="Show arrow colour key" aria-label="Show arrow colour key" data-i18n-title="cyclicGroups.showArrowKey" data-i18n-aria-label="cyclicGroups.showArrowKey"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M1.5 3.5H5.5M4 2 5.5 3.5 4 5"/><path d="M1.5 8.5H5.5M4 7 5.5 8.5 4 10"/><line x1="7.5" y1="3.5" x2="10.5" y2="3.5"/><line x1="7.5" y1="8.5" x2="10.5" y2="8.5"/></svg></button>
-        <button type="button" class="fs-win-btn genexp-corner" id="genexp-corner" aria-pressed="false" aria-controls="genexp-info" title="Show the element expressions" aria-label="Show the element expressions" data-i18n-title="cyclicGroups.genExpOpenTitle" data-i18n-aria-label="cyclicGroups.genExpOpenTitle"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><rect x="1.5" y="2" width="9" height="8" rx="1"/><line x1="1.5" y1="5" x2="10.5" y2="5"/><line x1="4.5" y1="2" x2="4.5" y2="10"/></svg></button>
       </div>
 
       <section class="panel" id="export-panel">
@@ -8769,6 +8768,10 @@ var RING_CTX_ITEMS = [
   { key: 'cyclicGroups.flogMenu', icon: '\u33d2', keys: 'cyclicGroups.flogKeys', on: function(){ return flogOn; }, run: function(){ openFlog(); } },
   // The height mode (see setLiftMode), ticked while it is on.
   { key: 'cyclicGroups.liftMenu', icon: '\u21d5', keys: 'cyclicGroups.liftKeys', on: function(){ return liftMode; }, run: function(){ setLiftMode(!liftMode); } },
+  // The element expression reference table's window (one for both rings,
+  // see toggleGenExp), ticked while it is open: the one way to open it,
+  // with Ctrl + E.
+  { key: 'cyclicGroups.genExpMenu', icon: '\u25a6', keys: 'cyclicGroups.genExpKeys', on: function(){ return genExpShown(); }, run: function(){ toggleGenExp(); } },
   { head: 'cyclicGroups.fsExport', key: 'cyclicGroups.exportPng', icon: '⤓', keys: 'cyclicGroups.exportPngKeys', run: function(){ exportBtnEl.click(); } }
 ];
 var ringCtxEl = $('ring-ctx');
@@ -9573,18 +9576,12 @@ function toggleGenExp(){
   genExpEl.hidden = !genExpEl.hidden;
   syncGenExpWin();
   if (genExpShown() && drawn) fillGenExp(drawn.G);
-  syncGenExpCorner();
   postIsoShared(false);
   syncPaneGenExp();
 }
-// The corner button opens and closes the band, and stays in the corner
-// pressed while it is open, as the colour keys' buttons do.
-var genExpCornerEl = $('genexp-corner');
-function syncGenExpCorner(){ genExpCornerEl.setAttribute('aria-pressed', genExpShown() ? 'true' : 'false'); }
-genExpCornerEl.addEventListener('click', toggleGenExp);
+// Its window's close button; the ring's menu and Ctrl + E open it.
 $('genexp-close').addEventListener('click', function(){
   if (genExpShown()) toggleGenExp();
-  genExpCornerEl.focus();
 });
 // The pane's table, sent to the ring holding it as plain data whenever it
 // changes (null while it is hidden): linked, that ring draws it. Each row
@@ -15804,6 +15801,14 @@ window.addEventListener('keydown', function(e){
   if (e.code === 'KeyS') toggleFset(IS_ISOPANE ? 1 : 0);
   else if (flogOn && flogOpen) closeFlog();
   else openFlog();
+});
+// Ctrl + E opens and closes the element expression reference table's
+// window, once the ring is up, in place of the browser's search.
+window.addEventListener('keydown', function(e){
+  if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.code !== 'KeyE') return;
+  if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
+  e.preventDefault();
+  toggleGenExp();
 });
 function setLiftMode(on){
   liftMode = on;
@@ -28008,7 +28013,7 @@ function applyIsoShared(d){
   if (d.blurBeads !== undefined) applyBlurBeads(d.blurBeads);
   if (d.cardLooks && typeof d.cardLooks === 'object'){ state.cardLooks = readCardLooks(d.cardLooks); syncCardLooks(); }
   if (flag(d.legend)) legendShown = d.legend;
-  if (flag(d.genexp)){ genExpEl.hidden = !d.genexp; syncGenExpWin(); syncGenExpCorner(); }
+  if (flag(d.genexp)){ genExpEl.hidden = !d.genexp; syncGenExpWin(); }
   if (flag(d.split) && d.split !== hostSplitOn){
     hostSplitOn = d.split;
     document.documentElement.classList.toggle('is-host-split', hostSplitOn);
@@ -30466,11 +30471,11 @@ window.addEventListener('keydown', function(e){
   setRingCtx(false);
   exportBtnEl.click();
 });
-// Ctrl + E opens the export window on this ring's group, as the ring menu's
-// Export group… does, and closes it again, in place of the browser's
-// search, once the ring is up.
+// Ctrl + Shift + E opens the export window on this ring's group, as the
+// ring menu's Export group… does, and closes it again, once the ring is up
+// (Ctrl + E alone opens the element expression reference table).
 window.addEventListener('keydown', function(e){
-  if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.code !== 'KeyE') return;
+  if (!e.ctrlKey || e.metaKey || e.altKey || !e.shiftKey || e.code !== 'KeyE') return;
   if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
   e.preventDefault();
   if (exportWinEl.open){ exportWinEl.close(); return; }
