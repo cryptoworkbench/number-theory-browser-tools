@@ -303,11 +303,12 @@
    wheel submenu: the switch showing the wheel, the switch turning its
    numbers upright again after every turn of the ring, and the rings' cell
    height with its two buttons and its reset button),
-   and wheelNameLabel, wheelNameCongruency and wheelNameResidue (the
-   Congruency wheel tab's Preferred name for this feature) with the Res
-   twins of the strings naming the wheel (fsetTabWheelRes, wheelEnableRes,
-   ringWheelRes, ringWheelShowRes, reduceAskCoprimeRes, reduceAskPastRes,
-   dhCylWheelRes, dhCylWheelRawNoRes, dhCylRingsTipRes), which it swaps in,
+   and wheelNameLabel, wheelNameCongruency, wheelNameResidue and
+   wheelNameEquivalence (the Congruency wheel tab's Preferred name for this
+   feature) with the Res and Eqv twins of the strings naming the wheel
+   (fsetTabWheel, wheelEnable, ringWheel, ringWheelShow, reduceAskCoprime,
+   reduceAskPast, dhCylWheel, dhCylWheelRawNo, dhCylRingsTip, each with Res
+   or Eqv after it), which it swaps in,
    and combineCardDetach, combineCardDock, combineWinAb, combineWinAk,
    combineWinShowAb and combineWinShowAk (a ∗ b's and aᵏ's lines detached
    into a window and put back, the window's titles, and its task in the
@@ -1466,6 +1467,16 @@
       dhCylWheelRes: 'Residue wheel floor',
       dhCylWheelRawNoRes: 'Only with the residue wheel floor',
       dhCylRingsTipRes: 'How many rings the residue wheel floor has',
+      wheelNameEquivalence: 'Equivalence Wheel',
+      fsetTabWheelEqv: 'Equivalence wheel',
+      wheelEnableEqv: 'Enable Equivalence Wheel:',
+      ringWheelEqv: 'Equivalence wheel',
+      ringWheelShowEqv: 'Show the equivalence wheel',
+      reduceAskCoprimeEqv: 'Only numbers coprime to the modulus \'%\' (currently {n}) exist on this equivalence wheel!',
+      reduceAskPastEqv: '{v} lies on ring {ring} of the equivalence wheel, past the {depth} rings it shows here',
+      dhCylWheelEqv: 'Equivalence wheel floor',
+      dhCylWheelRawNoEqv: 'Only with the equivalence wheel floor',
+      dhCylRingsTipEqv: 'How many rings the equivalence wheel floor has',
       wheelRawMode: 'Show raw results before reduction:',
       wheelUprightTab: 'Keep the numbers readable at every turn:',
       wheelThickTab: 'Cell height:',
