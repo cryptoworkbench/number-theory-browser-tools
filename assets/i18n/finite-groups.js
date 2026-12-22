@@ -319,7 +319,10 @@
    (the time cylinder menu's switch keeping every bead on every layer in
    polygon mode, off showing only the polygons' corners), and dhCylMax and
    dhCylUnmax (the time cylinder head's maximize button, covering the Ring
-   window's rows and bottom bar too, and putting it back), and dhReplay
+   window's rows and bottom bar too, and putting it back), and genExpMax
+   and genExpUnmax (the element expression table's maximize button,
+   filling the Ring window under its rows and above its bottom bar, and
+   putting it back), and dhReplay
    (the exchange's Play button at the end, starting it over), and
    dhWhyBob and dhWhyAlice (under the exchange's last step, why each
    side's second walk runs round a regular polygon of that many sides) and
@@ -1156,6 +1159,8 @@
       fsMovePaneWin: 'Move this pane into a new window',
       genExpTitle: 'Element expression reference table',
       genExpOpenTitle: 'Show the element expressions',
+      genExpMax: 'Maximize within the Ring window',
+      genExpUnmax: 'Back to the size it had before',
       subMoreBelow: { one: '+{count} more row', other: '+{count} more rows' },
       genExpSortElUp: 'Sort by element, low to high',
       genExpSortElDown: 'Sort by element, high to low',
