@@ -16,8 +16,8 @@
    (sieve, factorTree, venn, euclid, lcm, crt, wheel, totient, cayley, cyclicGroups,
    iso, sqm, dh, ecdh, rsa, fermat, shor) in the hub's own card-grid order. Card
    title values are the hub's own pre-existing English wording (which in
-   several cases differs from site.nav.* — e.g. "The Equivalence Wheel"
-   vs. "Equivalence Wheel", "Group Isomorphisms" vs. "Group Isomorphism") — P4's "English values
+   several cases differs from site.nav.* — e.g. "Group Isomorphisms"
+   vs. "Group Isomorphism") — P4's "English values
    copy today's English output byte-for-byte" rule takes precedence over
    06-GLOSSARY.md's general note that the hub reuses nav.* verbatim. Must
    load after assets/nt-i18n.js and assets/i18n/site.js, as the last
@@ -90,9 +90,9 @@
       'card.euclid.desc': 'Divide the larger number by the smaller, keep only the remainder, and repeat — watch the pair shrink step by step in a growing equation chain until nothing is left over but the greatest common divisor.',
       'card.crt.title': 'Chinese Remainder Theorem',
       'card.crt.desc': 'Give the same unknown number two or three remainder facts — leftover 2 when divided by 3, leftover 3 when divided by 5 — and watch those evenly-spaced families of candidates cross at the single number that satisfies all of them at once.',
-      'card.wheel.title': 'The Equivalence Wheel',
-      'card.wheel.titleCongruency': 'The Congruency Wheel',
-      'card.wheel.titleResidue': 'The Residue Wheel',
+      'card.wheel.title': 'Equivalence Wheel',
+      'card.wheel.titleCongruency': 'Congruency Wheel',
+      'card.wheel.titleResidue': 'Residue Wheel',
       'card.wheel.desc': 'Every natural number belongs to exactly one equivalence class modulo N — arranged here as concentric rings and wedges, one wedge per class.',
       'card.totient.title': "Euler's Totient Function",
       'card.totient.desc': 'Count how many numbers below n share no factor with n — not with a formula, but by running the Euclidean algorithm against every single one of them and tallying who survives.',
