@@ -9028,26 +9028,33 @@ function arrowKeyIcon(){
   return svg;
 }
 var RING_CTX_ITEMS = [
-  // The group's formula settings window (the pane's in the ring holding it).
-  { key: 'cyclicGroups.settingsMenu', icon: '\u2699', keys: 'cyclicGroups.fsetKeys', run: function(){ openFset(IS_ISOPANE ? 1 : 0); } },
   // The fixed logarithm's window, on either ring, ticked while it
   // is on (open, or minimized to the taskbar).
   { key: 'cyclicGroups.flogMenu', icon: '\u33d2', keys: 'cyclicGroups.flogKeys', on: function(){ return flogOn; }, run: function(){ openFlog(); } },
   // The position mode (see setLiftMode), ticked while it is on.
   { key: 'cyclicGroups.liftMenu', icon: '\u2725', keys: 'cyclicGroups.liftKeys', on: function(){ return liftMode; }, run: function(){ setLiftMode(!liftMode); } },
-  // The element expression reference table's window (one for both rings,
-  // see toggleGenExp), ticked while it is open: the one way to open it,
-  // with Ctrl + E.
-  { key: 'cyclicGroups.genExpTitle', icon: '\u25a6', keys: 'cyclicGroups.genExpKeys', on: function(){ return genExpShown(); }, run: function(){ menuGenExp(); } },
-  // The element colour key, as Ctrl + K, ticked while it shows (the one way
-  // to show it in full screen, with the shortcut); with the beads
-  // uncoloured there is no key, and no item. Its icon: x to the y in a circle.
-  { key: 'cyclicGroups.showElementKey', iconSvg: powerIcon, keys: 'cyclicGroups.elementKeyKeys', on: function(){ return legendShown && state.colors; }, shown: function(){ return !!state.colors; }, run: function(){ legendBtnEl.click(); } },
   // The arrow colour key, as Ctrl + A, ticked while it shows; with no
   // subgroup there are no arrows, and no item. Its icon: two arrows, each
   // with its line.
   { key: 'cyclicGroups.showArrowKey', iconSvg: arrowKeyIcon, keys: 'cyclicGroups.arrowKeyKeys', on: function(){ return !noSub() && state.akey; }, shown: function(){ return !noSub(); }, run: function(){ toggleAkey(); } },
+  // Show, just above the Swap section (Diffie–Hellman is put in above it,
+  // see syncDhCtx): a submenu of the windows and keys there are to show,
+  // SHOW_ITEMS (see openRingShow).
+  { key: 'cyclicGroups.showMenu', show: true },
   { head: 'cyclicGroups.fsExport', key: 'cyclicGroups.exportPng', icon: '⤓', keys: 'cyclicGroups.exportPngKeys', run: function(){ exportBtnEl.click(); } }
+];
+// The Show submenu's items, built as the ring menu's own are (ringCtxItem).
+var SHOW_ITEMS = [
+  // The group's formula settings window (the pane's in the ring holding it).
+  { key: 'cyclicGroups.settingsMenu', icon: '\u2699', keys: 'cyclicGroups.fsetKeys', run: function(){ openFset(IS_ISOPANE ? 1 : 0); } },
+  // The element colour key, as Ctrl + K, ticked while it shows (the one way
+  // to show it in full screen, with the shortcut); with the beads
+  // uncoloured there is no key, and no item. Its icon: x to the y in a circle.
+  { key: 'cyclicGroups.showElementKey', iconSvg: powerIcon, keys: 'cyclicGroups.elementKeyKeys', on: function(){ return legendShown && state.colors; }, shown: function(){ return !!state.colors; }, run: function(){ legendBtnEl.click(); } },
+  // The element expression reference table's window (one for both rings,
+  // see toggleGenExp), ticked while it is open: the one way to open it,
+  // with Ctrl + E.
+  { key: 'cyclicGroups.genExpTitle', icon: '\u25a6', keys: 'cyclicGroups.genExpKeys', on: function(){ return genExpShown(); }, run: function(){ menuGenExp(); } },
 ];
 var ringCtxEl = $('ring-ctx');
 var ringCopyEl = $('ring-ctx-copy');
@@ -9066,10 +9073,11 @@ var ringCtxItems = RING_CTX_ITEMS.map(function(l){
     ringCtxEl.appendChild(sep);
   }
   var item = menuItem('menuitem');
-  if (l.copy){
+  if (l.copy || l.show){
     item.setAttribute('aria-haspopup', 'true');
     item.setAttribute('aria-expanded', 'false');
   }
+  if (l.show) item.classList.add('ring-ctx-show');
   var mark = document.createElement('span');
   mark.className = 'fs-icon';
   mark.setAttribute('aria-hidden', 'true');
@@ -9078,7 +9086,7 @@ var ringCtxItems = RING_CTX_ITEMS.map(function(l){
   var label = document.createElement('span');
   item.appendChild(mark);
   item.appendChild(label);
-  if (l.copy){
+  if (l.copy || l.show){
     var more = document.createElement('span');
     more.className = 'ring-ctx-more';
     more.setAttribute('aria-hidden', 'true');
@@ -9101,10 +9109,12 @@ var ringCtxItems = RING_CTX_ITEMS.map(function(l){
   }
   item.addEventListener('pointerenter', function(){
     if (l.copy) setRingCopy(l.copy, item, false);
+    else if (l.show) openRingShow(item, false);
     else setRingCopy(null);
   });
   item.addEventListener('click', function(){
     if (l.copy){ setRingCopy(l.copy, item, true); return; }
+    if (l.show){ openRingShow(item, true); return; }
     if (item.getAttribute('aria-disabled') === 'true' || !l.run) return;
     setRingCtx(false);
     l.run();
@@ -9126,6 +9136,35 @@ function ringCtxKeys(item, key, spacer){
   if (!spacer) return;
   item.classList.add('is-tick-end');
   item.appendChild(svgEl('svg', { viewBox: '0 0 16 16', 'class': 'sub-ctx-tick is-spacer', 'aria-hidden': 'true', focusable: 'false' }));
+}
+// The Show submenu: SHOW_ITEMS, each with its mark, its shortcut and, for
+// what can be on or off, a tick while it is on; one with nothing to show
+// (the element colour key while the beads are uncoloured) left out.
+function openRingShow(from, focus){
+  setRingCopy(null);
+  ringCopyFrom = from;
+  from.setAttribute('aria-expanded', 'true');
+  ringCopyEl.hidden = false;
+  ringCopyEl.setAttribute('aria-label', translate('cyclicGroups.showMenu'));
+  ringCopyEl.replaceChildren.apply(ringCopyEl, SHOW_ITEMS.filter(function(l){ return !l.shown || l.shown(); }).map(function(l){
+    var it = ctxItem(l.on ? 'menuitemcheckbox' : 'menuitem', translate(l.key));
+    it.mark.textContent = l.icon || '';
+    if (l.iconSvg) it.mark.appendChild(l.iconSvg());
+    ringCtxKeys(it.item, l.keys, !l.on);
+    if (l.on){
+      var on = l.on();
+      it.item.setAttribute('aria-checked', on ? 'true' : 'false');
+      it.item.classList.add('is-tick-end');
+      var tick = it.item.appendChild(svgEl('svg', { viewBox: '0 0 16 16', 'class': 'sub-ctx-tick' + (on ? '' : ' is-spacer'), 'aria-hidden': 'true', focusable: 'false' }));
+      tick.appendChild(svgEl('path', { d: 'M3 8.5 6.5 12 13 4.5' }));
+    }
+    it.item.addEventListener('click', function(){
+      setRingCtx(false);
+      l.run();
+    });
+    return it.item;
+  }));
+  placeRingSub(from, focus);
 }
 // A plain item of a submenu: its mark, its label and, opening a submenu of
 // its own, the arrow.
@@ -13468,7 +13507,7 @@ function syncDhCtx(on, bead){
   var G = drawn.G;
   if (bead !== null && G.els.indexOf(bead) === -1) bead = null;
   var keyed = dhBases(G, null)[0], bases = keyed !== undefined && keyed !== bead ? [keyed] : [];
-  var head = ringCtxEl.querySelector(':scope > .fs-menu-head:not(.ring-ctx-dh)'), first = null;
+  var head = ringCtxEl.querySelector(':scope > .ring-ctx-show'), first = null;
   var dhItem = function(g){
     var it = ctxItem('menuitem', translate('cyclicGroups.dhMenu', { g: elText(G, g) }));
     it.mark.textContent = 'DH';
