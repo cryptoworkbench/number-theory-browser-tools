@@ -886,9 +886,11 @@
      syncAkeyMore). */
   #combine-key{ max-height:122px; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; }
   #combine-key::-webkit-scrollbar{ display:none; }
-  /* With the pair lines, the key keeps that height from the start, so
-     adding or removing a line never moves the ring. */
-  #combine-key.is-pair-mode{ height:122px; }
+  /* With the pair lines, the key keeps the size it had without them
+     (--plain-w, --plain-h, from renderCombineKey), so its card keeps its
+     shape; opened so, it keeps the full height from the start. Either
+     way adding or removing a line never moves the ring. */
+  #combine-key.is-pair-mode{ width:var(--plain-w, auto); height:var(--plain-h, 122px); }
   #combine-key.is-more-below{ -webkit-mask-image:linear-gradient(to bottom, var(--ink) calc(100% - 28px), transparent); mask-image:linear-gradient(to bottom, var(--ink) calc(100% - 28px), transparent); }
   #combine-key.is-more-above{ -webkit-mask-image:linear-gradient(to bottom, transparent, var(--ink) 28px); mask-image:linear-gradient(to bottom, transparent, var(--ink) 28px); }
   #combine-key.is-more-above.is-more-below{ -webkit-mask-image:linear-gradient(to bottom, transparent, var(--ink) 28px, var(--ink) calc(100% - 28px), transparent); mask-image:linear-gradient(to bottom, transparent, var(--ink) 28px, var(--ink) calc(100% - 28px), transparent); }
@@ -18325,8 +18327,16 @@ var AKEY_POWERS = [
 });
 combineKeyEl.addEventListener('scroll', hideAkeyTip, { passive: true });
 
+// The key's own size (its content box) as last laid out without the line
+// in one colour: that mode keeps it, so turning it on (with both paths on
+// one line) never changes the key's card's shape; its rows scroll within.
+var akeyPlainBox = null;
 function renderCombineKey(G){
   var h = shownGen(G);
+  if (!combineKeyEl.hidden && !combineKeyEl.classList.contains('is-pair-mode') && !combineKeyEl.classList.contains('is-held')){
+    var keyCs = getComputedStyle(combineKeyEl);
+    if (parseFloat(keyCs.width) > 0) akeyPlainBox = { w: keyCs.width, h: keyCs.height };
+  }
   // The key can be put away with the ring menu's item and Ctrl + A.
   var on = !noSub() && state.akey;
   // Where the key takes room in the layout (the Ring window), a previewed
@@ -18445,6 +18455,13 @@ function renderCombineKey(G){
   });
   akeyPairEl.setAttribute('aria-pressed', state.oneLinePair ? 'true' : 'false');
   combineKeyEl.classList.toggle('is-pair-mode', akeyPairMode);
+  if (akeyPairMode && akeyPlainBox){
+    combineKeyEl.style.setProperty('--plain-w', akeyPlainBox.w);
+    combineKeyEl.style.setProperty('--plain-h', akeyPlainBox.h);
+  } else {
+    combineKeyEl.style.removeProperty('--plain-w');
+    combineKeyEl.style.removeProperty('--plain-h');
+  }
   syncAkeyMore();
   requestAnimationFrame(syncAkeyMore);
   akeyResetEl.hidden = !state.customColors;
