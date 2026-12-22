@@ -845,6 +845,8 @@
       exprIdEOff: 'Write the identity element as itself again',
       exprNatExpOn: 'Exponents in natural expression: write Natural with its exponents, as x¹',
       exprNatExpOff: 'Write Natural without its exponents again',
+      exprHoverNatExpOn: 'On hover, reveal Natural with its exponents, as x¹',
+      exprHoverNatExpOff: 'On hover, reveal Natural without its exponents again',
       exprHoverIdEOn: 'Reveal the identity element as E (in hybrid mode, 0 as E₊ and 1 as E×)',
       exprHoverIdEOff: 'Reveal the identity element as itself again',
       hybridOpAdd: 'Addition: {a} + {b}',
