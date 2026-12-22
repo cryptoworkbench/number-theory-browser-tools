@@ -2374,6 +2374,9 @@
      line of their own, the pane keeps its unseen on a second line too, so
      its row stays as tall. */
   :root.is-isopane.is-pane-merged .fs-win-body.is-ring > .fs-win-row-gen > #gen-field{ flex-wrap:wrap; }
+  /* The left ring's row name on a line of its own above its G: the pane keeps
+     that line's room above its own G (--gen-name-h, syncGenName). */
+  :root.is-isopane.is-pane-merged .fs-win-body.is-ring > .fs-win-row-gen > #gen-field{ padding-top:var(--gen-name-h, 0px); }
   :root.is-isopane.is-pane-merged .fs-win-body.is-ring > .fs-win-row-gen > #gen-field > .gen-head{ min-width:0; margin-right:0; }
   :root.is-isopane.is-pane-merged .fs-win-body.is-ring > .fs-win-row-gen > #gen-field > .gen-super:not(:empty), :root.is-sub-merged:not(.is-isopane) .fs-win-body.is-ring:is(.has-iso-pane, .iso-pane:not([hidden])) > .fs-win-row-gen > #gen-field > .gen-super:not(:empty){ margin-left:calc(-0.4em + var(--g-shift, 0px)); }
   :root.is-isopane.is-pane-merged .fs-win-body.is-ring > .fs-win-row-gen > #gen-field > .gen-head > label{ display:none; }
@@ -13977,7 +13980,7 @@ if (IS_RINGWIN){
   window.addEventListener('message', function(e){
     var d = e.data;
     if (e.source !== window.parent || !d || typeof d !== 'object') return;
-    if (d.iso === 'angle' || d.iso === 'spread' || d.iso === 'paint' || d.iso === 'hover' || d.iso === 'interlock' || d.iso === 'select' || d.iso === 'whole' || d.iso === 'cosets' || d.iso === 'numset' || d.iso === 'subexpr' || d.iso === 'preview' || d.iso === 'combine' || d.iso === 'dh' || d.iso === 'invblink' || d.iso === 'genhot' || d.iso === 'genwrap'){
+    if (d.iso === 'angle' || d.iso === 'spread' || d.iso === 'paint' || d.iso === 'hover' || d.iso === 'interlock' || d.iso === 'select' || d.iso === 'whole' || d.iso === 'cosets' || d.iso === 'numset' || d.iso === 'subexpr' || d.iso === 'preview' || d.iso === 'combine' || d.iso === 'dh' || d.iso === 'invblink' || d.iso === 'genhot' || d.iso === 'genwrap' || d.iso === 'genname'){
       if (IS_ISOPANE) isoReceive(d);
       return;
     }
@@ -17056,7 +17059,7 @@ function placeCtls(){
 // other. The left ring holds the real ones and decides: the pane tells it
 // where its own centred G would start ('gcramp', from the pane's left), and
 // the left ring tells the pane whether to wrap ('genwrap').
-var paneGLeft = null, genWrapSent = null;
+var paneGLeft = null, genWrapSent = null, genNameSent = null;
 // Where this ring's G starts once centred, or null with none on show.
 function centredGLeft(){
   var el = genSuperEl, cx = ringCentreX();
@@ -17072,6 +17075,20 @@ function setGenWrap(on){
   if (document.documentElement.classList.contains('is-gen-wrap') === on) return;
   document.documentElement.classList.toggle('is-gen-wrap', on);
   queueCentreG();
+}
+// Where the left ring's G is pushed under the row's name, the name keeps a
+// line of its own above it: the pane, which shows no name, is told how tall
+// that line is ('genname'), and keeps that much room above its G, so its
+// lines (G, the switch's, the Related groups buttons') lie level with the
+// left ring's.
+function syncGenName(){
+  if (IS_ISOPANE) return;
+  var name = document.querySelector('#gen-field .gen-fs-name'), el = genSuperEl, h = 0;
+  if (rowsMerged() && genRow() && name && name.offsetParent && el.offsetParent && el.firstChild){
+    var nb = boxOf(name), gb = boxOf(el);
+    if (gb.top >= nb.bottom - 0.5) h = Math.round(gb.top - nb.top);
+  }
+  if (h !== genNameSent){ genNameSent = h; isoTell({ iso: 'genname', h: h }); }
 }
 function syncGenWrap(){
   if (IS_ISOPANE) return;
@@ -17103,7 +17120,7 @@ var centreGQueued = false;
 function queueCentreG(){
   if (centreGQueued) return;
   centreGQueued = true;
-  requestAnimationFrame(function(){ centreGQueued = false; placeCtls(); centreG(); cutAtSwitch(); });
+  requestAnimationFrame(function(){ centreGQueued = false; placeCtls(); centreG(); cutAtSwitch(); syncGenName(); });
 }
 if (window.ResizeObserver){
   var centreRo = new ResizeObserver(queueCentreG);
@@ -27390,7 +27407,7 @@ function swapIsoRings(){
   // Everything the pane was told is told again, for its new group.
   postIsoShared(true);
   headSent = null;
-  genWrapSent = null;
+  genWrapSent = null; genNameSent = null;
   queueCentreG();
   syncHeadMatch();
   syncIsoKeys();
@@ -28891,6 +28908,7 @@ function isoReceive(d){
   if (d.iso === 'genhot'){ frostGenRow(d.on === true); return; }
   if (d.iso === 'gcramp'){ if (!IS_ISOPANE){ paneGLeft = typeof d.left === 'number' && isFinite(d.left) ? d.left : null; syncGenWrap(); } return; }
   if (d.iso === 'genwrap'){ if (IS_ISOPANE){ setGenWrap(d.on === true); } return; }
+  if (d.iso === 'genname'){ if (IS_ISOPANE){ var gh = typeof d.h === 'number' && isFinite(d.h) && d.h > 0 ? Math.min(d.h, 200) : 0; if (gh) document.documentElement.style.setProperty('--gen-name-h', gh + 'px'); else document.documentElement.style.removeProperty('--gen-name-h'); } return; }
   if (d.iso === 'interlock'){
     if (IS_ISOPANE){
       isoInterlockOn = d.on === true;
@@ -29160,7 +29178,7 @@ function syncInterlock(){
       syncBarFormulas();
       replaceWinsSoon();
       // The pane hears the wrap anew, and says anew whether its G is cramped.
-      genWrapSent = null;
+      genWrapSent = null; genNameSent = null;
       if (!on) paneGLeft = null;
       syncGenCut();
       syncSubExpr(drawn.G);
@@ -29374,7 +29392,7 @@ window.addEventListener('message', function(e){
   } else if (d.isopane === 'built'){
     // A pane just built hears this ring's head anew.
     headSent = null;
-    genWrapSent = null;
+    genWrapSent = null; genNameSent = null;
     queueCentreG();
     syncHeadMatch();
     // The blank pane has its group: from now on it is a ring like any other.
