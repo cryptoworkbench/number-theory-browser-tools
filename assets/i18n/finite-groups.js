@@ -1441,6 +1441,8 @@
       fsetTabWheel: 'Congruency wheel',
       wheelEnable: 'Enable Congruency Wheel:',
       wheelRawMode: 'Show raw results before reduction:',
+      wheelUprightTab: 'Keep the numbers readable at every turn:',
+      wheelThickTab: 'Cell height:',
       wheelRawOff: 'Off',
       wheelRawAlways: 'Always',
       wheelRawVisible: 'Only when the cell containing the raw result is visible.',
