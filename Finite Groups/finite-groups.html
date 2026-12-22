@@ -930,6 +930,13 @@
   .akey-side:is(:focus, :focus-visible){ outline:none; box-shadow:none; }
   .akey-side option{ color:var(--text); background:var(--bg-1); }
   .akey-side[hidden]{ display:none; }
+  /* Each line's side, skinned as the circle arrangement's Generator
+     dropdown is (skinSelect), at the key's row height; it hides with its
+     select. */
+  .akey-side-pick:has(> select[hidden]){ display:none; }
+  .akey-side-pick > .ec-pick-btn{ height:20px; padding:0 6px; gap:6px; font-size:.78rem; }
+  .akey-side-pick > .ec-pick-btn:hover{ background:color-mix(in srgb, var(--accent) 10%, transparent); }
+  .akey-side-pick .ec-pick-list > li{ font-size:.78rem; }
   /* A line's power box, raised after the selected element like an
      exponent: h^x. */
   .akey-exp-wrap{ display:inline-flex; align-items:flex-start; height:20px; margin-inline-end:2px; font-family:var(--font-mono); font-size:.84rem; line-height:22px; color:var(--text); }
@@ -946,7 +953,7 @@
      another. */
   #combine-key.is-pair-mode .akey-ctl{ display:grid; grid-template-columns:4.6rem 5.4em 20px 20px; column-gap:2px; align-items:center; }
   #combine-key.is-pair-mode .akey-ctl > .akey-exp-wrap{ grid-column:1; justify-self:center; margin:0; white-space:nowrap; }
-  #combine-key.is-pair-mode .akey-ctl > .akey-side{ grid-column:2; width:100%; }
+  #combine-key.is-pair-mode .akey-ctl > .akey-side-pick{ grid-column:2; width:100%; }
   #combine-key.is-pair-mode .akey-ctl > .akey-btn{ grid-column:3; }
   #combine-key.is-pair-mode .akey-ctl > :is(#akey-pair, .akey-drop){ grid-column:4; }
   #combine-key.is-pair-mode .akey-exp-base{ white-space:pre; padding-inline-end:0; font-family:var(--font-math); font-style:italic; font-size:.84rem; }
@@ -18461,6 +18468,15 @@ function workCtl(el, value){
   el.dispatchEvent(new Event(el.type === 'color' ? 'input' : 'change'));
 }
 akeySideEl.addEventListener('change', function(){ workCtl(sideElEl, akeySideEl.value); });
+// The sides' dropdowns skinned as the Generator dropdown is.
+// Their tooltip and name go to the button, bound to the same entries.
+[akeySideEl].concat(POWER_PS.map(function(p){ return $('akey-side-' + p); })).forEach(function(el){
+  var btn = skinSelect(el, { cls: 'akey-side-pick' });
+  btn.title = el.title;
+  btn.setAttribute('aria-label', el.getAttribute('aria-label') || '');
+  if (el.dataset.i18nTitle) btn.dataset.i18nTitle = el.dataset.i18nTitle;
+  if (el.dataset.i18nAriaLabel) btn.dataset.i18nAriaLabel = el.dataset.i18nAriaLabel;
+});
 // The eye: the backwards path, or, with the line in one colour, the
 // squared pair's lines.
 akeyBackEl.addEventListener('click', function(){
