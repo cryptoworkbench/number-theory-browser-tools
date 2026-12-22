@@ -1559,8 +1559,13 @@
      right corner, stops the search and closes it. */
   .bezout-card{ cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
   .bezout-card.is-moving{ cursor:grabbing; }
-  .bezout-card > .bezout-head{ padding-right:22px; }
-  .bezout-card > .bezout-x-btn{ position:absolute; top:8px; right:8px; }
+  .bezout-card > .bezout-head{ padding-right:46px; }
+  .bezout-card > .bezout-win-btns{ position:absolute; top:8px; right:8px; display:flex; gap:4px; }
+  /* Start, Pause (or Resume) and Replay. */
+  .bezout-card > .bezout-ctl{ grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:6px; }
+  .bezout-ctl > button{ font:inherit; font-size:.86em; line-height:1.2; padding:3px 10px; border:1px solid var(--panel-border); border-radius:6px; background:none; color:var(--text); cursor:pointer; }
+  .bezout-ctl > button:hover:not(:disabled){ background:color-mix(in srgb, var(--accent) 12%, transparent); }
+  .bezout-ctl > button:disabled{ opacity:.45; cursor:default; }
   /* The reduced bead's halo flashes three times, then is gone. */
   .bead-reduced{ fill:none; stroke:var(--pointer-edge); pointer-events:none; opacity:0; animation:bead-reduced 1.5s linear; }
   @keyframes bead-reduced{ 0%, 33%, 66%, 100%{ opacity:0; } 8%, 22%, 41%, 55%, 74%, 88%{ opacity:1; } }
@@ -7694,6 +7699,10 @@ function barPlotTasks(i, G){
       tellPane({ ringhost: 'subopen' });
     }));
   }
+  // The Bezout identity card, minimized.
+  if (i === 0 && bezout && bezoutMin){
+    tasks.push(barTask(translate('cyclicGroups.bezoutShow'), translate('cyclicGroups.bezoutShow'), 'bezout', function(){ setBezoutMin(false); }));
+  }
   if (i === 0 && lapKeyOn && !lapKeyOpen){
     tasks.push(barTask(translate('cyclicGroups.lapKeyShow'), translate('cyclicGroups.lapKeyShow'), 'lap', function(){ openLapKey(); blinkLinked(lapKeyEl); }));
   }
@@ -7731,6 +7740,11 @@ function barTask(title, label, kind, open){
     // xᵏ: an element written as a power, the table's matter.
     icon.appendChild(svgEl('path', { d: 'M1.5 4.6 6.5 10.5M6.5 4.6 1.5 10.5' }));
     icon.appendChild(svgEl('path', { d: 'M8.2 1v4.6M10.7 1.6 8.2 3.7 10.9 5.6' }));
+  }
+  else if (kind === 'bezout'){
+    // The search's turn round the wheel: a ring and the arrow on it.
+    icon.appendChild(svgEl('path', { d: 'M10.4 6A4.4 4.4 0 1 1 8.6 2.4' }));
+    icon.appendChild(svgEl('path', { d: 'M8 .9 8.7 2.5 7 3' }));
   }
   else if (kind === 'lap'){
     icon.appendChild(svgEl('circle', { cx: 6, cy: 6, r: 4.5 }));
@@ -15629,73 +15643,154 @@ function syncBezoutCells(reshape){
   });
 }
 // The overlay keeping track of x and y, over the ring's left side.
+// The card: its lines, then Start, Pause (Resume while paused) and Replay,
+// then Close once the identity is found; minimize and x in its top right
+// corner, minimized it waits in the bottom bar.
+var bezoutParts = null, bezoutMin = false;
 function bezoutCard(){
   if (bezoutEl) return bezoutEl;
   bezoutEl = document.createElement('div');
   bezoutEl.className = 'bezout-card';
   bezoutEl.setAttribute('role', 'status');
-  ['bezout-head', 'bezout-x', 'bezout-y', 'bezout-sum', 'bezout-goal'].forEach(function(cls){
+  var q = bezoutParts = {};
+  ['head', 'x', 'y', 'sum', 'goal'].forEach(function(k){
     var p = document.createElement('p');
-    p.className = cls;
+    p.className = 'bezout-' + k;
     bezoutEl.appendChild(p);
+    q[k] = p;
   });
+  var ctl = document.createElement('div');
+  ctl.className = 'bezout-ctl';
+  var text = function(fn){
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.addEventListener('click', fn);
+    ctl.appendChild(btn);
+    return btn;
+  };
+  q.start = text(function(){ if (bezout && !bezout.started) bezout.begin(); });
+  q.pause = text(function(){ if (bezout) setBezoutPaused(!bezout.paused); });
+  q.replay = text(function(){ if (bezout && bezout.started) bezout.replay(); });
+  bezoutEl.appendChild(ctl);
   var close = document.createElement('button');
   close.type = 'button';
   close.className = 'bezout-close';
   close.addEventListener('click', stopBezout);
   bezoutEl.appendChild(close);
-  var x = document.createElement('button');
-  x.type = 'button';
-  x.className = 'fs-win-btn lap-key-min is-close bezout-x-btn';
-  var icon = svgEl('svg', { viewBox: '0 0 12 12', width: 12, height: 12, 'aria-hidden': 'true', focusable: 'false' });
-  icon.appendChild(svgEl('line', { x1: 3, y1: 3, x2: 9, y2: 9 }));
-  icon.appendChild(svgEl('line', { x1: 9, y1: 3, x2: 3, y2: 9 }));
-  x.appendChild(icon);
-  x.addEventListener('click', stopBezout);
-  bezoutEl.appendChild(x);
+  q.close = close;
+  var corner = document.createElement('span');
+  corner.className = 'bezout-win-btns';
+  var winBtn = function(cls, lines, fn){
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'fs-win-btn lap-key-min ' + cls;
+    var icon = svgEl('svg', { viewBox: '0 0 12 12', width: 12, height: 12, 'aria-hidden': 'true', focusable: 'false' });
+    lines.forEach(function(l){ icon.appendChild(svgEl('line', { x1: l[0], y1: l[1], x2: l[2], y2: l[3] })); });
+    btn.appendChild(icon);
+    btn.addEventListener('click', fn);
+    corner.appendChild(btn);
+    return btn;
+  };
+  q.min = winBtn('bezout-min-btn', [[3, 6, 9, 6]], function(){ setBezoutMin(true); });
+  q.shut = winBtn('is-close bezout-x-btn', [[3, 3, 9, 9], [9, 3, 3, 9]], stopBezout);
+  bezoutEl.appendChild(corner);
   $('combine-key').parentNode.appendChild(bezoutEl);
   plotWindow(bezoutEl, null);
   return bezoutEl;
 }
 function renderBezoutCard(){
   if (!bezoutEl) return;
-  bezoutEl.hidden = !bezout;
+  bezoutEl.hidden = !bezout || bezoutMin;
   if (!bezout) return;
-  var b = bezout, minus = function(v){ return v < 0 ? '\u2212' + (-v) : String(v); };
-  var p = bezoutEl.children, named = { a: String(b.a), n: String(b.n), d: String(b.d) };
-  p[0].textContent = translate(b.inv ? 'cyclicGroups.bezoutHeadInv' : 'cyclicGroups.bezoutHead', named);
+  var b = bezout, q = bezoutParts, minus = function(v){ return v < 0 ? '\u2212' + (-v) : String(v); };
+  var named = { a: String(b.a), n: String(b.n), d: String(b.d) };
+  q.head.textContent = translate(b.inv ? 'cyclicGroups.bezoutHeadInv' : 'cyclicGroups.bezoutHead', named);
   // For the inverse, found, x is it: circled.
   if (b.inv && b.done){
     var xs = document.createElement('span');
     xs.className = 'bezout-inv';
     xs.textContent = String(b.x);
-    translateInto(p[1], 'cyclicGroups.bezoutX', { x: xs });
-  } else p[1].textContent = translate('cyclicGroups.bezoutX', { x: String(b.x) });
-  p[2].textContent = translate('cyclicGroups.bezoutY', { y: minus(b.y) });
-  p[3].textContent = translate('cyclicGroups.bezoutSum', { x: String(b.x), a: named.a, y: b.y < 0 ? '(' + minus(b.y) + ')' : String(b.y), n: named.n, v: String(b.x * b.a + b.y * b.n) });
-  p[4].textContent = translate(b.done ? 'cyclicGroups.bezoutDone' : 'cyclicGroups.bezoutGoal', named);
+    translateInto(q.x, 'cyclicGroups.bezoutX', { x: xs });
+  } else q.x.textContent = translate('cyclicGroups.bezoutX', { x: String(b.x) });
+  q.y.textContent = translate('cyclicGroups.bezoutY', { y: minus(b.y) });
+  q.sum.textContent = translate('cyclicGroups.bezoutSum', { x: String(b.x), a: named.a, y: b.y < 0 ? '(' + minus(b.y) + ')' : String(b.y), n: named.n, v: String(b.x * b.a + b.y * b.n) });
+  q.goal.textContent = translate(b.done ? 'cyclicGroups.bezoutDone' : 'cyclicGroups.bezoutGoal', named);
   bezoutEl.classList.toggle('is-done', b.done);
-  p[5].textContent = translate('cyclicGroups.bezoutClose');
+  // Start until it has started; Pause, or Resume while paused, while it
+  // runs; Replay once it has started, searching afresh from 0.
+  q.start.textContent = translate('cyclicGroups.bezoutStart');
+  q.start.disabled = b.started;
+  q.pause.textContent = translate(b.paused ? 'cyclicGroups.bezoutResume' : 'cyclicGroups.bezoutPause');
+  q.pause.disabled = !b.started || b.done;
+  q.replay.textContent = translate('cyclicGroups.bezoutReplay');
+  q.replay.disabled = !b.started;
+  q.close.textContent = translate('cyclicGroups.bezoutClose');
   // Close comes up once the identity is found; till then the x stops it.
-  p[5].hidden = !b.done;
-  p[6].title = translate('cyclicGroups.dhClose');
-  p[6].setAttribute('aria-label', p[6].title);
+  q.close.hidden = !b.done;
+  [[q.min, 'cyclicGroups.lapKeyMin'], [q.shut, 'cyclicGroups.dhClose']].forEach(function(t){
+    t[0].title = translate(t[1]);
+    t[0].setAttribute('aria-label', t[0].title);
+  });
+}
+// The search's one waiting step: paused, its time left is kept, and
+// Resume waits only that long.
+var bezoutClock = null;
+function bezoutLater(fn, t){
+  var c = bezoutClock = { fn: fn, run: bezoutRun, left: t, id: 0, due: 0 };
+  if (!bezout || !bezout.paused) armBezoutClock(c);
+}
+function armBezoutClock(c){
+  c.due = performance.now() + c.left;
+  c.id = setTimeout(function(){
+    if (bezoutClock !== c || c.run !== bezoutRun) return;
+    bezoutClock = null;
+    c.fn();
+  }, c.left);
+}
+function clearBezoutClock(){
+  if (bezoutClock) clearTimeout(bezoutClock.id);
+  bezoutClock = null;
+}
+function setBezoutPaused(on){
+  var b = bezout;
+  if (!b || !b.started || b.done || b.paused === on) return;
+  b.paused = on;
+  var c = bezoutClock;
+  if (c){
+    if (on){ clearTimeout(c.id); c.left = Math.max(0, c.due - performance.now()); }
+    else armBezoutClock(c);
+  }
+  renderBezoutCard();
+}
+function setBezoutMin(on){
+  if (on && !bezout) return;
+  if (bezoutMin === on) return;
+  bezoutMin = on;
+  renderBezoutCard();
+  syncBarFormulas();
+  if (on){ var task = ownBarTask('bezout'); if (task) task.focus(); }
+  else if (bezoutEl) blinkLinked(bezoutEl);
 }
 function stopBezout(){
   ++bezoutRun;
+  clearBezoutClock();
+  var wasMin = bezoutMin;
+  bezoutMin = false;
+  if (wasMin) syncBarFormulas();
   if (!bezout) return;
   bezout = null;
   syncBezoutCells();
   renderBezoutCard();
 }
 // inv: asked as Find multiplicative inverse (a a unit), x the inverse.
+// The card comes up with the wheel at 0 and waits for Start.
 function startBezout(a, inv){
   var G = drawn && drawn.G;
   if (!G || G.mode !== 'additive' || a % G.n === 0) return;
   stopBezout();
-  var b = bezout = { n: G.n, a: a, d: gcd(a, G.n), x: 0, y: 0, from: 0, to: 0, moving: false, done: false, inv: !!inv && gcd(a, G.n) === 1 };
-  var run = ++bezoutRun, ms = clamp(Math.round(1400 / a), 30, 160);
-  var later = function(fn, t){ setTimeout(function(){ if (run === bezoutRun) fn(); }, t); };
+  var b = bezout = { n: G.n, a: a, d: gcd(a, G.n), x: 0, y: 0, from: 0, to: 0, moving: false, done: false, started: false, paused: false, inv: !!inv && gcd(a, G.n) === 1 };
+  var ms = clamp(Math.round(1400 / a), 30, 160);
+  var later = bezoutLater;
   // a more cells, one at a time; then x counts the addition.
   var add = function(){
     var end = b.to + b.a;
@@ -15726,12 +15821,26 @@ function startBezout(a, inv){
     b.done = true;
     renderBezoutCard();
   };
+  b.begin = function(){
+    b.started = true;
+    b.paused = false;
+    renderBezoutCard();
+    add();
+  };
+  // Replay: back to 0 and the search run again from there.
+  b.replay = function(){
+    ++bezoutRun;
+    clearBezoutClock();
+    b.x = b.y = b.from = b.to = 0;
+    b.moving = b.done = false;
+    syncBezoutCells();
+    b.begin();
+  };
   bezoutCard();
   renderBezoutCard();
   if (!ringWheelOn) toggleRingWheel();
   syncBezoutCells();
   bezoutZoomOut();
-  later(add, 700);
 }
 // The search asked for from the ring menu: at once with the beads in
 // sequence, otherwise after a question whether to arrange them by 1 first.
