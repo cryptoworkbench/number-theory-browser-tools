@@ -303,6 +303,11 @@
    wheel submenu: the switch showing the wheel, the switch turning its
    numbers upright again after every turn of the ring, and the rings' cell
    height with its two buttons and its reset button),
+   and wheelNameLabel, wheelNameCongruency and wheelNameResidue (the
+   Congruency wheel tab's Preferred name for this feature) with the Res
+   twins of the strings naming the wheel (fsetTabWheelRes, wheelEnableRes,
+   ringWheelRes, ringWheelShowRes, reduceAskCoprimeRes, reduceAskPastRes,
+   dhCylWheelRes, dhCylWheelRawNoRes, dhCylRingsTipRes), which it swaps in,
    and combineCardDetach, combineCardDock, combineWinAb, combineWinAk,
    combineWinShowAb and combineWinShowAk (a ∗ b's and aᵏ's lines detached
    into a window and put back, the window's titles, and its task in the
@@ -1449,6 +1454,18 @@
       fsetTabFormula: 'Formula settings',
       fsetTabWheel: 'Congruency wheel',
       wheelEnable: 'Enable Congruency Wheel:',
+      wheelNameLabel: 'Preferred name for this feature:',
+      wheelNameCongruency: 'Congruency Wheel',
+      wheelNameResidue: 'Residue Wheel',
+      fsetTabWheelRes: 'Residue wheel',
+      wheelEnableRes: 'Enable Residue Wheel:',
+      ringWheelRes: 'Residue wheel',
+      ringWheelShowRes: 'Show the residue wheel',
+      reduceAskCoprimeRes: 'Only numbers coprime to the modulus \'%\' (currently {n}) exist on this residue wheel!',
+      reduceAskPastRes: '{v} lies on ring {ring} of the residue wheel, past the {depth} rings it shows here',
+      dhCylWheelRes: 'Residue wheel floor',
+      dhCylWheelRawNoRes: 'Only with the residue wheel floor',
+      dhCylRingsTipRes: 'How many rings the residue wheel floor has',
       wheelRawMode: 'Show raw results before reduction:',
       wheelUprightTab: 'Keep the numbers readable at every turn:',
       wheelThickTab: 'Cell height:',
