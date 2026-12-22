@@ -1554,6 +1554,12 @@
   .bezout-card.is-done > .bezout-goal{ color:var(--text); }
   .bezout-card > .bezout-close{ grid-column:1 / -1; justify-self:end; padding:3px 10px; border:1px solid var(--panel-border); border-radius:6px; background:transparent; color:var(--text-dim); font:inherit; cursor:pointer; }
   .bezout-card > .bezout-close:hover{ color:var(--text); }
+  /* Dragged by any spot off its buttons, as a window is; its x, in the top
+     right corner, stops the search and closes it. */
+  .bezout-card{ cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
+  .bezout-card.is-moving{ cursor:grabbing; }
+  .bezout-card > .bezout-head{ padding-right:22px; }
+  .bezout-card > .bezout-x-btn{ position:absolute; top:8px; right:8px; }
   /* The reduced bead's halo flashes three times, then is gone. */
   .bead-reduced{ fill:none; stroke:var(--pointer-edge); pointer-events:none; opacity:0; animation:bead-reduced 1.5s linear; }
   @keyframes bead-reduced{ 0%, 33%, 66%, 100%{ opacity:0; } 8%, 22%, 41%, 55%, 74%, 88%{ opacity:1; } }
@@ -15637,7 +15643,17 @@ function bezoutCard(){
   close.className = 'bezout-close';
   close.addEventListener('click', stopBezout);
   bezoutEl.appendChild(close);
+  var x = document.createElement('button');
+  x.type = 'button';
+  x.className = 'fs-win-btn lap-key-min is-close bezout-x-btn';
+  var icon = svgEl('svg', { viewBox: '0 0 12 12', width: 12, height: 12, 'aria-hidden': 'true', focusable: 'false' });
+  icon.appendChild(svgEl('line', { x1: 3, y1: 3, x2: 9, y2: 9 }));
+  icon.appendChild(svgEl('line', { x1: 9, y1: 3, x2: 3, y2: 9 }));
+  x.appendChild(icon);
+  x.addEventListener('click', stopBezout);
+  bezoutEl.appendChild(x);
   $('combine-key').parentNode.appendChild(bezoutEl);
+  plotWindow(bezoutEl, null);
   return bezoutEl;
 }
 function renderBezoutCard(){
@@ -15659,6 +15675,8 @@ function renderBezoutCard(){
   p[4].textContent = translate(b.done ? 'cyclicGroups.bezoutDone' : 'cyclicGroups.bezoutGoal', named);
   bezoutEl.classList.toggle('is-done', b.done);
   p[5].textContent = translate('cyclicGroups.bezoutClose');
+  p[6].title = translate('cyclicGroups.dhClose');
+  p[6].setAttribute('aria-label', p[6].title);
 }
 function stopBezout(){
   ++bezoutRun;
