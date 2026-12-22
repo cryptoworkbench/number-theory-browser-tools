@@ -23004,10 +23004,12 @@ function tellWinsOver(){
     var r = boxOf(el);
     if (r.width && r.height) rects.push([r.left, r.top, r.right, r.bottom].map(Math.round));
   });
-  var sent = JSON.stringify(rects);
+  // The pane's own width goes along: a page opened from a file can't read
+  // it across the frame.
+  var vw = window.innerWidth, sent = JSON.stringify([vw, rects]);
   if (sent === winsOverSent) return;
   winsOverSent = sent;
-  tellHost({ isopane: 'wins', rects: rects });
+  tellHost({ isopane: 'wins', rects: rects, vw: vw });
 }
 if (IS_ISOPANE && !IS_MOBILE && window.MutationObserver){
   // The windows themselves watched (a move, a resize, shown or hidden),
@@ -23018,6 +23020,7 @@ if (IS_ISOPANE && !IS_MOBILE && window.MutationObserver){
   var winsOverMo = new MutationObserver(winsOverSoon);
   var winsBody = curvePlotEl.closest('.fs-win-body'), winsOverRo = window.ResizeObserver ? new ResizeObserver(winsOverSoon) : null;
   if (winsBody) winsOverMo.observe(winsBody, { childList: true });
+  window.addEventListener('resize', winsOverSoon);
   ringWins().concat([subgroupsPanelEl, lapKeyEl]).forEach(function(el){
     winsOverMo.observe(el, { attributes: true, attributeFilter: ['hidden', 'style', 'class'] });
     if (winsOverRo) winsOverRo.observe(el);
@@ -27915,7 +27918,7 @@ function loadIsoFrame(){
 // pane tells where its windows are (paneWins, in its own pixels) and each
 // control here is cut away where one covers it, the window showing, and
 // taking the pointer, through the hole.
-var paneWins = [], ctlUnderFrame = 0;
+var paneWins = [], paneWinsVw = 0, ctlUnderFrame = 0;
 var CTL_UNDER = ['dir-pref', 'shorten-lock-track', 'dir-toggle', 'combine-mode', 'iso-combine', 'iso-lock', 'iso-swap', 'coset-btn', 'coset-controls'];
 function syncCtlUnder(){
   if (ctlUnderFrame) return;
@@ -27923,8 +27926,8 @@ function syncCtlUnder(){
 }
 function ctlUnderNow(){
   var f = isoPaneFrame, wins = [];
-  if (f && f.isConnected && !isoPaneEl.hidden && f.contentWindow && f.contentWindow.innerWidth){
-    var fr = boxOf(f), k = fr.width / f.contentWindow.innerWidth;
+  if (f && f.isConnected && !isoPaneEl.hidden && paneWinsVw > 0){
+    var fr = boxOf(f), k = fr.width / paneWinsVw;
     wins = paneWins.map(function(r){ return [fr.left + r[0] * k, fr.top + r[1] * k, fr.left + r[2] * k, fr.top + r[3] * k]; });
   }
   var els = CTL_UNDER.map(function(id){ return $(id); }).concat(Array.prototype.slice.call(document.querySelectorAll('.fs-win-body.is-ring > #arrange-field .ctl-lock')));
@@ -30306,7 +30309,7 @@ window.addEventListener('message', function(e){
   } else if (d.isopane === 'over'){
     if (Number.isFinite(d.line) && Array.isArray(d.rects)) liftPaneOver(d.line, d.rects);
   } else if (d.isopane === 'wins'){
-    if (Array.isArray(d.rects)){ paneWins = d.rects.filter(function(r){ return Array.isArray(r) && r.length === 4 && r.every(Number.isFinite); }); syncCtlUnder(); }
+    if (Array.isArray(d.rects)){ paneWins = d.rects.filter(function(r){ return Array.isArray(r) && r.length === 4 && r.every(Number.isFinite); }); paneWinsVw = Number.isFinite(d.vw) ? d.vw : 0; syncCtlUnder(); }
   } else if (d.isopane === 'polymin'){
     isoPanePolyMin = d.min === true;
     syncBarFormulas();
