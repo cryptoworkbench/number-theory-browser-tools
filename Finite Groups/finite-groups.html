@@ -3206,6 +3206,10 @@
   .fs-menu-item{ font:inherit; font-family:var(--font-sans); color:var(--text); background:none; border:0; cursor:pointer; }
   .fs-menu-item:focus-visible{ outline:2px solid var(--accent); outline-offset:-2px; }
   .fs-icon{ flex:none; min-width:20px; text-align:center; font-family:var(--font-math); font-size:1.05rem; line-height:1; color:var(--accent); }
+  /* An item taking a corner switch's drawn icon (the element colour key's). */
+  .fs-icon > svg{ display:block; margin:0 auto; width:14px; height:14px; }
+  .fs-icon > svg *{ fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+  .fs-icon > svg .icon-fill{ fill:currentColor; stroke:none; }
   /* Diffie–Hellman's own mark in the ring's menu: DH, in Bob's blue. */
   .fs-icon.is-dh{ font-family:inherit; font-size:.72rem; font-weight:700; letter-spacing:.02em; color:var(--role-input); }
   /* An elliptic curve's (ℕ,ℕ)¹ in small type, so it keeps to the 20px column. */
@@ -8994,6 +8998,10 @@ var RING_CTX_ITEMS = [
   // see toggleGenExp), ticked while it is open: the one way to open it,
   // with Ctrl + E.
   { key: 'cyclicGroups.genExpTitle', icon: '\u25a6', keys: 'cyclicGroups.genExpKeys', on: function(){ return genExpShown(); }, run: function(){ menuGenExp(); } },
+  // The element colour key, as its switch in the window's corner (whose
+  // icon it takes) and Ctrl + K, ticked while it shows; with the beads
+  // uncoloured there is no key, and no item.
+  { key: 'cyclicGroups.showElementKey', iconOf: legendCornerEl, keys: 'cyclicGroups.elementKeyKeys', on: function(){ return legendShown && state.colors; }, shown: function(){ return !!state.colors; }, run: function(){ legendCornerEl.click(); } },
   { head: 'cyclicGroups.fsExport', key: 'cyclicGroups.exportPng', icon: '⤓', keys: 'cyclicGroups.exportPngKeys', run: function(){ exportBtnEl.click(); } }
 ];
 var ringCtxEl = $('ring-ctx');
@@ -9021,6 +9029,8 @@ var ringCtxItems = RING_CTX_ITEMS.map(function(l){
   mark.className = 'fs-icon';
   mark.setAttribute('aria-hidden', 'true');
   mark.textContent = l.icon || '';
+  var iconSvg = l.iconOf && l.iconOf.querySelector('svg');
+  if (iconSvg) mark.appendChild(iconSvg.cloneNode(true));
   var label = document.createElement('span');
   item.appendChild(mark);
   item.appendChild(label);
@@ -9057,7 +9067,7 @@ var ringCtxItems = RING_CTX_ITEMS.map(function(l){
   });
   if (l.hide) item.hidden = true;
   ringCtxEl.appendChild(item);
-  return { item: item, head: l.head ? head : null, mark: mark, label: label, value: value, valueOf: l.value, key: l.key, on: l.on };
+  return { item: item, head: l.head ? head : null, mark: mark, label: label, value: value, valueOf: l.value, key: l.key, on: l.on, shown: l.shown };
 });
 // A ring menu item's keyboard shortcut (key, its dictionary entry), at the
 // right edge; spacer, for an item with no tick, takes a tick's room, so its
@@ -10021,6 +10031,7 @@ function setRingCtx(open, x, y, expr, fml, bead){
     it.label.textContent = translate(it.key);
     if (it.value) it.value.replaceChildren(it.valueOf());
     if (it.on) it.item.setAttribute('aria-checked', it.on() ? 'true' : 'false');
+    if (it.shown) it.item.hidden = !it.shown();
   });
   syncExprCtx(expr === true ? 'gens' : expr || null);
   syncFormulaCtx(fml || null);
