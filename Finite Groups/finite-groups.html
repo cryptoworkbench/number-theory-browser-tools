@@ -13290,14 +13290,20 @@ function swapPaneGroup(a){
 // after them, Selected bead 'x', holding what the bead offers: Diffie–Hellman
 // with it as g, focused first, then Set G equal to it (greyed, G is
 // already set to it, while it is G).
-function syncDhCtx(on, bead){
-  ringCtxEl.querySelectorAll(':scope > .ring-ctx-dh').forEach(function(el){ el.remove(); });
-  if (!on || !drawn || IS_MOBILE) return null;
-  var G = drawn.G, bases = [];
-  if (bead !== null && G.els.indexOf(bead) === -1) bead = null;
+// The bases on offer, in order, leaving out the bead right-clicked (if any).
+function dhBases(G, bead){
+  var bases = [];
   [state.noSub ? null : state.gen, exprBy(G)].forEach(function(g){
     if (g !== null && g !== bead && G.els.indexOf(g) !== -1 && bases.indexOf(g) === -1) bases.push(g);
   });
+  return bases;
+}
+function syncDhCtx(on, bead){
+  ringCtxEl.querySelectorAll(':scope > .ring-ctx-dh').forEach(function(el){ el.remove(); });
+  if (!on || !drawn || IS_MOBILE) return null;
+  var G = drawn.G;
+  if (bead !== null && G.els.indexOf(bead) === -1) bead = null;
+  var bases = dhBases(G, bead), keyed = dhBases(G, null)[0];
   var head = ringCtxEl.querySelector(':scope > .fs-menu-head:not(.ring-ctx-dh)'), first = null;
   var dhItem = function(g){
     var it = ctxItem('menuitem', translate('cyclicGroups.dhMenu', { g: elText(G, g) }));
@@ -13309,6 +13315,9 @@ function syncDhCtx(on, bead){
       setRingCtx(false);
       if (drawn && drawn.G.els.indexOf(g) !== -1) openDh(drawn.G, g);
     });
+    // The first base on offer (G, else the expression slider's) also
+    // opens with Ctrl + D, its shortcut in line with the other items'.
+    if (g === keyed) ringCtxKeys(it.item, 'cyclicGroups.dhKeys', true);
     ringCtxEl.insertBefore(it.item, head);
     return it.item;
   };
@@ -16262,6 +16271,19 @@ window.addEventListener('keydown', function(e){
   if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
   e.preventDefault();
   menuGenExp();
+});
+// Ctrl + D opens Diffie–Hellman with the first base the ring menu offers
+// (G while the subgroup is on, else the element the expression slider
+// writes the elements as powers of), once the ring is up, in place of the
+// browser's bookmarking. With neither, it does nothing.
+window.addEventListener('keydown', function(e){
+  if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.code !== 'KeyD') return;
+  if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
+  e.preventDefault();
+  var g = dhBases(drawn.G, null)[0];
+  if (g === undefined) return;
+  setRingCtx(false);
+  openDh(drawn.G, g);
 });
 function setLiftMode(on){
   liftMode = on;
@@ -31272,10 +31294,11 @@ exportWinEl.addEventListener('click', function(e){
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) exportWinEl.close();
 });
 exportWinEl.addEventListener('close', function(){ exportWin = null; });
-// Ctrl + D downloads the ring as a picture, as the ring menu's Download
-// ring PNG does, in place of the browser's bookmark, once the ring is up.
+// Ctrl + Shift + D downloads the ring as a picture, as the ring menu's
+// Download ring PNG does, once the ring is up (Ctrl + D alone opens
+// Diffie–Hellman).
 window.addEventListener('keydown', function(e){
-  if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.code !== 'KeyD') return;
+  if (!e.ctrlKey || e.metaKey || e.altKey || !e.shiftKey || e.code !== 'KeyD') return;
   if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
   e.preventDefault();
   setRingCtx(false);

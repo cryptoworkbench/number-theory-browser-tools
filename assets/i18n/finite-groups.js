@@ -148,7 +148,7 @@
    reduceAskCoprime, reduceAskLabel, reduceAskGo, reduceAskWhole,
    reduceAskOut and reduceAskPast (the Ctrl + R overlay reducing a number
    on the congruence wheel), and subExprFollowTitle
-   (the bottom panel's Follow expression slider button), and dhMenu, dhTitle, dhClose, dhAlice, dhPublic,
+   (the bottom panel's Follow expression slider button), and dhMenu, dhKeys (its Ctrl + d), dhTitle, dhClose, dhAlice, dhPublic,
    dhBob, dhSecretA, dhSecretB, dhNoteSub, dhNoteIdentity, dhStepStart (the
    exchange's first step: the group and g agreed, the secrets picked), dhStep2 to
    dhStep6, dhKey, dhBack and dhNew (the ring menu's Diffie–Hellman
@@ -1292,6 +1292,7 @@
       subEnterInverse: 'Hit enter to switch to inverse',
       formulaHide: 'Hide',
       dhMenu: 'Diffie–Hellman with g = {g}',
+      dhKeys: 'Ctrl + d',
       swapIsoHead: 'Isomorphic swap',
       swapHead: '{name} Swap',
       ctxFormulasHead: 'Formulas',
@@ -1532,7 +1533,7 @@
       flogMenu: 'Fixed logarithm',
       flogKeys: 'Ctrl + l',
       exportKeys: 'Ctrl + Shift + e',
-      exportPngKeys: 'Ctrl + d',
+      exportPngKeys: 'Ctrl + Shift + d',
       flogTitle: 'Fixed logarithm',
       flogShow: 'Show the fixed logarithm',
       flogIntro: 'The rightmost bead always shows its logarithm, to the base picked here:',
