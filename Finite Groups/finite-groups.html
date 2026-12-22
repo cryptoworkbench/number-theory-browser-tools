@@ -937,6 +937,9 @@
   .akey-side-pick > .ec-pick-btn{ height:20px; padding:0 6px; gap:6px; font-size:.78rem; }
   .akey-side-pick > .ec-pick-btn:hover{ background:color-mix(in srgb, var(--accent) 10%, transparent); }
   .akey-side-pick .ec-pick-list > li{ font-size:.78rem; }
+  /* Its list opens upward, over the key, not past the window's foot. */
+  .akey-side-pick > .ec-pick-pop{ top:auto; bottom:calc(100% + 4px); }
+  #combine-key.has-open-pick{ z-index:4; }
   /* A line's power box, raised after the selected element like an
      exponent: h^x. */
   .akey-exp-wrap{ display:inline-flex; align-items:flex-start; height:20px; margin-inline-end:2px; font-family:var(--font-mono); font-size:.84rem; line-height:22px; color:var(--text); }
@@ -18476,6 +18479,22 @@ akeySideEl.addEventListener('change', function(){ workCtl(sideElEl, akeySideEl.v
   btn.setAttribute('aria-label', el.getAttribute('aria-label') || '');
   if (el.dataset.i18nTitle) btn.dataset.i18nTitle = el.dataset.i18nTitle;
   if (el.dataset.i18nAriaLabel) btn.dataset.i18nAriaLabel = el.dataset.i18nAriaLabel;
+  // The list opens upward from the button. The key scrolls (it would clip
+  // the list) and is a layer of its own under the windows, so while open
+  // the list is fixed over the button and the key lifted above them.
+  var pop = btn.parentNode.querySelector('.ec-pick-pop');
+  new MutationObserver(function(){
+    var open = !pop.hidden;
+    combineKeyEl.classList.toggle('has-open-pick', open);
+    if (!open){ ['position', 'left', 'top', 'bottom', 'right', 'min-width'].forEach(function(k){ pop.style.removeProperty(k); }); return; }
+    var b = btn.getBoundingClientRect();
+    pop.style.position = 'fixed';
+    pop.style.right = 'auto';
+    pop.style.top = 'auto';
+    pop.style.left = num(b.left / PAGE_ZOOM) + 'px';
+    pop.style.bottom = num((window.innerHeight - b.top) / PAGE_ZOOM + 4) + 'px';
+    pop.style.minWidth = num(b.width / PAGE_ZOOM) + 'px';
+  }).observe(pop, { attributes: true, attributeFilter: ['hidden'] });
 });
 // The eye: the backwards path, or, with the line in one colour, the
 // squared pair's lines.
