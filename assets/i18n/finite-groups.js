@@ -259,8 +259,7 @@
    its reduction, and why it is greyed out), and isoPickGroupIso,
    isoPickGroupIsoTitle, isoPickSubIso and isoPickSubIsoTitle (the two
    lists of the + pane's picker under Construct own ring / group, and the
-   tooltips of their titles), isoPickSuggestHead (the
-   head of the picker's bottom half) and isoPickUnitsHeadLeft
+   tooltips of their titles), isoPickUnitsHeadLeft
    and isoPickUnitsHeadRight (the head of its box offering the group of
    units, naming the side of the additive group it is taken from), and fsRingIsoSubLeft and fsRingIsoSubRight
    (the tab's name while a subgroup is locked to a group, ⟨g⟩ ∈ G₁ ≅ G₂ or
@@ -1196,9 +1195,8 @@
       isoPickBoth: 'Groups isomorphic to the current group/subgroup',
       isoPickNone: 'None',
       isoPickConstruct: 'Construct own ring / group',
-      isoPickSuggestHead: 'Suggestions',
-      isoPickUnitsHeadLeft: 'Open the multiplicative group from the left pane\'s units',
-      isoPickUnitsHeadRight: 'Open the multiplicative group from the right pane\'s units',
+      isoPickUnitsHeadLeft: 'Open the multiplicative group consisting of the left pane\'s units',
+      isoPickUnitsHeadRight: 'Open the multiplicative group consisting of the right pane\'s units',
       isoPickGroupIso: 'Open a group-to-group isomorphism',
       isoPickGroupIsoTitle: 'Open in isomorphism view a group isomorphic to the current group.',
       isoPickSubIso: 'Open a subgroup-to-group isomorphism',
