@@ -31995,19 +31995,16 @@ function syncOpTri(){
   document.documentElement.classList.toggle('is-unit-halos', k === 'additive' && state.unitHalos);
   opTriInputs.forEach(function(r){ r.checked = r.value === k; });
   // A group's E carries its operation, E₊ or E×, as hybrid mode's two do;
-  // a curve's is plain E. The subscript hides while the dropdown after it
-  // is in use (see .op-id-sub), its room kept, so the = never moves.
-  var opSub = k === 'additive' ? '+' : k === 'multiplicative' ? '×' : null;
+  // a curve's carries EC, as its operation +EC does. The subscript hides
+  // while the dropdown after it is in use (see .op-id-sub), its room kept,
+  // so the = never moves.
+  var opSub = k === 'additive' ? '+' : k === 'multiplicative' ? '×' : 'EC';
   // Its tooltip, over E and its subscript alike: the additive or the
-  // multiplicative identity element, or on a curve where E's name comes
-  // from.
-  var opE = mEl('mi', ['E'], opSub ? null : { 'data-tip': 'e' });
-  if (opSub){
-    var sub = mo(opSub, true);
-    sub.setAttribute('class', 'op-id-sub');
-    opE = mEl('msub', [opE, sub], { 'data-tip': opSub === '+' ? 'eadd' : 'emul' });
-  }
-  opIdHeadEl.replaceChildren(mInline(mrow(opE, mo('=')), opSub ? 'E' + (opSub === '+' ? '₊' : '×') + ' =' : 'E ='));
+  // multiplicative identity element, or a curve's point at infinity.
+  var sub = opSub === 'EC' ? mi('𝐸𝐶') : mo(opSub, true);
+  sub.setAttribute('class', 'op-id-sub');
+  var opE = mEl('msub', [mEl('mi', ['E']), sub], { 'data-tip': opSub === '+' ? 'eadd' : opSub === '×' ? 'emul' : 'eec' });
+  opIdHeadEl.replaceChildren(mInline(mrow(opE, mo('=')), (opSub === '+' ? 'E₊' : opSub === '×' ? 'E×' : 'E_EC') + ' ='));
   // In hybrid mode (addition with the units marked) both identities, plain
   // text with no list: E₊ = 0 & E× = 1.
   var hybrid = k === 'additive' && state.unitHalos;
@@ -32076,15 +32073,9 @@ idTipEl.hidden = true;
 document.body.appendChild(idTipEl);
 function showIdTip(el){
   var tip = el.getAttribute('data-tip');
-  if (tip === 'e'){
-    var word = document.createElement('i');
-    word.textContent = 'Einheit';
-    var e = document.createElement('i');
-    e.textContent = 'E';
-    translateInto(idTipEl, 'cyclicGroups.identityE', { e: e, einheit: word });
-  } else if (tip === 'eadd' || tip === 'emul'){
-    // As the 0's and the 1's after it.
-    idTipEl.textContent = translate(tip === 'eadd' ? 'cyclicGroups.identityAdd' : 'cyclicGroups.identityMul');
+  if (tip === 'eadd' || tip === 'emul' || tip === 'eec'){
+    // As the 0's, the 1's and the 𝒪's after it.
+    idTipEl.textContent = translate(tip === 'eadd' ? 'cyclicGroups.identityAdd' : tip === 'emul' ? 'cyclicGroups.identityMul' : 'cyclicGroups.pointAtInfinity');
   } else if (tip === 'hadd' || tip === 'hmul'){
     // E₊ or E× set as E with its operation below it, as in the row, the
     // subscript italic with it.
