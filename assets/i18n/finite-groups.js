@@ -1606,6 +1606,7 @@
       combineWinShowAb: 'Show a ∗ b',
       combineWinShowAk: 'Show aᵏ',
       ringWheelThick: 'Cell height',
+      ringWheelRawHead: 'Show raw results before reduction',
       ringWheelThinner: 'Lower cells',
       ringWheelThicker: 'Higher cells',
       ringWheelThickReset: 'Reset the cell height to 100%',
