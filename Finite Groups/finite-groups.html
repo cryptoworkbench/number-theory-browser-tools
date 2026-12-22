@@ -12726,7 +12726,7 @@ function syncWheelCtx(on){
   var item = it.item;
   item.replaceChild(wheelMark(), it.mark);
   item.classList.add('ring-ctx-wheel');
-  // Its shortcut, Ctrl + C, in line with the other items' shortcuts, then
+  // Its shortcut, Ctrl + W, in line with the other items' shortcuts, then
   // a tick while the wheel is on, between the shortcut and the arrow.
   ringCtxKeys(item, 'cyclicGroups.ringWheelKeys', false);
   item.classList.add('is-tick-end');
@@ -12781,7 +12781,7 @@ function syncWheelCtx(on){
   // The item itself turns the wheel on and off, the menu staying open; its
   // tick, its arrow and its submenu (the wheel's settings) are there only
   // while the wheel is on, and follow it at once, however it is turned on
-  // or off (Ctrl + C too): the submenu opens as the wheel comes on under
+  // or off (Ctrl + W too): the submenu opens as the wheel comes on under
   // the pointer, and closes as it goes off.
   var sync = function(){
     shown.classList.toggle('is-spacer', !ringWheelOn);
@@ -15042,22 +15042,25 @@ function setWheelName(name){
   postIsoShared();
   mirrorToUrl(drawn.G);
 }
-// Ctrl + C (Cmd + C on a Mac) turns the wheel on and off, once the ring is
-// up, unless it is copying: with text selected, in a field, or with the
-// export window open, it copies as ever. On a curve, where the wheel does
-// not fit, it does nothing.
-function copyingNow(){
-  var a = document.activeElement, sel = window.getSelection && window.getSelection();
-  if (sel && !sel.isCollapsed && String(sel).trim()) return true;
-  if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return true;
-  return exportWinEl.open;
-}
+// Ctrl + W (Cmd + W on a Mac) turns the wheel on and off, once the ring is
+// up. On a curve, where the wheel does not fit, it does nothing. The
+// browser keeps Ctrl + W for closing the tab: a page only hears it in full
+// screen, where the keyboard lock asks for it (Chrome and Edge).
 window.addEventListener('keydown', function(e){
-  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.code !== 'KeyC') return;
-  if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered) || copyingNow()) return;
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.code !== 'KeyW') return;
+  if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
   e.preventDefault();
   if (dhcWheelFits(drawn.G)) toggleRingWheel();
 });
+function lockWheelKey(){
+  var kb = navigator.keyboard;
+  if (!kb || !kb.lock || IS_ISOPANE || !document.fullscreenElement) return;
+  try {
+    var p = kb.lock(['KeyW']);
+    if (p && p.catch) p.catch(function(){ /* refused: Ctrl + W stays the browser's */ });
+  } catch (e) { /* refused: Ctrl + W stays the browser's */ }
+}
+document.addEventListener('fullscreenchange', lockWheelKey);
 // The main area in the ring's own units (ringWheelClip), and rings enough to
 // reach its farthest corner from the ring's centre (as it is unzoomed, when
 // zoomed in), capped so the numbers stay few enough to draw.
