@@ -3015,7 +3015,11 @@
   .iso-pick-top{ flex:1 1 0; display:flex; align-items:center; justify-content:center; padding-bottom:18px; }
   .iso-pick-group{ flex:1 1 0; display:flex; flex-direction:column; gap:10px; }
   .iso-pick-group-head{ max-width:420px; width:100%; margin:0 auto; font-family:var(--font-sans); font-size:.78rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--text-dim); }
-  .iso-pick-units{ display:flex; justify-content:center; }
+  /* The group of units: a box of its own, its text and its group on one
+     line from the left. */
+  .iso-pick-group.is-suggest > .iso-pick-sec.is-units{ flex:none; }
+  .iso-pick-units-row{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; }
+  .iso-pick-units-text{ margin:0; font-family:var(--font-sans); font-size:.92rem; color:var(--text); }
   /* Suggestions: the units pill, the lists' heads and their items centred,
      the lists as wide as the pane allows. */
   .iso-pick-group.is-suggest > :is(.iso-pick-group-head, .iso-pick-sec){ max-width:none; margin:0; }
@@ -28367,7 +28371,7 @@ function refreshIsoPick(){
     if (old) old.replaceWith(fresh[i]);
   });
   // The group of units comes and goes as this ring turns additive or not.
-  var suggest = isoPickEl.querySelector('.iso-pick-group.is-suggest'), units = suggest && suggest.querySelector('.iso-pick-units');
+  var suggest = isoPickEl.querySelector('.iso-pick-group.is-suggest'), units = suggest && suggest.querySelector('.iso-pick-sec.is-units');
   if (suggest && !units && unitsOffer()){
     suggest.querySelector('.iso-pick-group-head').after(isoPickUnitsItem({ key: 'cyclicGroups.isoPickUnitsLeft', pick: function(){
       if (!isoPickEl.classList.contains('is-chosen')) openUnitsPane();
@@ -28428,10 +28432,26 @@ function isoPickOwnItem(key, onClick){
   return b;
 }
 function isoPickUnitsItem(units){
-  var wrap = document.createElement('div');
-  wrap.className = 'iso-pick-units';
-  wrap.appendChild(isoPickOwnItem(units.key, units.pick));
-  return wrap;
+  var sec = document.createElement('section');
+  sec.className = 'iso-pick-sec is-units';
+  var row = document.createElement('div');
+  row.className = 'iso-pick-units-row';
+  var text = document.createElement('p');
+  text.className = 'iso-pick-units-text';
+  text.textContent = translate(units.key);
+  row.appendChild(text);
+  // Its group as the lists below name theirs: ⟨ℤ/nℤ, ×⟩.
+  var b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'iso-pick-item';
+  var name = document.createElement('span');
+  name.className = 'iso-name';
+  name.appendChild(mInline(mGroupOf('multiplicative', state.n), unitsGroup().label));
+  b.appendChild(name);
+  b.addEventListener('click', units.pick);
+  row.appendChild(b);
+  sec.appendChild(row);
+  return sec;
 }
 function isoPickMenu(isoSecs, onOwn, units){
   var menu = document.createElement('div');
@@ -28454,7 +28474,7 @@ function unitsOffer(){
 }
 function unitsGroup(){ return buildGroup('multiplicative', state.n); }
 function unitsGen(U){ return U.cyclic ? U.generators[0] : U.identity; }
-// Form multiplicative group from left pane's units: the pane opens on (ℤ/nℤ)×, this
+// the group of units of the left pane's additive group: the pane opens on (ℤ/nℤ)×, this
 // ring's n, unlinked and unlocked, as a ring of its own does, but drawn.
 function openUnitsPane(){
   if (IS_ISOPANE || IS_PREVIEW || !unitsOffer()) return;
@@ -28563,7 +28583,7 @@ function pickLeft(a){
   answerIsoAsk(true);
   syncIsoPaneLabels();
 }
-// Form multiplicative group from right pane's units: the left ring becomes (ℤ/nℤ)×, the
+// the group of units of the right pane's additive group: the left ring becomes (ℤ/nℤ)×, the
 // n of the additive group now on the right, linked to nothing.
 function pickLeftUnits(){
   if (!isoPane || !isoPane.hostBlank) return;
