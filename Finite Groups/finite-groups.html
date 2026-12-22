@@ -1549,7 +1549,7 @@
   .ring-wheel-lit.is-bezout-dest > path{ fill:color-mix(in srgb, var(--role-active) 62%, transparent); }
   .ring-wheel-lit.is-bezout-meet > path{ fill:color-mix(in srgb, var(--role-result) 70%, transparent); }
   /* Its overlay: x and y so far, and what they add up to. */
-  .bezout-card{ position:absolute; left:30px; top:50%; transform:translateY(-50%); z-index:2; display:grid; grid-template-columns:auto auto; column-gap:18px; row-gap:6px; align-items:baseline; max-width:300px; padding:12px 14px; border:1px solid var(--panel-border); border-radius:10px; background:var(--surface); color:var(--text); font-size:.86rem; line-height:1.35; }
+  .bezout-card{ position:absolute; left:30px; top:50%; transform:translateY(-50%); z-index:3; display:grid; grid-template-columns:auto auto; column-gap:18px; row-gap:6px; align-items:baseline; max-width:300px; padding:12px 14px; border:1px solid var(--panel-border); border-radius:10px; background:var(--surface); color:var(--text); font-size:.86rem; line-height:1.35; }
   .bezout-card[hidden]{ display:none; }
   .bezout-card > p{ margin:0; grid-column:1 / -1; }
   .bezout-card > .bezout-head{ color:var(--text-dim); }
@@ -22992,6 +22992,39 @@ if (IS_ISOPANE){
   cayleyEl.addEventListener('pointerleave', function(){ tellCayHot(false); });
   new MutationObserver(function(){ if (!cayleyEl.classList.contains('is-docked-foot')) tellCayHot(false); }).observe(cayleyEl, { attributes: true, attributeFilter: ['class'] });
 }
+// The pane's floating windows, for the holder to put the controls on the
+// line between the rings under them (see ctlUnderNow).
+var winsOverSent = '';
+function tellWinsOver(){
+  var body = curvePlotEl.closest('.fs-win-body');
+  if (!body) return;
+  var rects = [], els = ringWins().concat([lapKeyEl], Array.prototype.slice.call(body.querySelectorAll('.bezout-card')));
+  els.forEach(function(el){
+    if (!el || el.hidden || el.parentNode !== body) return;
+    var r = boxOf(el);
+    if (r.width && r.height) rects.push([r.left, r.top, r.right, r.bottom].map(Math.round));
+  });
+  var sent = JSON.stringify(rects);
+  if (sent === winsOverSent) return;
+  winsOverSent = sent;
+  tellHost({ isopane: 'wins', rects: rects });
+}
+if (IS_ISOPANE && !IS_MOBILE && window.MutationObserver){
+  // The windows themselves watched (a move, a resize, shown or hidden),
+  // and the body's own children for a card added or taken away; one
+  // report a frame at most.
+  var winsOverWait = 0;
+  var winsOverSoon = function(){ if (!winsOverWait) winsOverWait = requestAnimationFrame(function(){ winsOverWait = 0; tellWinsOver(); }); };
+  var winsOverMo = new MutationObserver(winsOverSoon);
+  var winsBody = curvePlotEl.closest('.fs-win-body'), winsOverRo = window.ResizeObserver ? new ResizeObserver(winsOverSoon) : null;
+  if (winsBody) winsOverMo.observe(winsBody, { childList: true });
+  ringWins().concat([subgroupsPanelEl, lapKeyEl]).forEach(function(el){
+    winsOverMo.observe(el, { attributes: true, attributeFilter: ['hidden', 'style', 'class'] });
+    if (winsOverRo) winsOverRo.observe(el);
+  });
+  window.addEventListener('resize', winsOverSoon);
+  winsOverSoon();
+}
 if (IS_ISOPANE && !IS_MOBILE && window.MutationObserver){
   var plotsOverMo = new MutationObserver(tellPlotsOver);
   [curvePlotEl, polyPlotEl, cayleyEl, dhPlotEl, dhcPlotEl, lapKeyEl].forEach(function(el){ plotsOverMo.observe(el, { attributes: true, attributeFilter: ['hidden', 'style', 'class'] }); });
@@ -27877,6 +27910,49 @@ function loadIsoFrame(){
   syncIsoPaneLabels();
   mirrorPaneToUrl();
 }
+// The pane's floating windows lie over the controls on the line between
+// the rings, as this ring's own do (they share the controls' layer): the
+// pane tells where its windows are (paneWins, in its own pixels) and each
+// control here is cut away where one covers it, the window showing, and
+// taking the pointer, through the hole.
+var paneWins = [], ctlUnderFrame = 0;
+var CTL_UNDER = ['dir-pref', 'shorten-lock-track', 'dir-toggle', 'combine-mode', 'iso-combine', 'iso-lock', 'iso-swap', 'coset-btn', 'coset-controls'];
+function syncCtlUnder(){
+  if (ctlUnderFrame) return;
+  ctlUnderFrame = requestAnimationFrame(function(){ ctlUnderFrame = 0; ctlUnderNow(); });
+}
+function ctlUnderNow(){
+  var f = isoPaneFrame, wins = [];
+  if (f && f.isConnected && !isoPaneEl.hidden && f.contentWindow && f.contentWindow.innerWidth){
+    var fr = boxOf(f), k = fr.width / f.contentWindow.innerWidth;
+    wins = paneWins.map(function(r){ return [fr.left + r[0] * k, fr.top + r[1] * k, fr.left + r[2] * k, fr.top + r[3] * k]; });
+  }
+  var els = CTL_UNDER.map(function(id){ return $(id); }).concat(Array.prototype.slice.call(document.querySelectorAll('.fs-win-body.is-ring > #arrange-field .ctl-lock')));
+  els.forEach(function(el){
+    if (!el) return;
+    var b = boxOf(el), s = el.offsetWidth ? b.width / el.offsetWidth : 1;
+    var cut = b.width ? wins.map(function(w){ return [Math.max(w[0], b.left), Math.max(w[1], b.top), Math.min(w[2], b.right), Math.min(w[3], b.bottom)]; }).filter(function(c){ return c[2] > c[0] && c[3] > c[1]; }) : [];
+    if (!cut.length){ el.style.removeProperty('clip-path'); return; }
+    // The holes made disjoint (the grid their edges make, cell by cell),
+    // so the even-odd rule leaves every one of them open.
+    var xs = [], ys = [];
+    cut.forEach(function(c){ xs.push(c[0], c[2]); ys.push(c[1], c[3]); });
+    var uniq = function(a){ return a.sort(function(p, q){ return p - q; }).filter(function(v, i){ return !i || v !== a[i - 1]; }); };
+    xs = uniq(xs); ys = uniq(ys);
+    var d = 'M-5000 -5000H5000V5000H-5000Z', L = function(v, o){ return num((v - o) / s); };
+    for (var i = 0; i + 1 < xs.length; i++) for (var j = 0; j + 1 < ys.length; j++){
+      var mx = (xs[i] + xs[i + 1]) / 2, my = (ys[j] + ys[j + 1]) / 2;
+      if (!cut.some(function(c){ return mx > c[0] && mx < c[2] && my > c[1] && my < c[3]; })) continue;
+      d += 'M' + L(xs[i], b.left) + ' ' + L(ys[j], b.top) + 'H' + L(xs[i + 1], b.left) + 'V' + L(ys[j + 1], b.top) + 'H' + L(xs[i], b.left) + 'Z';
+    }
+    var rule = 'evenodd';
+    el.style.clipPath = 'path(' + rule + ', ' + JSON.stringify(d) + ')';
+  });
+}
+if (!IS_ISOPANE){
+  window.addEventListener('resize', syncCtlUnder);
+  if (window.ResizeObserver) new ResizeObserver(syncCtlUnder).observe(isoPaneEl);
+}
 // The pane's plots hanging over its foot: its frame goes over the rows
 // there, cut to what lies above its foot (line) and to those plots.
 // Plots docked into the bottom panel alone (a fifth entry, 1) lie in the
@@ -30226,6 +30302,8 @@ window.addEventListener('message', function(e){
     syncSubHot();
   } else if (d.isopane === 'over'){
     if (Number.isFinite(d.line) && Array.isArray(d.rects)) liftPaneOver(d.line, d.rects);
+  } else if (d.isopane === 'wins'){
+    if (Array.isArray(d.rects)){ paneWins = d.rects.filter(function(r){ return Array.isArray(r) && r.length === 4 && r.every(Number.isFinite); }); syncCtlUnder(); }
   } else if (d.isopane === 'polymin'){
     isoPanePolyMin = d.min === true;
     syncBarFormulas();
@@ -33272,6 +33350,8 @@ var LOCK_CLEAR_GAP = 14; // room for the padlock's pulsing halo
 var SHARED_BTN_GAP = 8;
 function keepLockClear(){
   if (IS_ISOPANE || !isoLockEl) return;
+  // Moved, they are cut again where the pane's windows cover them.
+  syncCtlUnder();
   // Swapping, the column between the rings stands where it stands: placed
   // by the taller rows of the two groups, which only trade sides, it would
   // jump while one side's rows are new and the other's not yet, and the
