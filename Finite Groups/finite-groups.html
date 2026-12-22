@@ -2988,7 +2988,11 @@
   /* Its twin at the left edge opens a new ring on the left: this ring moves
      into the pane on the right and a picker covers the left side. */
   .fs-win-body.is-ring > .iso-add.is-left{ right:auto; left:10px; }
-  .iso-pick.is-left{ inset:0 auto 0 0; z-index:5; width:calc(50% - 7px); backdrop-filter:var(--frost-blur); -webkit-backdrop-filter:var(--frost-blur); background:color-mix(in srgb, var(--bg) 45%, transparent); }
+  /* A new ring's picker on the left looks as one on the right does: it
+     hides the left half, its stand-in and menu laid out as the right
+     pane's mirror image (the --pick-* insets, from syncLeftPickBox). */
+  .iso-pick.is-left{ inset:0 auto 0 0; z-index:5; width:calc(50% - 7px); background:linear-gradient(var(--panel), var(--panel)), var(--bg-1); }
+  .iso-pick.is-left > :is(.iso-pick-ghost, .iso-pick-menu){ inset:var(--pick-t, 0) var(--pick-r, 0) var(--pick-b, 0) var(--pick-l, 0); }
   /* A new ring constructed on the left: all but its group parameters is
      blurred until a modulus is entered. */
   :root.is-host-blank .fs-win-body.is-ring.ring-body > :not(.fs-win-row-ctl, .iso-pane, .iso-add), :root.is-host-blank .fs-win-body.is-ring.ring-body #keep-top-row{ filter:blur(8px); opacity:.5; pointer-events:none; user-select:none; }
@@ -28315,12 +28319,47 @@ function syncRingCloseLabel(){
 // which then lifts.
 var isoAddEl = $('iso-add');
 var isoPickEl = null;
+// The left picker's stand-in and menu take the box a right picker has in
+// the pane, mirrored: its top and bottom (leftPickBox, measured from the
+// window's top and foot before the pane opened), as far from the window's
+// left edge as the pane is from its right, as wide as the pane less the gap
+// a right picker keeps from the line between the rings.
+var leftPickWatch = null, leftPickBox = null;
+// Where a right picker's pane would be, this ring alone: the pane shown,
+// empty and picking, for as long as it takes to measure it, then hidden
+// again before anything is drawn.
+function rightPickBox(){
+  var body = isoAddEl.parentNode, had = body.classList.contains('has-iso-pane');
+  isoPaneEl.classList.add('is-picking');
+  isoPaneEl.hidden = false;
+  body.classList.add('has-iso-pane');
+  var bb = boxOf(body), pb = boxOf(isoPaneEl);
+  isoPaneEl.hidden = true;
+  isoPaneEl.classList.remove('is-picking');
+  body.classList.toggle('has-iso-pane', had);
+  return pb.height ? { top: pb.top - bb.top, foot: bb.bottom - pb.bottom } : null;
+}
+function syncLeftPickBox(){
+  if (!isoPickEl || !isoPickEl.classList.contains('is-left') || isoPaneEl.hidden) return;
+  var body = boxOf(isoAddEl.parentNode), pane = boxOf(isoPaneEl), pick = boxOf(isoPickEl);
+  if (!pane.width || !pick.width) return;
+  var left = body.right - pane.right, width = pane.width - 12;
+  var top = leftPickBox ? body.top + leftPickBox.top : pane.top;
+  var bottom = leftPickBox ? body.bottom - leftPickBox.foot : pane.bottom;
+  isoPickEl.style.setProperty('--pick-t', Math.max(0, top - pick.top) + 'px');
+  isoPickEl.style.setProperty('--pick-b', Math.max(0, pick.bottom - bottom) + 'px');
+  isoPickEl.style.setProperty('--pick-l', left + 'px');
+  isoPickEl.style.setProperty('--pick-r', Math.max(0, pick.width - left - width) + 'px');
+}
 function endIsoPick(){
+  if (leftPickWatch){ leftPickWatch.disconnect(); leftPickWatch = null; }
   if (isoPickEl) isoPickEl.remove();
   isoPickEl = null;
   isoPaneEl.classList.remove('is-picking');
 }
-function isoPickSection(key, chips, whole, tipKey){
+// pick(a), when given, is what a click on chip a's item does; else it
+// opens a's group in the pane.
+function isoPickSection(key, chips, whole, tipKey, pick){
   var sec = document.createElement('section');
   sec.className = 'iso-pick-sec';
   var head = document.createElement('p');
@@ -28338,6 +28377,7 @@ function isoPickSection(key, chips, whole, tipKey){
     b.appendChild(a.querySelector('.iso-name').cloneNode(true));
     b.addEventListener('click', function(){
       if (isoPickEl.classList.contains('is-chosen')) return;
+      if (pick){ pick(a); return; }
       openIsoPane(a, whole && drawn ? drawn.G.generators[0] : null);
     });
     list.appendChild(b);
@@ -28353,10 +28393,12 @@ function isoPickSection(key, chips, whole, tipKey){
 }
 // The two lists under Construct own ring / group: the groups isomorphic to
 // the whole group, and to the subgroup on show.
-function isoPickIsoSections(){
+// pickWhole and pickSub, when given, are what a click on each list's
+// items does (the left picker's).
+function isoPickIsoSections(pickWhole, pickSub){
   var chips = function(el){ return Array.prototype.slice.call(el.querySelectorAll('a.iso-chip')); };
-  var whole = isoPickSection('cyclicGroups.isoPickGroupIso', chips(isoGroupChipsEl), true, 'cyclicGroups.isoPickGroupIsoTitle');
-  var sub = isoPickSection('cyclicGroups.isoPickSubIso', isoPanelEl.hidden ? [] : chips(isoPanelEl), false, 'cyclicGroups.isoPickSubIsoTitle');
+  var whole = isoPickSection('cyclicGroups.isoPickGroupIso', chips(isoGroupChipsEl), true, 'cyclicGroups.isoPickGroupIsoTitle', pickWhole);
+  var sub = isoPickSection('cyclicGroups.isoPickSubIso', isoPanelEl.hidden ? [] : chips(isoPanelEl), false, 'cyclicGroups.isoPickSubIsoTitle', pickSub);
   whole.classList.add('is-whole');
   sub.classList.add('is-sub');
   return [whole, sub];
@@ -28381,14 +28423,7 @@ function openIsoPick(){
   if (IS_ISOPANE || IS_PREVIEW || isoPane || isoPickEl) return;
   isoPickEl = document.createElement('div');
   isoPickEl.className = 'iso-pick';
-  var ghost = document.createElement('div');
-  ghost.className = 'iso-pick-ghost';
-  ghost.setAttribute('aria-hidden', 'true');
-  ['iso-ghost-row', 'iso-ghost-row is-short', 'iso-ghost-row', 'iso-ghost-ring'].forEach(function(c){
-    var d = document.createElement('div');
-    d.className = c;
-    ghost.appendChild(d);
-  });
+  var ghost = isoPickGhost();
   var menu = isoPickMenu(isoPickIsoSections(), function(){
     if (!isoPickEl.classList.contains('is-chosen')) openOwnPane();
   }, unitsOffer() && { head: 'cyclicGroups.isoPickUnitsHeadLeft', pick: function(){
@@ -28407,6 +28442,18 @@ function openIsoPick(){
   if (first) first.focus();
 }
 isoAddEl.addEventListener('click', openIsoPick);
+// The blurred stand-in for a ring behind a picker.
+function isoPickGhost(){
+  var ghost = document.createElement('div');
+  ghost.className = 'iso-pick-ghost';
+  ghost.setAttribute('aria-hidden', 'true');
+  ['iso-ghost-row', 'iso-ghost-row is-short', 'iso-ghost-row', 'iso-ghost-ring'].forEach(function(c){
+    var d = document.createElement('div');
+    d.className = c;
+    ghost.appendChild(d);
+  });
+  return ghost;
+}
 // An iso picker's menu: its top half holds "construct your own" alone,
 // whose click calls onOwn; its bottom half, the suggestions, the sections
 // isoSecs (its lists of isomorphic groups), then, when units is given
@@ -28521,38 +28568,37 @@ function endHostBlank(){
 function openLeftPick(){
   if (IS_ISOPANE || IS_PREVIEW || IS_RINGWIN || isoPane || isoPickEl || !drawn) return;
   var G = drawn.G;
-  var whole = Array.prototype.slice.call(isoGroupChipsEl.querySelectorAll('a.iso-chip'));
+  // The lists are made while this ring still holds its group, the subgroup
+  // on show the one a subgroup's isomorphism links through.
+  var secs = isoPickIsoSections(pickLeft, pickLeftSub);
+  leftPickBox = rightPickBox();
+  var subGen = state.noSub ? null : state.gen;
   var h = !G.cyclic ? G.identity : !state.noSub && G.orders[state.gen] === G.order ? state.gen : G.generators[0];
-  isoPane = { h: h, q: cleanRingQuery(stateQuery().toString()), parent: null, g: null, sub: null, unlocked: true, link: 'none', blank: false, hostBlank: true };
+  isoPane = { h: h, q: cleanRingQuery(stateQuery().toString()), parent: null, g: null, sub: null, unlocked: true, link: 'none', blank: false, hostBlank: true, leftSub: subGen };
   isoPaneEl.hidden = false; syncRingBodyHas();
   loadIsoFrame();
   isoAddLeftEl.classList.remove('is-shown');
   isoPickEl = document.createElement('div');
   isoPickEl.className = 'iso-pick is-left';
-  var sec = isoPickSection('cyclicGroups.isoPickWhole', [], true);
-  var menu = isoPickMenu([sec], function(){
+  var menu = isoPickMenu(secs, function(){
     endIsoPick();
     document.documentElement.classList.add('is-host-blank');
     nInputEl.value = '';
     nInputEl.focus();
     syncIsoKeys();
   }, unitsOffer() && { head: 'cyclicGroups.isoPickUnitsHeadRight', pick: pickLeftUnits });
-  var list = sec.querySelector('.iso-pick-list');
-  if (whole.length) list.replaceChildren();
-  whole.forEach(function(a){
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'iso-pick-item';
-    b.title = a.title;
-    b.appendChild(a.querySelector('.iso-name').cloneNode(true));
-    b.addEventListener('click', function(){ pickLeft(a); });
-    list.appendChild(b);
-  });
+  isoPickEl.appendChild(isoPickGhost());
   isoPickEl.appendChild(menu);
+  if (window.ResizeObserver){
+    leftPickWatch = new ResizeObserver(syncLeftPickBox);
+    leftPickWatch.observe(isoPaneEl);
+    leftPickWatch.observe(isoAddEl.parentNode);
+  }
   isoPickEl.addEventListener('keydown', function(e){
     if (e.key === 'Escape'){ e.preventDefault(); closeLeftRing(); }
   });
   isoAddEl.parentNode.appendChild(isoPickEl);
+  syncLeftPickBox();
   syncIsoPaneLabels();
   syncIsoKeys();
   var first = menu.querySelector('button');
@@ -28574,6 +28620,19 @@ function pickLeft(a){
   applyRingQuery(q);
   answerIsoAsk(true);
   syncIsoPaneLabels();
+}
+// A group isomorphic to the subgroup on show takes the left ring's place,
+// linked and locked to that subgroup of the ring now on the right, as a
+// swap of the rings leaves a subgroup's isomorphism: the whole group here,
+// the subgroup in the pane.
+function pickLeftSub(a){
+  if (!isoPane || !isoPane.hostBlank || !Number.isInteger(isoPane.leftSub)) return;
+  isoPane.h = isoPane.leftSub;
+  isoPane.hsub = true;
+  isoPane.row = isoPane.leftSub;
+  isoPane.gAuto = false;
+  isoPane.sub = null;
+  pickLeft(a);
 }
 // the group of units of the right pane's additive group: the left ring becomes (ℤ/nℤ)×, the
 // n of the additive group now on the right, linked to nothing.
