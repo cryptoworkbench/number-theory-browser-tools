@@ -14069,7 +14069,7 @@ if (IS_RINGWIN){
   window.addEventListener('message', function(e){
     var d = e.data;
     if (e.source !== window.parent || !d || typeof d !== 'object') return;
-    if (d.iso === 'angle' || d.iso === 'spread' || d.iso === 'paint' || d.iso === 'hover' || d.iso === 'interlock' || d.iso === 'select' || d.iso === 'whole' || d.iso === 'cosets' || d.iso === 'numset' || d.iso === 'subexpr' || d.iso === 'preview' || d.iso === 'combine' || d.iso === 'dh' || d.iso === 'invblink' || d.iso === 'genhot' || d.iso === 'genwrap' || d.iso === 'genname'){
+    if (d.iso === 'angle' || d.iso === 'spread' || d.iso === 'paint' || d.iso === 'hover' || d.iso === 'interlock' || d.iso === 'select' || d.iso === 'whole' || d.iso === 'cosets' || d.iso === 'numset' || d.iso === 'subexpr' || d.iso === 'preview' || d.iso === 'combine' || d.iso === 'dh' || d.iso === 'invblink' || d.iso === 'genhot' || d.iso === 'tophot' || d.iso === 'genwrap' || d.iso === 'genname'){
       if (IS_ISOPANE) isoReceive(d);
       return;
     }
@@ -16773,6 +16773,7 @@ exprSlotEl.parentNode.addEventListener('pointermove', function(e){
   exprSlotEl.classList.toggle('is-side-hot', side);
   body.classList.toggle('is-top-hot', inTopBand(ptX(e), ptY(e)));
   tellGenHot(body.classList.contains('is-top-hot') && !!genRow() && genRow().classList.contains('is-top-row-hot'));
+  tellTopHot();
   tellCtlHot();
   var pr = boxOf(subgroupsPanelEl), pt = pr.top + (parseFloat(subgroupsPanelEl.style.getPropertyValue('--sub-t')) || 0);
   // The band under the panel, with the cards it takes in, is the panel's too.
@@ -17073,6 +17074,56 @@ function tellCtlHot(){
   ctlHotSent = on;
   tellHost({ isopane: 'ctlhot', on: on });
 }
+// Locked together (isoTurnsTogether), the two rings' control rows are hot
+// together as well: the row under the pointer in either ring (its place in
+// TOP_ROWS, or -1 for none) is told to the other ('tophot'), which makes
+// its own row of that place hot, its band frosting or turning solid behind
+// it as the hovered ring's does, unless its own pointer is in its rows.
+var topHotSent = -1;
+function tellTopHot(){
+  var body = exprSlotEl.parentNode, row = -1;
+  if (isoTurnsTogether() && body.classList.contains('is-top-hot')){
+    var hot = body.querySelector(':scope > .is-top-row-hot');
+    if (hot) row = TOP_ROWS.indexOf(getComputedStyle(hot).gridRowStart);
+  }
+  if (row === topHotSent) return;
+  topHotSent = row;
+  isoTell({ iso: 'tophot', row: row });
+}
+// (The holding ring counts as hovered while the pointer is over the pane,
+// which lies in its body: only its own rows' hover keeps the pane's out.)
+function ownRowsHovered(){
+  return exprSlotEl.parentNode.matches(':hover') && !(!IS_ISOPANE && isoPaneEl && isoPaneEl.matches(':hover'));
+}
+function heatTopRow(row){
+  var body = exprSlotEl.parentNode;
+  if (ownRowsHovered()) return;
+  var at = null;
+  if (row >= 0 && isoTurnsTogether()) Array.prototype.some.call(body.children, function(el){
+    if (TOP_ROWS.indexOf(getComputedStyle(el).gridRowStart) !== row) return false;
+    var r = boxOf(el);
+    if (!r.height) return false;
+    at = r;
+    return true;
+  });
+  var band = at && topBand();
+  if (band){
+    body.classList.toggle('is-top-hot', inTopBand(band.left + 1, (at.top + at.bottom) / 2));
+    return;
+  }
+  body.classList.remove('is-top-hot');
+  markTopRow(-1);
+}
+// The pointer going over the pane leaves the holding ring's own rows,
+// though no pointerleave says so.
+if (!IS_ISOPANE && isoPaneEl) isoPaneEl.addEventListener('pointerenter', function(){
+  var body = exprSlotEl.parentNode;
+  if (!body.classList.contains('is-top-hot')) return;
+  body.classList.remove('is-top-hot');
+  markTopRow(-1);
+  tellGenHot(false);
+  tellTopHot();
+});
 function tellGenHot(on){
   on = on && rowsMerged();
   if (on === genHotSent) return;
@@ -17218,6 +17269,7 @@ exprSlotEl.parentNode.addEventListener('pointerleave', function(){
   exprSlotEl.parentNode.classList.remove('is-top-hot');
   markTopRow(-1);
   tellGenHot(false);
+  tellTopHot();
   tellCtlHot();
   subPtrHot = false;
   syncSubHot();
@@ -28987,6 +29039,7 @@ function isoReceive(d){
   if (d.iso === 'settle'){ if (!IS_ISOPANE && isoTurnsTogether()) settleTurn(); return; }
   if (d.iso === 'paint'){ if (!isoPaintsFrom()) isoTakePaints(d.paints); return; }
   if (d.iso === 'genhot'){ frostGenRow(d.on === true); return; }
+  if (d.iso === 'tophot'){ heatTopRow(Number.isInteger(d.row) ? d.row : -1); return; }
   if (d.iso === 'gcramp'){ if (!IS_ISOPANE){ paneGLeft = typeof d.left === 'number' && isFinite(d.left) ? d.left : null; syncGenWrap(); } return; }
   if (d.iso === 'genwrap'){ if (IS_ISOPANE){ setGenWrap(d.on === true); } return; }
   if (d.iso === 'genname'){ if (IS_ISOPANE){ var gh = typeof d.h === 'number' && isFinite(d.h) && d.h > 0 ? Math.min(d.h, 200) : 0; if (gh) document.documentElement.style.setProperty('--gen-name-h', gh + 'px'); else document.documentElement.style.removeProperty('--gen-name-h'); } return; }
@@ -29468,7 +29521,7 @@ window.addEventListener('message', function(e){
       if (num(lg.g) && logOk){ isoPaneLegend.g = lg.g; isoPaneLegend.log = lg.log; }
     }
     syncIsoKeys();
-  } else if (d.iso === 'angle' || d.iso === 'settle' || d.iso === 'hover' || d.iso === 'select' || d.iso === 'cosets' || d.iso === 'combine' || d.iso === 'dh' || d.iso === 'genhot' || d.iso === 'gcramp' || d.iso === 'paint'){
+  } else if (d.iso === 'angle' || d.iso === 'settle' || d.iso === 'hover' || d.iso === 'select' || d.iso === 'cosets' || d.iso === 'combine' || d.iso === 'dh' || d.iso === 'genhot' || d.iso === 'tophot' || d.iso === 'gcramp' || d.iso === 'paint'){
     isoReceive(d);
   } else if (d.isopane === 'built'){
     // A pane just built hears this ring's head anew.
