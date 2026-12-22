@@ -21900,9 +21900,18 @@ cayleyRevealBtnEl.addEventListener('click', function(){
   if (drawn){ drawCayley(drawn.G); mirrorToUrl(drawn.G); }
   cayleyRevealBtnEl.focus({ preventScroll: true });
 });
+// Split while docked, both rings' tables come up out of the strip at once:
+// the pane hears it with the split itself (cayleyUndockNow).
+var cayleyUndockNow = false;
 cayleyMergeBtnEl.addEventListener('click', function(){
   state.cayleyMerged = !state.cayleyMerged;
+  if (!state.cayleyMerged && state.cayleyDock){
+    state.cayleyDock = false;
+    syncPanes();
+    cayleyUndockNow = true;
+  }
   postIsoShared(false);
+  cayleyUndockNow = false;
   if (drawn){ drawCayley(drawn.G); mirrorToUrl(drawn.G); }
   syncBarFormulas();
   cayleyMergeBtnEl.focus({ preventScroll: true });
@@ -28857,7 +28866,7 @@ function isoSharedPayload(){
   return p;
 }
 function isoSharedAll(){
-  return { ringhost: 'shared', cayleyMerged: cayleyMerged(), linked: isoLinked(), isogen: isoPane ? isoPane.h : null, isosub: !!(isoPane && isoPane.hsub === true), lock: !!(isoPane && isoPane.lockNow), gen: isoPane && isoPane.lockNow ? isoLockGen() : null, expr: isoPane && isoPane.lockNow && Number.isInteger(isoPane.lockExpr) ? isoPane.lockExpr : null, colors: state.colors, colorBy: state.colorBy, picks: state.picks, legend: legendShown, elSide: state.elSide, dir: state.dir, backward: state.backward, swapColors: state.swapColors, oneLine: state.oneLine, oneLinePair: state.oneLinePair, oneLineSquare: state.oneLineSquare, oneLineCube: state.oneLineCube, oneLineFourth: state.oneLineFourth, oneLineFifth: state.oneLineFifth, oneLineSixth: state.oneLineSixth, powerSides: state.powerSides, powerExps: state.powerExps, powerLayers: state.powerLayers, customColors: state.customColors, inColor: state.inColor, outColor: state.outColor, akey: state.akey, rowsLook: state.rowsLook, cardLooks: state.cardLooks, winRest: state.winRest, winHot: state.winHot, blurBeads: state.blurBeads, centreMod: state.centreMod, wheelName: state.wheelName, cord: state.cord, guide: state.guide, genexp: genExpShown(), split: splitOn && subgroupsPanelEl.parentNode === ringSplitEl, dock: paneDockRect(), splitShare: splitShare, zoomwheel: zoomWheelOn, formulaRow: state.subFormulaRowR, formulaRing: state.subFormulaRingR, fswap: state.fSwapR, fmap: fmapPair(state.fmapR), chosenBase: state.chosenBaseR, logBaseLock: state.logBaseLockR, simplify: state.subSimplify, bare: state.subBare, idxGeneral: state.idxGeneral, lagrangeOff: state.lagrangeOff, combineMode: state.combineMode, combineK: state.combineK, combineSqm: state.combineSqm, combineSqmWay: state.combineSqmWay, combineSlow: state.combineSlow, combineSlowAb: state.combineSlowAb, zoom: twoRings() && isoTurnsTogether() ? ringZoom : null, foot: paneFoot, sel: isoSelNow(), pref: state.prefDir, swaps: paneSwapList(), others: paneOtherList() };
+  return { ringhost: 'shared', cayleyUndock: cayleyUndockNow, cayleyMerged: cayleyMerged(), linked: isoLinked(), isogen: isoPane ? isoPane.h : null, isosub: !!(isoPane && isoPane.hsub === true), lock: !!(isoPane && isoPane.lockNow), gen: isoPane && isoPane.lockNow ? isoLockGen() : null, expr: isoPane && isoPane.lockNow && Number.isInteger(isoPane.lockExpr) ? isoPane.lockExpr : null, colors: state.colors, colorBy: state.colorBy, picks: state.picks, legend: legendShown, elSide: state.elSide, dir: state.dir, backward: state.backward, swapColors: state.swapColors, oneLine: state.oneLine, oneLinePair: state.oneLinePair, oneLineSquare: state.oneLineSquare, oneLineCube: state.oneLineCube, oneLineFourth: state.oneLineFourth, oneLineFifth: state.oneLineFifth, oneLineSixth: state.oneLineSixth, powerSides: state.powerSides, powerExps: state.powerExps, powerLayers: state.powerLayers, customColors: state.customColors, inColor: state.inColor, outColor: state.outColor, akey: state.akey, rowsLook: state.rowsLook, cardLooks: state.cardLooks, winRest: state.winRest, winHot: state.winHot, blurBeads: state.blurBeads, centreMod: state.centreMod, wheelName: state.wheelName, cord: state.cord, guide: state.guide, genexp: genExpShown(), split: splitOn && subgroupsPanelEl.parentNode === ringSplitEl, dock: paneDockRect(), splitShare: splitShare, zoomwheel: zoomWheelOn, formulaRow: state.subFormulaRowR, formulaRing: state.subFormulaRingR, fswap: state.fSwapR, fmap: fmapPair(state.fmapR), chosenBase: state.chosenBaseR, logBaseLock: state.logBaseLockR, simplify: state.subSimplify, bare: state.subBare, idxGeneral: state.idxGeneral, lagrangeOff: state.lagrangeOff, combineMode: state.combineMode, combineK: state.combineK, combineSqm: state.combineSqm, combineSqmWay: state.combineSqmWay, combineSlow: state.combineSlow, combineSlowAb: state.combineSlowAb, zoom: twoRings() && isoTurnsTogether() ? ringZoom : null, foot: paneFoot, sel: isoSelNow(), pref: state.prefDir, swaps: paneSwapList(), others: paneOtherList() };
 }
 // The subgroup chosen, as the select message gives it ({ k, follow, beads }), for
 // a flip to carry over to the pane with it; null while not interlocked.
@@ -28964,6 +28973,11 @@ function applyIsoShared(d){
   if (flag(d.zoomwheel)){ zoomWheelOn = d.zoomwheel; zoomWheelEl.setAttribute('aria-pressed', zoomWheelOn ? 'true' : 'false'); }
   // Merged into the holder's table of pairs, this ring's table goes.
   if (flag(d.cayleyMerged)) paneCayleyMerged = d.cayleyMerged;
+  if (d.cayleyUndock === true && state.cayleyDock){
+    state.cayleyDock = false;
+    syncPanes();
+    if (drawn){ drawCayley(drawn.G); mirrorToUrl(drawn.G); }
+  }
   // The link's generator here, which the holding ring may move to another
   // generator of this group once the two are found isomorphic.
   if (Number.isInteger(d.isogen) && d.isogen >= 0) ISO_GEN = d.isogen;
