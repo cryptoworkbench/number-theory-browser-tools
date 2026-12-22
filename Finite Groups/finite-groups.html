@@ -3008,7 +3008,11 @@
   .iso-pick-item:hover{ background:color-mix(in srgb, var(--accent) 14%, transparent); border-color:var(--accent); }
   .iso-pick-item:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; }
   .iso-pick-none{ margin:0; font-size:.86rem; color:var(--text-dim); }
-  .iso-pick-sec.is-own{ display:flex; justify-content:center; }
+  .iso-pick-sec.is-own{ display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+  /* Its two kinds of options, each under its own head: Isomorphic options
+     (the two lists), then Other options (the items of .is-own). */
+  .iso-pick-group{ display:flex; flex-direction:column; gap:10px; }
+  .iso-pick-group-head{ max-width:420px; width:100%; margin:0 auto; font-family:var(--font-sans); font-size:.78rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--text-dim); }
   .iso-pick-item.is-own{ padding:8px 18px; font-weight:600; color:var(--accent); border-color:var(--accent); }
   /* Asked whether to lock an isomorphism found: a card on the line between
      the rings, where the padlock would sit. */
@@ -28353,6 +28357,13 @@ function refreshIsoPick(){
     var old = isoPickEl.querySelector('.iso-pick-sec.' + c);
     if (old) old.replaceWith(fresh[i]);
   });
+  // The group of units comes and goes as this ring turns additive or not.
+  var own = isoPickEl.querySelector('.iso-pick-sec.is-own'), units = own && own.children[1];
+  if (own && !units && unitsOffer()){
+    own.appendChild(isoPickOwnItem('cyclicGroups.isoPickUnitsLeft', function(){
+      if (!isoPickEl.classList.contains('is-chosen')) openUnitsPane();
+    }));
+  } else if (units && !unitsOffer()) units.remove();
 }
 function openIsoPick(){
   if (IS_ISOPANE || IS_PREVIEW || isoPane || isoPickEl) return;
@@ -28366,10 +28377,11 @@ function openIsoPick(){
     d.className = c;
     ghost.appendChild(d);
   });
-  var menu = isoPickMenu(function(){
+  var menu = isoPickMenu(isoPickIsoSections(), function(){
     if (!isoPickEl.classList.contains('is-chosen')) openOwnPane();
-  });
-  isoPickIsoSections().forEach(function(sec){ menu.appendChild(sec); });
+  }, unitsOffer() && { key: 'cyclicGroups.isoPickUnitsLeft', pick: function(){
+    if (!isoPickEl.classList.contains('is-chosen')) openUnitsPane();
+  } });
   isoPickEl.appendChild(ghost);
   isoPickEl.appendChild(menu);
   isoPaneEl.appendChild(isoPickEl);
@@ -28383,22 +28395,66 @@ function openIsoPick(){
   if (first) first.focus();
 }
 isoAddEl.addEventListener('click', openIsoPick);
-// An iso picker's menu, opening with its own section's one item, "construct
-// your own"; a click on that item calls onOwn.
-function isoPickMenu(onOwn){
+// An iso picker's menu: under Isomorphic options the sections isoSecs (its
+// lists of isomorphic groups), then under Other options "construct your
+// own", whose click calls onOwn, and, when units is given ({ key, pick }),
+// the group of units of the other ring's additive group, named by units.key
+// for the side that ring is on, whose click calls units.pick.
+function isoPickGroup(key, cls){
+  var group = document.createElement('div');
+  group.className = 'iso-pick-group ' + cls;
+  var head = document.createElement('p');
+  head.className = 'iso-pick-group-head';
+  head.textContent = translate(key);
+  group.appendChild(head);
+  return group;
+}
+function isoPickOwnItem(key, onClick){
+  var b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'iso-pick-item is-own';
+  b.textContent = translate(key);
+  b.addEventListener('click', onClick);
+  return b;
+}
+function isoPickMenu(isoSecs, onOwn, units){
   var menu = document.createElement('div');
   menu.className = 'iso-pick-menu';
   menu.setAttribute('role', 'group');
+  var iso = isoPickGroup('cyclicGroups.isoPickIsoHead', 'is-iso');
+  isoSecs.forEach(function(sec){ iso.appendChild(sec); });
+  menu.appendChild(iso);
+  var other = isoPickGroup('cyclicGroups.isoPickOtherHead', 'is-other');
   var own = document.createElement('section');
   own.className = 'iso-pick-sec is-own';
-  var ownBtn = document.createElement('button');
-  ownBtn.type = 'button';
-  ownBtn.className = 'iso-pick-item is-own';
-  ownBtn.textContent = translate('cyclicGroups.isoPickConstruct');
-  ownBtn.addEventListener('click', onOwn);
-  own.appendChild(ownBtn);
-  menu.appendChild(own);
+  own.appendChild(isoPickOwnItem('cyclicGroups.isoPickConstruct', onOwn));
+  if (units) own.appendChild(isoPickOwnItem(units.key, units.pick));
+  other.appendChild(own);
+  menu.appendChild(other);
   return menu;
+}
+// The group of units is offered beside a ring showing an additive ℤ/nℤ (no
+// curve) whose units fit a ring.
+function unitsOffer(){
+  return !!drawn && state.mode === 'additive' && !state.ec && state.n <= maxN('multiplicative');
+}
+function unitsGroup(){ return buildGroup('multiplicative', state.n); }
+function unitsGen(U){ return U.cyclic ? U.generators[0] : U.identity; }
+// Open group of units from left pane: the pane opens on (ℤ/nℤ)×, this
+// ring's n, unlinked and unlocked, as a ring of its own does, but drawn.
+function openUnitsPane(){
+  if (IS_ISOPANE || IS_PREVIEW || !unitsOffer()) return;
+  var U = unitsGroup(), p = new URLSearchParams();
+  p.set('mode', 'multiplicative');
+  p.set('n', String(state.n));
+  p.set('gen', String(unitsGen(U)));
+  isoPane = { h: unitsGen(U), q: cleanRingQuery(p.toString()), parent: null, g: null, sub: null, unlocked: true, link: 'none', blank: false };
+  isoPaneEl.hidden = false; syncRingBodyHas();
+  if (isoPickEl) isoPickEl.classList.add('is-chosen');
+  loadIsoFrame();
+  if (isoPickEl) isoPaneFrame.classList.add('is-blurred');
+  syncIsoPaneLabels();
+  syncIsoKeys();
 }
 // The + shows while the pointer is near the window's right edge, level
 // with the ring. Its twin, opening a new ring on the left, near the left edge.
@@ -28447,14 +28503,14 @@ function openLeftPick(){
   isoAddLeftEl.classList.remove('is-shown');
   isoPickEl = document.createElement('div');
   isoPickEl.className = 'iso-pick is-left';
-  var menu = isoPickMenu(function(){
+  var sec = isoPickSection('cyclicGroups.isoPickWhole', [], true);
+  var menu = isoPickMenu([sec], function(){
     endIsoPick();
     document.documentElement.classList.add('is-host-blank');
     nInputEl.value = '';
     nInputEl.focus();
     syncIsoKeys();
-  });
-  var sec = isoPickSection('cyclicGroups.isoPickWhole', [], true);
+  }, unitsOffer() && { key: 'cyclicGroups.isoPickUnitsRight', pick: pickLeftUnits });
   var list = sec.querySelector('.iso-pick-list');
   if (whole.length) list.replaceChildren();
   whole.forEach(function(a){
@@ -28466,7 +28522,6 @@ function openLeftPick(){
     b.addEventListener('click', function(){ pickLeft(a); });
     list.appendChild(b);
   });
-  menu.appendChild(sec);
   isoPickEl.appendChild(menu);
   isoPickEl.addEventListener('keydown', function(e){
     if (e.key === 'Escape'){ e.preventDefault(); closeLeftRing(); }
@@ -28493,6 +28548,20 @@ function pickLeft(a){
   applyRingQuery(q);
   answerIsoAsk(true);
   syncIsoPaneLabels();
+}
+// Open group of units from right pane: the left ring becomes (ℤ/nℤ)×, the
+// n of the additive group now on the right, linked to nothing.
+function pickLeftUnits(){
+  if (!isoPane || !isoPane.hostBlank) return;
+  var n = new URLSearchParams(isoPane.q).get('n');
+  endIsoPick();
+  isoPane.hostBlank = false;
+  var q = new URLSearchParams();
+  q.set('mode', 'multiplicative');
+  q.set('n', n);
+  applyRingQuery(q);
+  syncIsoPaneLabels();
+  syncIsoKeys();
 }
 isoAddLeftEl.addEventListener('click', openLeftPick);
 // A ring's subgroup on show inside its group, ⟨g⟩ ∈ G; just the group
