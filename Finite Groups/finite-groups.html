@@ -2730,6 +2730,22 @@
      already italic in its own letters. */
   .bead-label .bead-sub:not(.is-op){ font-style:normal; }
   .expr-sign-exp sup{ font-size:.62rem; line-height:1; margin-left:1px; translate:0 -.35em; vertical-align:baseline; }
+  /* Last, Exponents in natural expression: ℕ¹ (ℤ¹ signed; on a curve
+     (ℕ,ℕ)¹ or (ℤ,ℤ)¹, smaller). */
+  .expr-nat-exp{ display:flex; align-items:center; justify-content:center; font-family:var(--font-math); font-weight:400; font-size:.82rem; }
+  .expr-nat-exp sup{ font-size:.6rem; line-height:1; margin-left:1px; translate:0 -.35em; vertical-align:baseline; }
+  .expr-nat-exp.is-pair{ font-size:.5rem; letter-spacing:-.02em; }
+  .expr-nat-exp.is-pair sup{ font-size:.45rem; }
+  /* Unfolded where the slider stands upright, the four switches stand two
+     by two: ± and g^±, then E and ℕ¹. */
+  .expr-slot.is-side.is-adv:not(.is-sign-only) .expr-signs{ display:grid; grid-template-columns:repeat(2, auto); justify-content:center; gap:6px; flex:none; }
+  /* The On hover slider's three (it has no ℕ¹ of its own: the one choice is
+     for both) keep the fourth's place empty, so the two tracks start level:
+     in the row across, and two by two upright. */
+  .expr-hover-signs{ display:contents; }
+  .expr-sign-gap{ display:none; flex:none; width:26px; height:26px; }
+  .expr-slot.is-adv:not(.is-sign-only):has(#expr-nat-exp:not([hidden])) .expr-sign-gap{ display:block; }
+  .expr-slot.is-side.is-adv:not(.is-sign-only) .expr-hover-signs{ display:grid; grid-template-columns:repeat(2, auto); justify-content:center; gap:6px; flex:none; }
   /* On a curve written as multiples kP, it reads ℕP, or lit ℤP. */
   .expr-sign-exp.is-mult{ font-family:var(--font-math); font-weight:400; font-size:.78rem; }
   /* With the On hover slider folded away, the three switches (±, g^±, E)
@@ -4145,6 +4161,7 @@
                 <button type="button" class="expr-sign" id="expr-sign" aria-pressed="false">±</button>
                 <button type="button" class="expr-sign expr-sign-exp" id="expr-sign-exp" aria-pressed="false"><span class="expr-sign-base">g</span><sup>±</sup></button>
                 <button type="button" class="expr-sign expr-id-e" id="expr-id-e" aria-pressed="false"><span class="expr-id-e-glyph">E</span></button>
+                <button type="button" class="expr-sign expr-nat-exp" id="expr-nat-exp" aria-pressed="false"></button>
               </span>
             </span>
             <span class="expr-nat" id="expr-nat" aria-hidden="true" data-i18n="cyclicGroups.exprNatural">Natural</span>
@@ -4158,9 +4175,12 @@
           <button type="button" class="expr-side-lock" id="expr-side-lock" aria-pressed="false" hidden></button>
           <span class="expr-name expr-hover-row" aria-hidden="true" data-i18n="cyclicGroups.exprOnHover">On hover</span>
           <div class="expr-scale expr-hover-row">
-            <button type="button" class="expr-sign" id="expr-hover-sign" aria-pressed="false">±</button>
-            <button type="button" class="expr-sign expr-sign-exp" id="expr-hover-sign-exp" aria-pressed="false"><span class="expr-sign-base">g</span><sup>±</sup></button>
-            <button type="button" class="expr-sign expr-id-e" id="expr-hover-id-e" aria-pressed="false"><span class="expr-id-e-glyph">E</span></button>
+            <span class="expr-hover-signs">
+              <button type="button" class="expr-sign" id="expr-hover-sign" aria-pressed="false">±</button>
+              <button type="button" class="expr-sign expr-sign-exp" id="expr-hover-sign-exp" aria-pressed="false"><span class="expr-sign-base">g</span><sup>±</sup></button>
+              <button type="button" class="expr-sign expr-id-e" id="expr-hover-id-e" aria-pressed="false"><span class="expr-id-e-glyph">E</span></button>
+              <span class="expr-sign-gap" aria-hidden="true"></span>
+            </span>
             <span class="expr-nat" id="expr-hover-nat" aria-hidden="true" data-i18n="cyclicGroups.exprNatural">Natural</span>
             <div class="expr-track">
               <input type="range" class="expr-range" id="expr-hover-slider" min="0" max="0" step="1" value="0" aria-orientation="horizontal" aria-label="Element expression on hover" data-i18n-aria-label="cyclicGroups.exprHoverLabel">
@@ -5169,7 +5189,7 @@ exprMoreWrapEl.addEventListener('keydown', function(e){
   setExprMore(false);
   exprMoreEl.focus();
 });
-var exprSignExpEl = $('expr-sign-exp'), exprIdEEl = $('expr-id-e'), exprHoverIdEEl = $('expr-hover-id-e');
+var exprSignExpEl = $('expr-sign-exp'), exprIdEEl = $('expr-id-e'), exprHoverIdEEl = $('expr-hover-id-e'), exprNatExpEl = $('expr-nat-exp');
 var exprHoverSignEl = $('expr-hover-sign');
 var exprHoverSignExpEl = $('expr-hover-sign-exp');
 var combineKeyEl = $('combine-key');
@@ -5949,6 +5969,21 @@ function syncExpr(G){
   exprIdEEl.setAttribute('aria-pressed', String(state.idAsE));
   exprIdEEl.title = translate(state.idAsE ? 'cyclicGroups.exprIdEOff' : 'cyclicGroups.exprIdEOn');
   exprIdEEl.setAttribute('aria-label', exprIdEEl.title);
+  // Last, Exponents in natural expression: Natural with its exponents, x¹,
+  // or without, x; ℕ¹, or ℤ¹ in the signed form, and on an elliptic curve,
+  // whose points are pairs, (ℕ,ℕ)¹ or (ℤ,ℤ)¹. Not for a group with no
+  // generator, which has no powers to write, nor on a phone, which writes
+  // none.
+  var natSet = state.signed ? 'ℤ' : 'ℕ', natBase = document.createElement('span'), natSup = document.createElement('sup');
+  natBase.className = 'expr-nat-exp-base';
+  natBase.textContent = G.pts ? '(' + natSet + ',' + natSet + ')' : natSet;
+  natSup.textContent = '1';
+  exprNatExpEl.replaceChildren(natBase, natSup);
+  exprNatExpEl.classList.toggle('is-pair', !!G.pts);
+  exprNatExpEl.setAttribute('aria-pressed', String(!state.natExpOff));
+  exprNatExpEl.title = translate(state.natExpOff ? 'cyclicGroups.exprNatExpOn' : 'cyclicGroups.exprNatExpOff');
+  exprNatExpEl.setAttribute('aria-label', exprNatExpEl.title);
+  exprNatExpEl.hidden = !G.cyclic || IS_MOBILE;
   exprSignEl.hidden = !G.cyclic && !IS_MOBILE;
   exprSlotEl.hidden = false;
   exprSlotEl.classList.toggle('is-sign-only', !G.cyclic);
@@ -12435,9 +12470,7 @@ document.addEventListener('contextmenu', function(e){
   });
   setRingCtx(true, ptX(e), ptY(e), false, { line: line });
 }, true);
-// Right-clicking the expression slider at Natural opens the ring's menu
-// with only Exponents in natural expression ('gens'); at a generator it
-// opens no menu. The Subgroup row's formula, right-clicked ('gsub'),
+// The Subgroup row's formula, right-clicked ('gsub'),
 // opens it with the group's and the subgroup's names, the group's
 // cardinality and its generator count, each opening the copy submenu as the
 // Formulas item does.
@@ -12485,8 +12518,7 @@ function syncExprCtx(key){
   // The subgroup row's G = ⟨h⟩ ⊆ …: the group's name, the subgroup's, the
   // group's cardinality, its generator count, then the group's structure;
   // with the subgroup off, its row only names the group, and the menu
-  // offers the formulas there are, the subgroup's gone. The expression
-  // slider's menu ('gens') keeps only its ticks below.
+  // offers the formulas there are, the subgroup's gone.
   var forms = menuFormulas(drawn.G), have = forms.map(function(f){ return f.key; });
   var has = function(k){ return have.indexOf(k) !== -1; };
   // The formulas, each copied in the format picked, under headings of
@@ -12519,34 +12551,6 @@ function syncExprCtx(key){
       ringCtxEl.appendChild(it.item);
     });
   });
-  // Natural with its exponents, x¹, or without, x (the slider opens this
-  // menu only while it is at Natural); not for a group with no generator,
-  // which has no powers to write.
-  if (key !== 'gens' || !drawn || !drawn.G.cyclic) return;
-  var natExp = natExpTick();
-  natExp.classList.add('ring-ctx-expr');
-  ringCtxEl.appendChild(natExp);
-}
-// Exponents in natural expression: Natural with its exponents, x¹, or
-// without, x. Its symbol, in the icon column with the other entries', is
-// ℕ¹, or ℤ¹ in the signed form, and on an elliptic curve, whose points are
-// pairs, (ℕ,ℕ)¹ or (ℤ,ℤ)¹ in small type; its tick goes to the row's far end.
-function natExpTick(){
-  var tick = menuTick('menuitemcheckbox', translate('cyclicGroups.menuNatExp'), !state.natExpOff, function(){
-    setRingCtx(false);
-    toggleNatExp();
-  });
-  var mark = document.createElement('span');
-  mark.className = 'fs-icon';
-  mark.setAttribute('aria-hidden', 'true');
-  var set = state.signed ? 'ℤ' : 'ℕ';
-  mark.textContent = state.ec ? '(' + set + ',' + set + ')¹' : set + '¹';
-  if (state.ec) mark.classList.add('is-pair');
-  tick.classList.add('is-tick-end');
-  tick.appendChild(tick.firstChild);
-  tick.insertBefore(mark, tick.firstChild);
-  tick.addEventListener('pointerenter', function(){ setRingCopy(null); });
-  return tick;
 }
 $('gen-super').addEventListener('contextmenu', function(e){
   e.preventDefault();
@@ -13259,24 +13263,19 @@ function syncDhCtx(on, bead){
   }
   return first;
 }
-// At Natural, Exponents in natural expression, the menu's first entry
-// (not for a group with no generator); on a cyclic curve off Natural, its
-// points written as multiples instead.
+// On a cyclic curve off Natural, its points written as multiples, the
+// menu's first entry (Exponents in natural expression, at Natural, is the
+// expression slider's ℕ¹ button).
 function syncSignCtx(on){
   ringCtxEl.querySelectorAll(':scope > .ring-ctx-sign').forEach(function(el){ el.remove(); });
   if (!on || !drawn) return null;
-  var first = null;
-  if (exprBy(drawn.G) === null && drawn.G.cyclic){
-    first = natExpTick();
-    first.classList.add('ring-ctx-sign');
-    ringCtxEl.insertBefore(first, ringCtxEl.firstChild);
-  }
+  var first = null, atNat = exprBy(drawn.G) === null && drawn.G.cyclic;
   // On a cyclic curve, with the expression slider off Natural, the points
   // written as multiples kP of the generator, not as its powers, at the
   // menu's very top. The signed forms are the slider's ± and g± buttons,
   // but for a group with no generator, whose slider shows neither: there the
   // signed form of the numbers (a curve's coordinates) is ticked here.
-  var signs = !first && drawn.G.pts && drawn.G.cyclic ? [['cyclicGroups.menuEcMult', 'ecMult', toggleEcMult]]
+  var signs = !atNat && drawn.G.pts && drawn.G.cyclic ? [['cyclicGroups.menuEcMult', 'ecMult', toggleEcMult]]
     : !drawn.G.cyclic ? [[drawn.G.pts ? 'cyclicGroups.exprSignOnEc' : 'cyclicGroups.exprSignOn', 'signed', toggleSigned]] : [];
   signs.forEach(function(t){
     var on = state[t[1]];
@@ -13287,7 +13286,7 @@ function syncSignCtx(on){
     });
     sign.classList.add('ring-ctx-sign');
     // The signed form's ± button, in the icon column, its tick at the row's
-    // far end as Exponents in natural expression's is.
+    // far end.
     if (t[1] === 'signed'){
       var mark = document.createElement('span');
       mark.className = 'fs-icon is-sign';
@@ -13344,13 +13343,9 @@ ringSvgEl.addEventListener('contextmenu', function(e){
   var bead = e.target.closest ? e.target.closest('circle.bead[data-el]') : null;
   setRingCtx(true, ptX(e), ptY(e), undefined, undefined, bead ? +bead.getAttribute('data-el') : null);
 });
-exprSlotEl.addEventListener('contextmenu', function(e){
-  e.preventDefault();
-  // Its menu holds only Exponents in natural expression, which a group with
-  // no generator goes without.
-  if (IS_MOBILE || !drawn || exprBy(drawn.G) !== null || !drawn.G.cyclic) return;
-  setRingCtx(true, ptX(e), ptY(e), true);
-});
+// The expression slider opens no menu: what its menu held, Exponents in
+// natural expression, is its ℕ¹ button.
+exprSlotEl.addEventListener('contextmenu', function(e){ e.preventDefault(); });
 document.addEventListener('pointerdown', function(e){
   if (!ringCtxEl.contains(e.target)) setRingCtx(false);
 });
@@ -32757,6 +32752,7 @@ function toggleNatExp(){ state.natExpOff = !state.natExpOff; render(); }
 exprSignEl.addEventListener('click', toggleSigned);
 exprSignExpEl.addEventListener('click', toggleSignedExp);
 exprIdEEl.addEventListener('click', function(){ state.idAsE = !state.idAsE; render(); });
+exprNatExpEl.addEventListener('click', toggleNatExp);
 exprHoverIdEEl.addEventListener('click', function(){ if (state.revealOff){ state.idAsE = !state.idAsE; render(); return; } state.revealIdAsE = !state.revealIdAsE; setRevealHot(null); render(); });
 exprHoverSignEl.addEventListener('click', function(){ if (state.revealOff){ toggleSigned(); return; } state.revealSigned = !state.revealSigned; setRevealHot(null); render(); });
 exprHoverSignExpEl.addEventListener('click', function(){ if (state.revealOff){ toggleSignedExp(); return; } state.revealSignedExp = !state.revealSignedExp; setRevealHot(null); render(); });
