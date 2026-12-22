@@ -1231,7 +1231,7 @@
       cayleyMerge: 'Merge the two tables into one table of the linked pairs',
       cayleySplit: 'Give each ring its own table again',
       subMerge: 'Merge the two subgroups windows into one of the linked rows',
-      subSplit: 'Split into a subgroups window for each ring',
+      subSplit: 'Split',
       cayleyModeReveal: 'Reveal the element under the pointer as the on-hover expression slider does',
       cayleyModeHover: 'Write the elements as the ring does, and show a ∗ b in the ring as the pointer passes a cell',
       idPickLabel: 'The identity element E: pick 0 for addition, 1 for multiplication or 𝒪 for an elliptic curve',

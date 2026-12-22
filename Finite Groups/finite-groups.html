@@ -2537,8 +2537,10 @@
   :root:not(.is-sub-merged) .ring-split > #subgroups-list-panel > .panel-head{ position:absolute; top:0; right:0; z-index:1; margin:0; }
   /* Docked, the head's buttons (Dock, Fill, Maximize, Minimize: 24px each,
      12px apart) keep to the top right corner; the controls there keep clear
-     of them, merged or not. */
+     of them, merged or not; with Split or Merge before them (the holding
+     ring's, while the rings are locked), five. */
   .ring-split > #subgroups-list-panel{ --sub-head-room:calc(4 * 24px + 3 * 12px + 8px); }
+  .ring-split > #subgroups-list-panel:has(> .panel-head > #sub-merge:not([hidden])){ --sub-head-room:calc(5 * 24px + 4 * 12px + 8px); }
   :root.is-sub-merged .ring-split > #subgroups-list-panel #sub-expr-row-r{ padding-right:var(--sub-head-room); }
   :root:not(.is-sub-merged) .ring-split > #subgroups-list-panel > .sub-ctls{ padding-right:var(--sub-head-room); }
   :root:not(.is-sub-merged) .ring-split #subgroups-list-panel .lbl-long{ display:none; }
@@ -13882,6 +13884,14 @@ function syncSubMergeBtn(){
 }
 subMergeBtnEl.addEventListener('click', function(){
   state.subSplit = !state.subSplit;
+  // Split while docked, both rings' windows come up out of the strip at
+  // once: the pane hears it before it hears the merge is gone.
+  if (state.subSplit && state.subDock){
+    state.subDock = false;
+    isoTell({ iso: 'undock' });
+    syncPanes();
+    if (drawn) drawCayley(drawn.G);
+  }
   syncInterlock();
   if (drawn) mirrorToUrl(drawn.G);
   syncBarFormulas();
@@ -29619,6 +29629,14 @@ function isoReceive(d){
     return;
   }
   if (d.iso === 'whole'){ if (IS_ISOPANE){ isoHostWhole = { on: d.on === true, ks: isoRanks(d.ks, m) }; document.documentElement.classList.toggle('is-iso-whole', isoHostWhole.on); syncInterlock(); } return; }
+  if (d.iso === 'undock'){
+    if (IS_ISOPANE && state.subDock){
+      state.subDock = false;
+      syncPanes();
+      if (drawn){ drawCayley(drawn.G); mirrorToUrl(drawn.G); }
+    }
+    return;
+  }
   if (d.iso === 'numset'){ if (IS_ISOPANE && isoInterlockOn) takeNumset(d); return; }
   if (d.iso === 'subexpr'){ if (IS_ISOPANE && isoInterlockOn) takeSubExpr(d); return; }
   if (d.iso === 'combine'){ isoTakeCombine(d, m); return; }
