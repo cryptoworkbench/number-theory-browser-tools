@@ -1522,6 +1522,7 @@
       genExpMenu: 'Show element expression reference table',
       genExpKeys: 'Ctrl + e',
       elementKeyKeys: 'Ctrl + k',
+      arrowKeyKeys: 'Ctrl + a',
       liftModeHint: 'Position mode: drag the ring to move it',
       liftReset: 'Reset',
       liftDone: 'Done',

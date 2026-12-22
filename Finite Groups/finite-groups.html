@@ -3206,9 +3206,9 @@
   .fs-menu-item{ font:inherit; font-family:var(--font-sans); color:var(--text); background:none; border:0; cursor:pointer; }
   .fs-menu-item:focus-visible{ outline:2px solid var(--accent); outline-offset:-2px; }
   .fs-icon{ flex:none; min-width:20px; text-align:center; font-family:var(--font-math); font-size:1.05rem; line-height:1; color:var(--accent); }
-  /* An item with a drawn icon (the element colour key's: x to the y in a circle). */
+  /* An item with a drawn icon (the colour keys': x to the y in a circle, two arrows with their lines). */
   .fs-icon > svg{ display:block; margin:0 auto; width:16px; height:16px; }
-  .fs-icon > svg circle{ fill:none; stroke:currentColor; stroke-width:1.2; }
+  .fs-icon > svg :is(circle, path){ fill:none; stroke:currentColor; stroke-width:1.2; stroke-linecap:round; stroke-linejoin:round; }
   .fs-icon > svg text{ fill:currentColor; stroke:none; font-family:var(--font-math); font-style:italic; }
   /* Diffie–Hellman's own mark in the ring's menu: DH, in Bob's blue. */
   .fs-icon.is-dh{ font-family:inherit; font-size:.72rem; font-weight:700; letter-spacing:.02em; color:var(--role-input); }
@@ -3711,10 +3711,8 @@
      right-hand one has it (the pane's copy linked, the pane's own unlinked),
      and either closes both. The pane has no corner button: the window's is
      the one, and it hides while the band is open. */
-  /* Beside it, to its left, the arrow colour key's switch (two arrows,
-     each with its line), lit while the key is shown, and closing it again,
-     as the key has no button of its own. (The element colour key's is the
-     ring menu's item, and Ctrl + K.) */
+  /* The two colour keys have no switch here: they are the ring menu's
+     items, and Ctrl + K and Ctrl + A. */
   .ring-corner{ display:none; }
   .fs-win-body.is-ring > .ring-corner{ display:flex; gap:6px; position:absolute; right:6px; bottom:6px; z-index:5; }
   .ring-corner > .fs-win-btn{ display:grid; }
@@ -3722,7 +3720,6 @@
   /* Two groups: what the ring shows (its polygon, its circle), then, past
      a thin rule, the keys and the expressions. A pane keeps none of them;
      they are the left ring's. */
-  .ring-corner-sep{ flex:none; align-self:center; width:1px; height:14px; margin:0 2px; background:var(--panel-border); }
   :root.is-isopane .ring-corner > *{ display:none; }
   .zoom-wrap{ flex:none; display:flex; align-items:center; gap:6px; }
   /* Beside a pane whose ring turns with this one, the one zoom pill in the
@@ -3731,7 +3728,6 @@
      the corner, the pane's shows in its own; the pane's takes no wheel
      switch, the one switch serving both rings. */
   :root.is-zoom-apart .fs-win-body.is-ring > .ring-corner > .zoom-wrap{ position:absolute; z-index:3; }
-  :root.is-zoom-apart:not(.is-isopane) .fs-win-body.is-ring > .ring-corner > .zoom-wrap + .ring-corner-sep{ display:none; }
   :root.is-isopane.is-zoom-apart .ring-corner > #zoom-wrap{ display:flex; }
   :root.is-isopane #zoom-wheel{ display:none; }
   /* The ring's zoom: a slim pill, − and + either side of a short slider
@@ -4587,8 +4583,6 @@
         <button type="button" class="fs-win-btn key-corner" id="zoom-wheel" aria-pressed="false" title="Zoom with the scroll wheel" aria-label="Zoom with the scroll wheel" data-i18n-title="cyclicGroups.zoomWheel" data-i18n-aria-label="cyclicGroups.zoomWheel"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><rect x="3" y="1.2" width="6" height="9.6" rx="3"/><line x1="6" y1="3" x2="6" y2="5"/></svg></button>
         <button type="button" class="fs-win-btn key-corner" id="zoom-fit" aria-pressed="false" title="Keep every arrow in sight" aria-label="Keep every arrow in sight" data-i18n-title="cyclicGroups.zoomFit" data-i18n-aria-label="cyclicGroups.zoomFit"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M1.2 3.6V1.2H3.6M8.4 1.2H10.8V3.6M10.8 8.4V10.8H8.4M3.6 10.8H1.2V8.4"/><circle cx="6" cy="6" r="2.4"/></svg></button>
         </div>
-        <span class="ring-corner-sep" aria-hidden="true"></span>
-        <button type="button" class="fs-win-btn key-corner" id="akey-corner" aria-pressed="false" aria-controls="combine-key" title="Show arrow colour key" aria-label="Show arrow colour key" data-i18n-title="cyclicGroups.showArrowKey" data-i18n-aria-label="cyclicGroups.showArrowKey"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M1.5 3.5H5.5M4 2 5.5 3.5 4 5"/><path d="M1.5 8.5H5.5M4 7 5.5 8.5 4 10"/><line x1="7.5" y1="3.5" x2="10.5" y2="3.5"/><line x1="7.5" y1="8.5" x2="10.5" y2="8.5"/></svg></button>
       </div>
 
       <section class="panel" id="export-panel">
@@ -5031,7 +5025,6 @@ var legendHeadingEl = $('legend-heading');
 var legendPanelEl = $('legend-panel');
 var legendResetEl = $('legend-reset'); // puts the active coloring's picked colours back
 var legendBtnEl = $('legend-btn');
-var akeyCornerEl = $('akey-corner');
 var legendShown = false; // full screen, whether the element colour key shows in the Ring window
 var colorBySelectEl = $('colorby-select');
 var sideElEl = $('side-el');
@@ -8995,6 +8988,12 @@ function powerIcon(){
   exp.textContent = 'y';
   return svg;
 }
+// Two arrows, each with its line.
+function arrowKeyIcon(){
+  var svg = svgEl('svg', { viewBox: '0 0 12 12', 'aria-hidden': 'true', focusable: 'false' });
+  ['M1.5 3.5H5.5M4 2 5.5 3.5 4 5', 'M1.5 8.5H5.5M4 7 5.5 8.5 4 10', 'M7.5 3.5H10.5', 'M7.5 8.5H10.5'].forEach(function(d){ svg.appendChild(svgEl('path', { d: d })); });
+  return svg;
+}
 var RING_CTX_ITEMS = [
   // The group's formula settings window (the pane's in the ring holding it).
   { key: 'cyclicGroups.settingsMenu', icon: '\u2699', keys: 'cyclicGroups.fsetKeys', run: function(){ openFset(IS_ISOPANE ? 1 : 0); } },
@@ -9011,6 +9010,10 @@ var RING_CTX_ITEMS = [
   // to show it in full screen, with the shortcut); with the beads
   // uncoloured there is no key, and no item. Its icon: x to the y in a circle.
   { key: 'cyclicGroups.showElementKey', iconSvg: powerIcon, keys: 'cyclicGroups.elementKeyKeys', on: function(){ return legendShown && state.colors; }, shown: function(){ return !!state.colors; }, run: function(){ legendBtnEl.click(); } },
+  // The arrow colour key, as Ctrl + A, ticked while it shows; with no
+  // subgroup there are no arrows, and no item. Its icon: two arrows, each
+  // with its line.
+  { key: 'cyclicGroups.showArrowKey', iconSvg: arrowKeyIcon, keys: 'cyclicGroups.arrowKeyKeys', on: function(){ return !noSub() && state.akey; }, shown: function(){ return !noSub(); }, run: function(){ toggleAkey(); } },
   { head: 'cyclicGroups.fsExport', key: 'cyclicGroups.exportPng', icon: '⤓', keys: 'cyclicGroups.exportPngKeys', run: function(){ exportBtnEl.click(); } }
 ];
 var ringCtxEl = $('ring-ctx');
@@ -14147,13 +14150,13 @@ legendBtnEl.addEventListener('click', function(){
   legendShown = !legendShown;
   render();
 });
-// The arrow key's switch flips its (hidden) checkbox, whose own handler
-// draws and remembers it.
-akeyCornerEl.addEventListener('click', function(){
+// The arrow colour key shows and hides by its (hidden) checkbox, whose
+// own handler draws and remembers it: the ring menu's item and Ctrl + A.
+function toggleAkey(){
   var box = $('layer-akey');
   box.checked = !box.checked;
   box.dispatchEvent(new Event('change'));
-});
+}
 // The divider along the pane's top sets the pane's share of the height the
 // ring and the pane split between them: dragged, by the arrow keys, or by a
 // double click as tall as it may be (no taller than its items need).
@@ -16453,6 +16456,16 @@ window.addEventListener('keydown', function(e){
   e.preventDefault();
   if (state.colors) legendBtnEl.click();
 });
+// Ctrl + A shows and hides the arrow colour key, as the ring menu's item
+// does, once the ring is up, in place of the browser's Select all (the
+// number fields too, as the modulus field keeps the focus); with no
+// subgroup it does nothing.
+window.addEventListener('keydown', function(e){
+  if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.code !== 'KeyA') return;
+  if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
+  e.preventDefault();
+  if (!noSub()) toggleAkey();
+});
 // Ctrl + D opens Diffie–Hellman with the first base the ring menu offers
 // (G while the subgroup is on, else the element the expression slider
 // writes the elements as powers of), once the ring is up, in place of the
@@ -18304,10 +18317,8 @@ combineKeyEl.addEventListener('scroll', hideAkeyTip, { passive: true });
 
 function renderCombineKey(G){
   var h = shownGen(G);
-  // The key can be put away with its switch in the window's corner.
+  // The key can be put away with the ring menu's item and Ctrl + A.
   var on = !noSub() && state.akey;
-  akeyCornerEl.hidden = noSub();
-  akeyCornerEl.setAttribute('aria-pressed', on ? 'true' : 'false');
   // Where the key takes room in the layout (the Ring window), a previewed
   // row only borrows it: the room follows the selected subgroup, kept empty
   // or left out while a row is hovered, so the list never moves out from
