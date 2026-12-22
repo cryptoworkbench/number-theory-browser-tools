@@ -136,7 +136,8 @@
    identityMul (the tooltips of the 0 and the 1 after E =, and of E₊ and
    E×; the 0 and the 1 on their unlocked button since idPickChange, its
    Click to change), and cayleyShort, cayleyTitle, cayleyTitlePairs, cayleyShow,
-   cayleyTask, cayleyMerge and cayleySplit (the Cayley table's window, its
+   subMerge and subSplit (the subgroups window's Merge and Split while the
+   rings are locked), cayleyTask, cayleyMerge and cayleySplit (the Cayley table's window, its
    task in the bottom bar and the switch merging two locked rings' tables
    into one of linked pairs), and cayleyModeHover and cayleyModeReveal
    (the switch between the table's two modes), and exprTie and exprUntie
@@ -1229,6 +1230,8 @@
       cayleyTask: 'Show the Cayley table of {group}',
       cayleyMerge: 'Merge the two tables into one table of the linked pairs',
       cayleySplit: 'Give each ring its own table again',
+      subMerge: 'Merge the two subgroups windows into one of the linked rows',
+      subSplit: 'Split into a subgroups window for each ring',
       cayleyModeReveal: 'Reveal the element under the pointer as the on-hover expression slider does',
       cayleyModeHover: 'Write the elements as the ring does, and show a ∗ b in the ring as the pointer passes a cell',
       idPickLabel: 'The identity element E: pick 0 for addition, 1 for multiplication or 𝒪 for an elliptic curve',
