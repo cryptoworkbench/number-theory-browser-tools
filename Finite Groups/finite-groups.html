@@ -16681,7 +16681,7 @@ exprSlotEl.parentNode.addEventListener('pointermove', function(e){
   var l = parseFloat(cs.getPropertyValue('--clu-x')) || 0, t = parseFloat(cs.getPropertyValue('--clu-y')) || 0;
   var w = parseFloat(cs.getPropertyValue('--clu-w')) || 0, h = parseFloat(cs.getPropertyValue('--clu-h')) || 0;
   body.classList.toggle('is-clu-hot', w > 0 && x >= l && x <= l + w && y >= t && y <= t + h);
-  body.classList.toggle('is-bar-hot', inRingBar(ptX(e), ptY(e)));
+  var barHot = inRingBar(ptX(e), ptY(e));
   var side = false;
   if (exprSlotEl.classList.contains('is-side') && !exprSlotEl.hidden){
     var sr = boxOf(exprSlotEl), ss = exprSlotEl.style;
@@ -16703,6 +16703,10 @@ exprSlotEl.parentNode.addEventListener('pointermove', function(e){
     var cr = boxOf(cayleyEl);
     subPtrHot = ptX(e) >= cr.left && ptX(e) <= cr.right && ptY(e) >= cr.top && ptY(e) <= cr.bottom;
   }
+  // The panel reaching down to the bar is one card with it, as the bead
+  // colour key is: the pointer on either makes both hot.
+  if (subJoinsBar()) barHot = subPtrHot = barHot || subPtrHot;
+  body.classList.toggle('is-bar-hot', barHot);
   syncSubHot();
   var card = ringHeadEl.querySelector('.ring-hover-formula');
   if (card){
@@ -16894,6 +16898,16 @@ document.addEventListener('contextmenu', function(e){
   showCtxAt(winCtxEl, x, y);
 }, true);
 // Whether a point lies on the bottom bar, its buttons included.
+// The subgroup panel, shown in the split with nothing lying between it and
+// the bottom bar (no colour key, no element expression table), reaches down
+// to the bar, itself or by the band under it.
+function subJoinsBar(){
+  var split = $('ring-split');
+  if (IS_ISOPANE || !split || split.hidden || !split.offsetParent || !subgroupsPanelEl.offsetParent || subgroupsPanelEl.closest('.ring-split') !== split) return false;
+  return ![legendPanelEl, $('legend-panel-pane'), split.parentNode.querySelector(':scope > .genexp-info')].some(function(el){
+    return el && !el.hidden && !!el.offsetParent && (el !== legendPanelEl || el.classList.contains('is-shown'));
+  });
+}
 function inRingBar(x, y){
   var bar = $('ring-bar');
   if (!bar || !bar.offsetParent) return false;
