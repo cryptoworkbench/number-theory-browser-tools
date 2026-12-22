@@ -13871,9 +13871,10 @@ subDockBtnEl.addEventListener('click', function(){
 // ring, and merges them again. Only the holder's window has it.
 var subMergeBtnEl = $('sub-merge');
 function syncSubMergeBtn(){
-  subMergeBtnEl.hidden = IS_ISOPANE || IS_MOBILE || !drawn || isoOrder() <= 0;
+  // The pane's window, seen only while the two are apart, has it too.
+  subMergeBtnEl.hidden = IS_MOBILE || !drawn || (IS_ISOPANE ? !paneLinked || isoOrder() <= 0 : isoOrder() <= 0);
   if (subMergeBtnEl.hidden) return;
-  var merged = !state.subSplit, tip = translate(merged ? 'cyclicGroups.subSplit' : 'cyclicGroups.subMerge');
+  var merged = !IS_ISOPANE && !state.subSplit, tip = translate(merged ? 'cyclicGroups.subSplit' : 'cyclicGroups.subMerge');
   subMergeBtnEl.title = tip;
   subMergeBtnEl.setAttribute('aria-label', tip);
   subMergeBtnEl.setAttribute('aria-pressed', merged ? 'true' : 'false');
@@ -13883,6 +13884,11 @@ function syncSubMergeBtn(){
     : [['rect', { x: 1, y: 3, width: 4.2, height: 6, rx: 1 }], ['rect', { x: 6.8, y: 3, width: 4.2, height: 6, rx: 1 }]]));
 }
 subMergeBtnEl.addEventListener('click', function(){
+  if (IS_ISOPANE){ tellHost({ isopane: 'submerge' }); return; }
+  toggleSubMerge();
+  if (!subMergeBtnEl.hidden) subMergeBtnEl.focus({ preventScroll: true });
+});
+function toggleSubMerge(){
   state.subSplit = !state.subSplit;
   // Split while docked, both rings' windows come up out of the strip at
   // once: the pane hears it before it hears the merge is gone.
@@ -13895,8 +13901,7 @@ subMergeBtnEl.addEventListener('click', function(){
   syncInterlock();
   if (drawn) mirrorToUrl(drawn.G);
   syncBarFormulas();
-  if (!subMergeBtnEl.hidden) subMergeBtnEl.focus({ preventScroll: true });
-});
+}
 // Filled or maximized as the time cylinder's window is (out of the strip
 // first, when it is docked); the pressed one puts it back, and Fill steps a
 // maximized window down to filled.
@@ -21866,7 +21871,7 @@ cayleyScrollEl.addEventListener('keydown', function(e){
 var cayleyBtnsShown = null;
 function syncCayleyBtns(merged){
   var rv = cayleyRevealOn(), rtip = translate(rv ? 'cyclicGroups.cayleyModeHover' : 'cyclicGroups.cayleyModeReveal');
-  var shown = [rv, state.revealOff, merged, IS_ISOPANE || !isoLinked(), state.cayleyDock, getLang()].join('|');
+  var shown = [rv, state.revealOff, merged, cayleyMergeOff(), state.cayleyDock, getLang()].join('|');
   if (shown === cayleyBtnsShown) return;
   cayleyBtnsShown = shown;
   cayleyRevealBtnEl.title = rtip;
@@ -21875,7 +21880,7 @@ function syncCayleyBtns(merged){
   cayleyRevealBtnEl.disabled = state.revealOff;
   // An eye, as the reference table's reveal eyes.
   cayleyRevealBtnEl.replaceChildren(svgIcon([['path', { d: 'M1 6s1.8-3.4 5-3.4S11 6 11 6 9.2 9.4 6 9.4 1 6 1 6Z' }], ['circle', { cx: 6, cy: 6, r: 1.6 }]]));
-  cayleyMergeBtnEl.hidden = IS_ISOPANE || !isoLinked();
+  cayleyMergeBtnEl.hidden = cayleyMergeOff();
   var tip = translate(merged ? 'cyclicGroups.cayleySplit' : 'cyclicGroups.cayleyMerge');
   cayleyMergeBtnEl.title = tip;
   cayleyMergeBtnEl.setAttribute('aria-label', tip);
@@ -21903,7 +21908,16 @@ cayleyRevealBtnEl.addEventListener('click', function(){
 // Split while docked, both rings' tables come up out of the strip at once:
 // the pane hears it with the split itself (cayleyUndockNow).
 var cayleyUndockNow = false;
+// Both rings' tables have the button while the rings are locked: the
+// pane's, seen only while the two are apart, asks the holder to merge them.
+var paneLinked = false;
+function cayleyMergeOff(){ return IS_ISOPANE ? !paneLinked : !isoLinked(); }
 cayleyMergeBtnEl.addEventListener('click', function(){
+  if (IS_ISOPANE){ tellHost({ isopane: 'cayleymerge' }); return; }
+  toggleCayleyMerge();
+  cayleyMergeBtnEl.focus({ preventScroll: true });
+});
+function toggleCayleyMerge(){
   state.cayleyMerged = !state.cayleyMerged;
   if (!state.cayleyMerged && state.cayleyDock){
     state.cayleyDock = false;
@@ -21914,8 +21928,7 @@ cayleyMergeBtnEl.addEventListener('click', function(){
   cayleyUndockNow = false;
   if (drawn){ drawCayley(drawn.G); mirrorToUrl(drawn.G); }
   syncBarFormulas();
-  cayleyMergeBtnEl.focus({ preventScroll: true });
-});
+}
 // Docked (state.cayleyDock): out of its window into the strip at the
 // window's bottom, beside the list, while the bottom panel is open.
 var cayleyDock = dockPanel.add({ name: 'cayley-plot', el: cayleyEl, win: function(){ return cayleyWin; }, sync: syncCayleyDock, fit: fitDockedCayley, share: { pane: 0.3, list: 0.5 } });
@@ -27809,7 +27822,7 @@ function syncSubHot(){
 // beside it as well.
 var cayPtrIn = false;
 function cayCardHot(){
-  return !!cayleyEl && !cayleyEl.hidden && cayleyEl.parentNode === ringSplitEl && cayleyEl.classList.contains('is-docked') && !subListInPanel() && (cayPtrIn || cayleyEl.matches(':focus-within'));
+  return !!cayleyEl && !cayleyEl.hidden && cayleyEl.parentNode === ringSplitEl && cayleyEl.classList.contains('is-docked') && !subListInPanel() && (cayPtrIn || cayleyEl.contains(document.activeElement));
 }
 if (!IS_ISOPANE && cayleyEl){
   cayleyEl.addEventListener('pointerenter', function(){ cayPtrIn = true; tellSubHot(); });
@@ -29001,6 +29014,10 @@ function applyIsoShared(d){
   // generator of this group once the two are found isomorphic.
   if (Number.isInteger(d.isogen) && d.isogen >= 0) ISO_GEN = d.isogen;
   if (flag(d.isosub)) ISO_SUB = d.isosub;
+  if (flag(d.linked) && paneLinked !== d.linked){
+    paneLinked = d.linked;
+    if (drawn){ drawCayley(drawn.G); syncSubMergeBtn(); }
+  }
   if (flag(d.linked)){
     document.documentElement.classList.toggle('is-iso-unlinked', !d.linked);
     // Unlinked, the two lists are no longer merged: the holder's word that
@@ -29907,8 +29924,8 @@ function intOrNull(v){
 }
 function syncInterlock(){
   if (!drawn) return;
+  syncSubMergeBtn();
   if (!IS_ISOPANE){
-    syncSubMergeBtn();
     var on = subInterlocked();
     if (on !== isoInterlockSent){
       isoInterlockSent = on;
@@ -30075,6 +30092,10 @@ window.addEventListener('message', function(e){
     syncBarFormulas();
   } else if (d.isopane === 'btnrows'){
     if (Number.isFinite(d.w) && Array.isArray(d.rects)){ paneBtnRows = { w: d.w, rects: d.rects }; fitPaneBtnsSoon(); }
+  } else if (d.isopane === 'cayleymerge'){
+    if (isoLinked()) toggleCayleyMerge();
+  } else if (d.isopane === 'submerge'){
+    if (drawn && isoOrder() > 0) toggleSubMerge();
   } else if (d.isopane === 'cayhot'){
     paneCayHot = !!d.on;
     syncSubHot();
