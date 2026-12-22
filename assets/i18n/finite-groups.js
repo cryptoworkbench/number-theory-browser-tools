@@ -1265,7 +1265,7 @@
       subRowGcd: { one: 'The GCD of {e} with {n} is {gcd}. So the subgroup has {count} element. {n} / GCD({n}, {e}) = {count}', other: 'The GCD of {e} with {n} is {gcd}. So the subgroup has {count} elements. {n} / GCD({n}, {e}) = {count}' },
       isoAskYes: 'Yes',
       isoAskNo: 'No',
-      showArrowKey: 'Show arrow colour key',
+      showArrowKey: 'Arrow colour key',
       akeyPick: 'Choose this path\'s colour; drag it onto the other bar to swap the colours',
       akeyShowBackward: 'Show backwards path',
       akeyOneLine: 'Draw both paths on one line',
