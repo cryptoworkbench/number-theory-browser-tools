@@ -13,7 +13,16 @@
 
    Adding a tool: one row in TOOLS (plus its site.nav.<id> label in
    assets/i18n/site.js). A page without a row (QR Code) has no nav entry
-   and no active link. */
+   and no active link.
+
+   The Equivalence Wheel tool is named as the visitor named the wheel in
+   Finite Groups' settings window (NT.choice.wheelName), wherever its name
+   shows: its nav link, its hub card and its own title and heading, each
+   key in WHEEL_NAME_KEYS swapped for its Congruency or Residue twin (the
+   key with that word after it). Unchosen, or chosen Equivalence, it keeps
+   its own name. It follows a choice made in another tab, and in the same
+   page on the 'nt-wheelname' event Finite Groups sends, whose detail is
+   the new name. */
 (function () {
   "use strict";
 
@@ -125,4 +134,22 @@
   var header = document.querySelector('header.site-header');
   header.textContent = '';
   header.appendChild(h('div', { 'class': 'site-header-inner' }, [brand, menu, nav, lang, theme]));
+
+  var WHEEL_NAME_KEYS = ['site.nav.wheel', 'hub.card.wheel.title', 'wheel.title', 'wheel.heading'];
+  var WHEEL_NAME_TWINS = { congruency: 'Congruency', residue: 'Residue' };
+  function nameWheelTool(name) {
+    var twin = WHEEL_NAME_TWINS[name] || '';
+    var nodes = document.querySelectorAll('[data-i18n]');
+    for (var i = 0; i < nodes.length; i++) {
+      var key = nodes[i].getAttribute('data-i18n');
+      var base = WHEEL_NAME_KEYS.filter(function (k) { return key === k || key === k + 'Congruency' || key === k + 'Residue'; })[0];
+      if (!base || key === base + twin) continue;
+      nodes[i].setAttribute('data-i18n', base + twin);
+      nodes[i].textContent = I.translate(base + twin);
+    }
+  }
+  var wheelName = NT.choice.wheelName;
+  nameWheelTool(wheelName.explicit());
+  wheelName.onStorage(nameWheelTool);
+  window.addEventListener('nt-wheelname', function (e) { nameWheelTool(e.detail); });
 })();

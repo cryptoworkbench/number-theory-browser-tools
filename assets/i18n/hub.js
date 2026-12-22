@@ -91,6 +91,8 @@
       'card.crt.title': 'Chinese Remainder Theorem',
       'card.crt.desc': 'Give the same unknown number two or three remainder facts — leftover 2 when divided by 3, leftover 3 when divided by 5 — and watch those evenly-spaced families of candidates cross at the single number that satisfies all of them at once.',
       'card.wheel.title': 'The Equivalence Wheel',
+      'card.wheel.titleCongruency': 'The Congruency Wheel',
+      'card.wheel.titleResidue': 'The Residue Wheel',
       'card.wheel.desc': 'Every natural number belongs to exactly one equivalence class modulo N — arranged here as concentric rings and wedges, one wedge per class.',
       'card.totient.title': "Euler's Totient Function",
       'card.totient.desc': 'Count how many numbers below n share no factor with n — not with a formula, but by running the Euclidean algorithm against every single one of them and tallying who survives.',

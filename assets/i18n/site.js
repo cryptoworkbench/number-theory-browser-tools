@@ -55,6 +55,8 @@
       'nav.euclid': 'Euclidean Algorithm',
       'nav.crt': 'Chinese Remainder Theorem',
       'nav.wheel': 'Equivalence Wheel',
+      'nav.wheelCongruency': 'Congruency Wheel',
+      'nav.wheelResidue': 'Residue Wheel',
       'nav.totient': "Euler's Totient",
       'nav.cayley': 'Cayley Table',
       'nav.cyclicGroups': 'Finite Groups',

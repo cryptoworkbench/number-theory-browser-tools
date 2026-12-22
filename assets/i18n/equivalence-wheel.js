@@ -78,8 +78,12 @@
     },
     en: {
       title: 'The Equivalence Wheel',
+      titleCongruency: 'The Congruency Wheel',
+      titleResidue: 'The Residue Wheel',
       eyebrow: 'partitions of ℕ',
       heading: 'The Equivalence Wheel',
+      headingCongruency: 'The Congruency Wheel',
+      headingResidue: 'The Residue Wheel',
       lede: 'Every natural number belongs to exactly one equivalence class modulo N. {0}',
       xref: 'The same group, read as a full operation table →',
       tablistLabel: 'Group operation',
