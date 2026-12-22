@@ -155,7 +155,7 @@
    exchange worked with G as g, and its window), and swapIsoHead (the ring
    menu's Isomorphic swap section), swapIsoMenu (its Swap for an isomorphic
    group, and swapIsoReduce, its Reduce to the group's structure
-   ⟨ℤ/|G|ℤ, +⟩ above it, with swapIsoReduceKeys its Ctrl + r, and swapOtherMenu, its
+   ⟨ℤ/|G|ℤ, +⟩ above it, with swapIsoReduceKeys its Ctrl + r and reduceSure, reduceSureGo and reduceSureNo its last question, and swapOtherMenu, its
    sibling for a group isomorphic to the other ring's while the two are not
    isomorphic), and genInWhole and
    genInProper (the tip on the subgroup row's ∈, ⟨h⟩ the whole group or not), and
@@ -1360,6 +1360,9 @@
       swapIsoMenu: 'Swap for an isomorphic group',
       swapIsoReduce: 'Reduce to {group}',
       swapIsoReduceKeys: 'Ctrl + r',
+      reduceSure: 'Are you sure you want to reduce this group to its structure: {group}?',
+      reduceSureGo: 'Reduce',
+      reduceSureNo: 'Cancel',
       swapOtherMenu: 'Swap for a group isomorphic to {group}',
       genInWhole: '∈ == ⊆ ⇔ {g} is a generator/primitive root of the group {group}',
       genInProper: '∈ != ⊆ ⇔ {g} is NOT a generator/primitive root of the group {group}',
