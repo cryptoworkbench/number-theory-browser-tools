@@ -146,7 +146,7 @@
    tooltip), idPickLabel (the dropdown after E =), ringWheelNoCurve (the
    ring menu's Congruence wheel, greyed out on a curve), reduceAsk,
    reduceAskCoprime, reduceAskLabel, reduceAskGo, reduceAskWhole,
-   reduceAskOut and reduceAskPast (the Ctrl + R overlay reducing a number
+   reduceAskOut and reduceAskPast (the Ctrl + M overlay reducing a number
    on the congruence wheel), and subExprFollowTitle
    (the bottom panel's Follow expression slider button), and dhMenu, dhKeys (its Ctrl + d), dhTitle, dhClose, dhAlice, dhPublic,
    dhBob, dhSecretA, dhSecretB, dhNoteSub, dhNoteIdentity, dhStepStart (the
@@ -155,7 +155,7 @@
    exchange worked with G as g, and its window), and swapIsoHead (the ring
    menu's Isomorphic swap section), swapIsoMenu (its Swap for an isomorphic
    group, and swapIsoReduce, its Reduce to the group's structure
-   ⟨ℤ/|G|ℤ, +⟩ above it, and swapOtherMenu, its
+   ⟨ℤ/|G|ℤ, +⟩ above it, with swapIsoReduceKeys its Ctrl + r, and swapOtherMenu, its
    sibling for a group isomorphic to the other ring's while the two are not
    isomorphic), and genInWhole and
    genInProper (the tip on the subgroup row's ∈, ⟨h⟩ the whole group or not), and
@@ -1359,6 +1359,7 @@
       ctxBeadDownload: 'Download',
       swapIsoMenu: 'Swap for an isomorphic group',
       swapIsoReduce: 'Reduce to {group}',
+      swapIsoReduceKeys: 'Ctrl + r',
       swapOtherMenu: 'Swap for a group isomorphic to {group}',
       genInWhole: '∈ == ⊆ ⇔ {g} is a generator/primitive root of the group {group}',
       genInProper: '∈ != ⊆ ⇔ {g} is NOT a generator/primitive root of the group {group}',
