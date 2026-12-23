@@ -1514,6 +1514,7 @@
       ringRawAlwaysTip: 'Show ‘raw’ results before reduction: always',
       winLookLabel: 'Overall look and feel',
       lookBlurBeads: 'Prevent windows from solidifying above circle of beads',
+      lookMenusSolid: 'Keep menus solid',
       lookClock: 'Show clock',
       lookCentreMod: '% gets mentioned in the centre?',
       lookCentreModOff: 'No',
