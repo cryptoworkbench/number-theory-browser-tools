@@ -2734,16 +2734,22 @@
   /* Opened from those buttons, the ring's menu shows its submenu alone. */
   .ring-ctx.is-row-sub{ padding:0; min-width:0; border:0; background:none; box-shadow:none; }
   .ring-ctx.is-row-sub > :not(.ring-ctx-sub){ display:none; }
-  /* It takes the settings window's Overall look and feel (syncRelMenusLook)
-     as the floating windows do (.curve-plot.is-on-ring): not hovered
-     see-through, frosted (is-rest-frost) or solid (is-rest-solid); hovered,
-     or with the keyboard focus in it, frosted or solid (is-hot-solid). A
-     menu, not a window, it turns solid over the circle of beads too,
-     whatever Prevent windows from solidifying there says. */
-  .ring-ctx.is-row-sub > .ring-ctx-sub{ background:color-mix(in srgb, var(--text) 6%, transparent); border-color:var(--panel-border); box-shadow:0 10px 30px -12px var(--scrim); -webkit-backdrop-filter:blur(0px); backdrop-filter:blur(0px); transition:background .15s, backdrop-filter .18s, box-shadow .18s; }
-  .ring-ctx.is-row-sub > .ring-ctx-sub:is(.is-rest-frost, :hover, .has-fv){ background:var(--frost-tint); -webkit-backdrop-filter:var(--frost-blur); backdrop-filter:var(--frost-blur); }
-  .ring-ctx.is-row-sub > .ring-ctx-sub:is(:hover, .has-fv){ box-shadow:0 14px 36px -10px var(--scrim); }
-  .ring-ctx.is-row-sub > .ring-ctx-sub:is(.is-rest-solid, .is-hot-solid:is(:hover, .has-fv)){ background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none; }
+  /* The ring's menu, right-clicked open or from those buttons, takes the
+     settings window's Overall look and feel (syncRingMenuLook) as the
+     floating windows do (.curve-plot.is-on-ring): not hovered see-through,
+     frosted (is-rest-frost) or solid (is-rest-solid); hovered, or while
+     the keyboard moves in it (is-keyed), frosted or solid (is-hot-solid), the menu and its
+     open submenu as one. A menu, not a window, it turns solid over the
+     circle of beads too, whatever Prevent windows from solidifying there
+     says. The menu's own ground is a layer of its own under its items: a
+     blur on the menu itself would keep its submenus, which lie in it, from
+     blurring the ring. */
+  #ring-ctx:not(.is-row-sub){ background:none; border-color:var(--panel-border); box-shadow:none; }
+  #ring-ctx:not(.is-row-sub)::before{ content:""; position:absolute; inset:0; z-index:-1; border-radius:7px; pointer-events:none; }
+  #ring-ctx:not(.is-row-sub)::before, #ring-ctx > .ring-ctx-sub{ background:color-mix(in srgb, var(--text) 6%, transparent); border-color:var(--panel-border); box-shadow:0 10px 30px -12px var(--scrim); -webkit-backdrop-filter:blur(0px); backdrop-filter:blur(0px); transition:background .15s, backdrop-filter .18s, box-shadow .18s; }
+  #ring-ctx:is(.is-rest-frost, :hover, .is-keyed.has-fv):not(.is-row-sub)::before, #ring-ctx:is(.is-rest-frost, :hover, .is-keyed.has-fv) > .ring-ctx-sub{ background:var(--frost-tint); -webkit-backdrop-filter:var(--frost-blur); backdrop-filter:var(--frost-blur); }
+  #ring-ctx:is(:hover, .is-keyed.has-fv):not(.is-row-sub)::before, #ring-ctx:is(:hover, .is-keyed.has-fv) > .ring-ctx-sub{ box-shadow:0 14px 36px -10px var(--scrim); }
+  #ring-ctx:is(.is-rest-solid, .is-hot-solid:is(:hover, .is-keyed.has-fv)):not(.is-row-sub)::before, #ring-ctx:is(.is-rest-solid, .is-hot-solid:is(:hover, .is-keyed.has-fv)) > .ring-ctx-sub{ background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none; }
   .arrange-seq:disabled{ opacity:.6; cursor:not-allowed; }
   .arrange-seq.is-out{ position:relative; --out-line:color-mix(in srgb, var(--role-warn) 75%, var(--pointer-ink)); color:color-mix(in srgb, var(--text-dim) 40%, transparent); border-color:color-mix(in srgb, var(--panel-border) 40%, transparent); cursor:not-allowed; }
   .arrange-seq.is-out:hover{ color:color-mix(in srgb, var(--text-dim) 40%, transparent); background:none; }
@@ -11703,7 +11709,7 @@ function applyWinLook(rest, hot){
   syncSolidWins();
   syncRowsLook();
   syncCardLooks();
-  syncRelMenusLook();
+  syncRingMenuLook();
   if (typeof FSET !== 'undefined') syncFsetTabs();
   if (drawn) syncRingOverlap();
 }
@@ -17512,15 +17518,17 @@ function syncWinsOnRing(over){
     w.classList.toggle('is-over-beads', floating && over(boxOf(w)));
   });
 }
-// The look of the menus opened from the Related groups row's buttons, the
-// Overall one (applyWinLook).
-function syncRelMenusLook(){
-  [ringCopyEl, ringDivEl].forEach(function(m){
-    m.classList.toggle('is-rest-frost', state.winRest === 'frost');
-    m.classList.toggle('is-rest-solid', state.winRest === 'solid');
-    m.classList.toggle('is-hot-solid', state.winHot === 'solid');
-  });
+// The look of the ring's menu, right-clicked open or from the Related groups
+// row's buttons, and of its submenus: the Overall one (applyWinLook).
+function syncRingMenuLook(){
+  ringCtxEl.classList.toggle('is-rest-frost', state.winRest === 'frost');
+  ringCtxEl.classList.toggle('is-rest-solid', state.winRest === 'solid');
+  ringCtxEl.classList.toggle('is-hot-solid', state.winHot === 'solid');
 }
+// Opened by the pointer the menu has the focus too, on its first item: that
+// counts as the menu being in use only while the keyboard was used last.
+document.addEventListener('keydown', function(){ ringCtxEl.classList.add('is-keyed'); }, true);
+document.addEventListener('pointerdown', function(){ ringCtxEl.classList.remove('is-keyed'); }, true);
 document.addEventListener('pointerdown', function(e){
   winHeld = (e.target.closest && ringWins().filter(function(x){ return x.contains(e.target); })[0]) || null;
   if (winHeld) raiseWin(winHeld);
