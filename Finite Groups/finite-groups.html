@@ -27623,13 +27623,15 @@ function legendItem(swatchClass, swatchStyle, text, textClass){
 // elements written as the key's menu chooses: by number, or as powers g^k
 // of a generator g, the pairs then listed by their smaller exponent. The
 // pane's copy has no group here: the pane sends its menu's g and the
-// exponents with the pairs.
-function renderInverseLegend(pairing, el, G){
+// exponents with the pairs, and W, the pane's group as this ring knows it,
+// writes its elements (a curve's points, not their indices).
+function renderInverseLegend(pairing, el, G, W){
   el = el || legendEl;
   var g = G ? subExprGen(G, state.legendExpr, state.expr) : null, log = g === null ? null : exprLog(G, g);
   if (!G && pairing.log){ g = pairing.g; log = pairing.log; }
-  var m = function(x){ return log ? expMath(G, g, mn(signed(balExp(G, log[x])))) : G && G.pts ? natPointM(G, x) : G ? elMn(G, x) : mn(x); };
-  var p = function(x){ return log ? expPlain(G, g, signed(balExp(G, log[x]))) : G && G.pts ? natPointP(G, x) : G ? elText(G, x) : String(x); };
+  W = G || W;
+  var m = function(x){ return log ? expMath(W, g, mn(signed(balExp(W, log[x])))) : W && W.pts ? natPointM(W, x) : W ? elMn(W, x) : mn(x); };
+  var p = function(x){ return log ? expPlain(W, g, signed(balExp(W, log[x]))) : W && W.pts ? natPointP(W, x) : W ? elText(W, x) : String(x); };
   var byExp = function(a, b){ return log[a] - log[b]; };
   var selfInverse = log ? pairing.selfInverse.slice().sort(byExp) : pairing.selfInverse;
   var selfList = [];
@@ -29751,21 +29753,23 @@ function syncPaneLegend(on){
   if (!pk) return;
   drawLegendHeading('inverse', $('legend-heading-pane'));
   // The pane's own "Elements as" menu, its choice told back to the pane.
-  var gens = pk.gens || [];
+  var gens = pk.gens || [], H = isoPane ? isoPaneGroup() : null;
+  // Only the pane's group as this ring has it writes the pane's elements.
+  if (H && H.order !== pk.pairs.length * 2 + pk.selfInverse.length) H = null;
   $('legend-expr-pane').hidden = !gens.length;
   if (gens.length){
     var sel = $('legend-expr-pane-select');
     sel.replaceChildren.apply(sel, [arrangeOption('', 'cyclicGroups.exprNatural'), followOption()].concat(gens.map(function(h){
       var opt = document.createElement('option');
       opt.value = String(h);
-      opt.textContent = translate('cyclicGroups.arrangePowers', { g: h });
+      opt.textContent = translate('cyclicGroups.arrangePowers', { g: H ? baseText(H, h) : h });
       return opt;
     })));
     sel.value = pk.expr === SUB_FOLLOW ? SUB_FOLLOW : gens.indexOf(pk.expr) !== -1 ? String(pk.expr) : '';
   }
   var list = $('legend-pane');
   list.replaceChildren();
-  renderInverseLegend(pk, list);
+  renderInverseLegend(pk, list, null, H);
 }
 $('legend-expr-pane-select').addEventListener('change', function(e){
   if (!isoPaneFrame) return;
