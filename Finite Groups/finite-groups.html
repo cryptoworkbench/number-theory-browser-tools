@@ -6761,6 +6761,30 @@ function markSharedWalks(walksEl, width){
   walksEl.appendChild(shared);
 }
 
+// The loop at a bead back to itself, a Bézier curve's four points: from the
+// foot (the ring's rim on the side out, 1 outside and -1 inside) round to
+// it again. It turns, on screen, the preferred way round. As big as a bead
+// of radius size asks, the bead's own unless given.
+function loopCurve(box, foot, out, beadR, at, size){
+  if (!size) size = beadR;
+  var reach = Math.max(16, size * 2.8);
+  var spread = Math.min(60, 180 / Math.PI * beadR * 0.55 / foot);
+  var flare = Math.min(80, 180 / Math.PI * size * 2 / foot);
+  var sweep = prefSign() * out;
+  return [
+    polar(box.cx, box.cy, foot, at - sweep * spread),
+    polar(box.cx, box.cy, foot + out * reach, at - sweep * flare),
+    polar(box.cx, box.cy, foot + out * reach, at + sweep * flare),
+    polar(box.cx, box.cy, foot, at + sweep * spread)
+  ];
+}
+function loopPath(c){
+  return 'M ' + num(c[0][0]) + ' ' + num(c[0][1]) + ' C ' + c.slice(1).map(function(q){ return num(q[0]) + ' ' + num(q[1]); }).join(' ');
+}
+function loopPoint(c, t){
+  var u = 1 - t;
+  return [0, 1].map(function(i){ return u * u * u * c[0][i] + 3 * u * u * t * c[1][i] + 3 * u * t * t * c[2][i] + t * t * t * c[3][i]; });
+}
 // The identity's walk never leaves it: one loop from its bead back to it,
 // outside or inside the ring, turning the way the beads count. Returns the
 // outermost radius used. In a cardinality colour (paint, an .ord-* class)
@@ -6770,14 +6794,7 @@ function drawLoop(ring, a, cls, side, place, box, beadR, m, width, paint, both){
   var foot = side === 'outside' ? box.R + beadR : box.R - beadR;
   var out = side === 'outside' ? 1 : -1;
   var reach = Math.max(16, beadR * 2.8);
-  var spread = Math.min(60, 180 / Math.PI * beadR * 0.55 / foot);
-  var flare = Math.min(80, 180 / Math.PI * beadR * 2 / foot);
-  // It turns, on screen, the preferred way round.
-  var sweep = prefSign() * out;
-  var p0 = polar(box.cx, box.cy, foot, at - sweep * spread);
-  var c1 = polar(box.cx, box.cy, foot + out * reach, at - sweep * flare);
-  var c2 = polar(box.cx, box.cy, foot + out * reach, at + sweep * flare);
-  var p3 = polar(box.cx, box.cy, foot, at + sweep * spread);
+  var curve = loopCurve(box, foot, out, beadR, at), p0 = curve[0], c1 = curve[1], c2 = curve[2], p3 = curve[3];
   var group = svgEl('g', { 'class': 'outer-walk ' + cls, 'data-seq': String(a) });
   if (paint){
     group.classList.add(paint);
@@ -6785,16 +6802,14 @@ function drawLoop(ring, a, cls, side, place, box, beadR, m, width, paint, both){
   }
   group.appendChild(svgEl('path', {
     'class': 'outer-arc', 'stroke-width': width,
-    d: 'M ' + num(p0[0]) + ' ' + num(p0[1]) + ' C ' + num(c1[0]) + ' ' + num(c1[1]) + ' ' + num(c2[0]) + ' ' + num(c2[1]) + ' ' + num(p3[0]) + ' ' + num(p3[1])
+    d: loopPath(curve)
   }));
   // A point of the curve and its heading there, from the Bézier formula:
   // one head at the midpoint, or one each way a third of the way from
   // either end.
   var size = Math.max(4, Math.min(7, beadR * 0.6));
   var head = function(t, back){
-    var u = 1 - t;
-    var x = u * u * u * p0[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * p3[0];
-    var y = u * u * u * p0[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * p3[1];
+    var u = 1 - t, xy = loopPoint(curve, t), x = xy[0], y = xy[1];
     var tx = 3 * u * u * (c1[0] - p0[0]) + 6 * u * t * (c2[0] - c1[0]) + 3 * t * t * (p3[0] - c2[0]);
     var ty = 3 * u * u * (c1[1] - p0[1]) + 6 * u * t * (c2[1] - c1[1]) + 3 * t * t * (p3[1] - c2[1]);
     group.appendChild(arrowHead('outer-arrow', x, y, Math.atan2(ty, tx) + (back ? Math.PI : 0), size));
@@ -7184,12 +7199,25 @@ function drawRingCombo(ring, G, beads, place, box, beadR, m, at){
     var swFoot = box.R - beadR;
     var swSteps = humpSteps(sw.walk, place, m, 1, sw.sense);
     if (!sw.lap) swSteps.pop();
+    // A walk at rest on one bead (∏ of a non-unit, see scalarWalk) loops
+    // there, one more hop, its number and lap colour stepping with k; big
+    // enough for the number (20px) not to hide it, however small the beads.
+    var swEnd = sw.walk[sw.walk.length - 1];
+    if (sw.loops) swSteps.push({ from: swEnd, to: swEnd, loop: loopCurve(box, swFoot, -1, beadR, dirSign() * 360 * place[swEnd] / m, Math.max(34, beadR * 1.3)) });
+    var hopPoint = function(h, f){ return h.loop ? loopPoint(h.loop, f) : humpPoint(box, swFoot, -1, h, f); };
+    var hopPath = function(h, first){ return h.loop ? loopPath(h.loop) : humpPath(box, swFoot, -1, h, first); };
+    var hopArrow = function(cls, h){
+      if (!h.loop) return humpArrow(cls, box, swFoot, -1, h, swSize);
+      var o = loopPoint(h.loop, 0.5), a = loopPoint(h.loop, 0.49), b = loopPoint(h.loop, 0.51);
+      return arrowHead(cls, o[0], o[1], Math.atan2(b[1] - a[1], b[0] - a[0]), swSize);
+    };
     var swEl = svgEl('g', { 'class': 'walk-scalar' });
     // Past a lap, a hop shows the latest number to land on it, in that
     // number's lap's colour (see lapClass).
     var m0 = sw.walk.length, K = Math.abs(combo.k);
     var latest = sw.tail ? function(s){ return s < sw.tail ? s + 1 : s + 1 + sw.per * Math.floor((K - s - 1) / sw.per); } : function(s){ return s + 1 + m0 * Math.floor((K - s - 1) / m0); };
-    var hopLap = sw.tail ? function(){ return lapClass(0); } : function(s){ return lapClass(Math.floor((latest(s) - 1) / m0)); };
+    var hopLapNo = sw.tail ? function(s){ return swSteps[s].loop ? sw.loops - 1 : 0; } : function(s){ return Math.floor((latest(s) - 1) / m0); };
+    var hopLap = function(s){ return lapClass(hopLapNo(s)); };
     // Raw results, the ring menu's choice on the congruence wheel: a hop
     // whose unreduced x+a or x·a lies on a ring of the wheel past the first
     // leaves the chain for it, as a path's does (see drawRawHop).
@@ -7198,6 +7226,7 @@ function drawRingCombo(ring, G, beads, place, box, beadR, m, at){
     if (ringRawShown(G, 'ak')){
       var swFont = ringWheelNumSize(G, m, box.R + beadR + 4, ringWheelRing(box.R), ringWheelDepth), swMix = ringRawMix('ak');
       swSteps.forEach(function(h, s){
+        if (h.loop) return;
         var r = KG.mode === 'multiplicative' ? h.from * swBy : h.from + swBy, q = Math.floor(r / G.n);
         if (q >= 1) rawReach.combo.push({ q: q, el: r - q * G.n });
         if (q >= 1 && (q < ringWheelDepth || ringRawAlways)) swRaw[s] = { raw: r, q: q, font: swFont, turn: numTurn, mix: swMix };
@@ -7216,23 +7245,23 @@ function drawRingCombo(ring, G, beads, place, box, beadR, m, at){
         return;
       }
       if (hopLap(s) !== swLap){ flush(); swLap = hopLap(s); }
-      swD += (swD ? ' ' : '') + humpPath(box, swFoot, -1, h, !swD);
+      swD += (swD ? ' ' : '') + hopPath(h, !swD);
     });
     flush();
     swSteps.forEach(function(h, s){
       if (s === swA) return;
-      if (!swRaw[s]) swEl.appendChild(humpArrow('chord-arrow ' + hopLap(s), box, swFoot, -1, h, swSize));
+      if (!swRaw[s]) swEl.appendChild(hopArrow('chord-arrow ' + hopLap(s), h));
       if (m > 40) return;
-      var p = swRaw[s] ? swOut[s](0.3) : humpPoint(box, swFoot, -1, h, 0.3);
+      var p = swRaw[s] ? swOut[s](0.3) : hopPoint(h, 0.3);
       swEl.appendChild(hopNum('scalar-hop-n ' + hopLap(s), p, numTurn, latest(s)));
     });
     if (swA >= 0){
       var aH = swSteps[swA], aG = swEl.appendChild(svgEl('g', { 'class': hopLap(swA) })), aPt;
       if (swRaw[swA]) aPt = drawRawHop(aG, aH, swRaw[swA], box, beadR, 2.6, swSize);
       else {
-        aPt = function(f){ return humpPoint(box, swFoot, -1, aH, f); };
-        aG.appendChild(svgEl('path', { 'class': 'chord', d: humpPath(box, swFoot, -1, aH, true), 'stroke-width': 2.6 }));
-        aG.appendChild(humpArrow('chord-arrow', box, swFoot, -1, aH, swSize));
+        aPt = function(f){ return hopPoint(aH, f); };
+        aG.appendChild(svgEl('path', { 'class': 'chord', d: hopPath(aH, true), 'stroke-width': 2.6 }));
+        aG.appendChild(hopArrow('chord-arrow', aH));
       }
       var aN = null;
       if (m <= 40){
@@ -7250,7 +7279,7 @@ function drawRingCombo(ring, G, beads, place, box, beadR, m, at){
         aStops.push(1);
         aCell = { x: aH.to, j: aQ, stops: aStops };
       }
-      slowRig(aG, aPt, swSize, aN, latest(swA), m0, aCell);
+      slowRig(aG, aPt, swSize, aN, latest(swA), sw.tail ? sw.per : m0, hopLapNo(swA), aCell);
     }
     ring.appendChild(swEl);
   }
@@ -19339,14 +19368,16 @@ function scalarOf(G, a, k){
 // at a time, |k| hops, or one whole lap when |k| reaches a's order. Each
 // hop goes the shorter way round the ring (sense 0), clockwise or not.
 // ∏ of a non-unit runs into its cycle (tail, per): no lap back to 1, its
-// last hop closing the cycle, a hop onto itself (0 · 0) left out.
+// last hop closing the cycle. Where the cycle is one element (0, as every
+// power of 2 mod 16 from the 4th on), each step past it is a lap of its
+// own: loops, how many, the ring's loop at that bead (see drawRingCombo).
 function scalarWalk(G){
   if (combo.k === null || !comboLive(G) || !combo.k) return null;
   var P = kGroup(G), ord = P.orders[combo.a], tl = P.tail ? P.tail[combo.a] : 0;
   if (ord === 1) return null;
   if (tl){
     var per = ord - tl, most = per === 1 ? tl : ord, th = Math.min(Math.abs(combo.k), most);
-    return { walk: lap(P, combo.a, th + 1), lap: false, sense: 0, tail: tl, per: per };
+    return { walk: lap(P, combo.a, th + 1), lap: false, sense: 0, tail: tl, per: per, loops: per === 1 ? Math.max(0, Math.abs(combo.k) - tl) : 0 };
   }
   var hops = Math.min(Math.abs(combo.k), ord), lapped = hops === ord;
   var s = combo.k < 0 ? P.inv[combo.a] : combo.a;
@@ -23682,7 +23713,7 @@ function haloClass(G, role, lap){
   var cls = 'combine-halo is-' + role;
   var sw = G && combo.k !== null && (role === 'c' || lap !== undefined) ? scalarWalk(G) : null;
   if (!sw) return cls;
-  return cls + ' ' + lapClass(role === 'c' ? (sw.tail ? 0 : Math.floor((Math.abs(combo.k) - 1) / sw.walk.length)) : lap);
+  return cls + ' ' + lapClass(role === 'c' ? (sw.tail ? Math.max(0, sw.loops - 1) : Math.floor((Math.abs(combo.k) - 1) / sw.walk.length)) : lap);
 }
 function combineRoles(G){
   var roles = new Map();
@@ -24787,7 +24818,8 @@ function slowRunReach(G){
   var P = kGroup(G), to = slowRun.to, by = to < 0 ? P.inv[combo.a] : combo.a, K = Math.min(Math.abs(to), P.orders[combo.a]), x = P.identity;
   for (var s = 0; s < K; s++){
     var r = P.mode === 'multiplicative' ? x * by : x + by, q = Math.floor(r / G.n);
-    if (q >= 1) rawReach.combo.push({ q: q, el: r - q * G.n });
+    // A hop onto its own bead is a loop at it, and reaches no cell.
+    if (q >= 1 && r - q * G.n !== x) rawReach.combo.push({ q: q, el: r - q * G.n });
     x = P.combine(x, by);
   }
 }
@@ -24861,11 +24893,11 @@ function slowNext(){
   if (!comboKOn() || combo.k === run.to){ slowStop(); return; }
   var P = kGroup(drawn.G), k = combo.k + (run.to > combo.k ? 1 : -1), ord = P.orders[combo.a], K = Math.abs(k);
   if (ord === 1){ slowShow(run.to); slowStop(); return; }
-  // ∏ of a non-unit: past its tail the hops go round its cycle (see scalarWalk).
-  var tl = P.tail ? P.tail[combo.a] : 0, per = ord - tl, most = tl && per === 1 ? tl : ord;
-  if (tl && per === 1 && K > tl){ slowShow(run.to); slowStop(); return; }
+  // ∏ of a non-unit: past its tail the hops go round its cycle, or loop
+  // where that is one bead (see scalarWalk).
+  var tl = P.tail ? P.tail[combo.a] : 0, per = ord - tl;
   var hs = !tl ? (K - 1) % ord : K - 1 < tl ? K - 1 : tl + (K - 1 - tl) % per;
-  slowAnim = { k: k, a: combo.a, s: hs, grow: K <= most, t0: performance.now() };
+  slowAnim = { k: k, a: combo.a, s: hs, grow: K <= ord, t0: performance.now() };
   slowShow(k);
   requestAnimationFrame(function(){ slowTick(run.gen); });
 }
@@ -24908,15 +24940,15 @@ function slowStop(){
 }
 // Called by drawNecklace with the hop being drawn: its group g (in the new
 // lap's colour), the point a share f along its path, its arrowhead size,
-// its number and the k it shows (m0 hops a lap); for a hop out to a cell,
+// its number and the k it shows, in lap lapNo (per hops a lap); for a hop out to a cell,
 // the head dives down the reduction line with the cell's walk
 // (slowApplyCell), and the next arrow waits for it to drop into place.
 // cell, for a hop out to a cell of the congruence wheel, is that cell:
 // once the head reaches it, it lights up and walks down to its bead.
-function slowRig(g, pt, size, label, k, m0, cell){
+function slowRig(g, pt, size, label, k, per, lapNo, cell){
   var A = slowAnim;
   if (A.grow && A.cell === undefined) A.cell = cell;
-  var newLap = lapClass(Math.floor((k - 1) / m0));
+  var newLap = lapClass(lapNo), oldLap = lapClass(Math.max(0, lapNo - 1));
   var main = g.querySelector('path.chord:not(.is-reduce)'), head = g.querySelector('.chord-arrow');
   slowLive = { g: g, pt: pt, size: size, main: main, head: head, headCls: head ? head.getAttribute('class') : '', recol: [], after: [] };
   var reduce = g.querySelector('.is-reduce'), later = [reduce, g.querySelector('.ring-raw')];
@@ -24933,12 +24965,12 @@ function slowRig(g, pt, size, label, k, m0, cell){
   else {
     // Under the new colour's growing line, the old lap's whole line.
     var under = main.cloneNode(false);
-    under.classList.add(lapClass(Math.floor((k - 1) / m0) - 1));
+    under.classList.add(oldLap);
     g.insertBefore(under, main);
-    slowLive.oldLap = lapClass(Math.floor((k - 1) / m0) - 1);
+    slowLive.oldLap = oldLap;
     slowLive.newLap = newLap;
     if (head) slowLive.recol.push({ el: head, at: 0.5 });
-    if (label) slowLive.recol.push({ el: label, at: 0.3, was: String(k - m0), now: String(k) });
+    if (label) slowLive.recol.push({ el: label, at: 0.3, was: String(k - per), now: String(k) });
     later.forEach(function(el){ if (el) slowLive.recol.push({ el: el, at: 0.95 }); });
   }
   slowApply(performance.now() - A.t0);
