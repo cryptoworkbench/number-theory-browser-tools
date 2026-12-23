@@ -5655,8 +5655,9 @@ function divisorsOf(m){
 // One CSS class per element order present in a group: the identity's order
 // 1 is --text-dim, an order equal to the group order (the generators) is the
 // result hue, and the divisors in between take ord-m1, ord-m2, ... ascending.
-// A group of order 1 has only the identity, which keeps ord-id. At most ten
-// middle divisors occur for n up to 100.
+// A group of order 1 has only the identity, which keeps ord-id. Up to ten
+// middle divisors take the hues of the page's style; past that (as many as
+// 30 for groups of order up to about a thousand) see ORD_MIDDLE_MAX.
 function orderClasses(groupOrder){
   var map = {};
   var middle = 0;
@@ -5681,6 +5682,17 @@ function wheelColor(t){
   var next = PAIR_WHEEL[(seg + 1) % PAIR_WHEEL.length];
   return 'color-mix(in oklch, var(' + PAIR_WHEEL[seg] + ') ' + share + '%, var(' + next + '))';
 }
+// The middle orders past the tenth, which only groups past order 100 have:
+// each its own point on the role wheel, a golden-ratio step from the last
+// so that neighbours differ, picked as the first ten are.
+var ORD_MIDDLE_MAX = 40;
+(function(){
+  var css = '';
+  for (var k = 11; k <= ORD_MIDDLE_MAX; k++) css += '.ord-m' + k + '{ --ord: var(--pick-m' + k + ', ' + wheelColor(((k - 11) * 0.618034 + 0.3) % 1) + '); }\n';
+  var sheet = document.createElement('style');
+  sheet.textContent = css;
+  document.head.appendChild(sheet);
+})();
 
 // Every element's inverse, the elements that are their own inverse, and the
 // remaining elements as pairs {a, a^-1} listed by their smaller member. Pair
@@ -5745,7 +5757,7 @@ function themeClass(G, a){
 // A picked colour's slot: the .ord-* class it repaints, without the ord-
 // (the identity's in every coloring is id, the website theme's included),
 // pK for the inverse pairs' Kth pair, or eA for element A's own colour.
-var PICK_SLOT = /^(id|gen|m([1-9]|10)|one|prime|composite|p[0-9]{1,2}|e[0-9]{1,2})$/;
+var PICK_SLOT = /^(id|gen|m([1-9]|[1-3][0-9]|40)|one|prime|composite|p[0-9]{1,3}|e[0-9]{1,3})$/;
 var PICK_KEYS = { order: 'pickorder', inverse: 'pickinverse', theme: 'picktheme', distinct: 'pickdistinct' };
 var pickedOn = [];
 // The active coloring's picks, written on .app as --pick-<slot> for the
