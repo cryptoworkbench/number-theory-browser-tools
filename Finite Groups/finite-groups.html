@@ -2743,12 +2743,13 @@
      circle of beads too, whatever Prevent windows from solidifying there
      says. The menu's own ground is a layer of its own under its items: a
      blur on the menu itself would keep its submenus, which lie in it, from
-     blurring the ring. */
+     blurring the ring. It turns back a moment after the pointer leaves, so
+     crossing the gap to a submenu does not flicker. */
   #ring-ctx:not(.is-row-sub){ background:none; border-color:var(--panel-border); box-shadow:none; }
   #ring-ctx:not(.is-row-sub)::before{ content:""; position:absolute; inset:0; z-index:-1; border-radius:7px; pointer-events:none; }
-  #ring-ctx:not(.is-row-sub)::before, #ring-ctx > .ring-ctx-sub{ background:color-mix(in srgb, var(--text) 6%, transparent); border-color:var(--panel-border); box-shadow:0 10px 30px -12px var(--scrim); -webkit-backdrop-filter:blur(0px); backdrop-filter:blur(0px); transition:background .15s, backdrop-filter .18s, box-shadow .18s; }
+  #ring-ctx:not(.is-row-sub)::before, #ring-ctx > .ring-ctx-sub{ background:color-mix(in srgb, var(--text) 6%, transparent); border-color:var(--panel-border); box-shadow:0 10px 30px -12px var(--scrim); -webkit-backdrop-filter:blur(0px); backdrop-filter:blur(0px); transition:background .15s .12s, backdrop-filter .18s .12s, box-shadow .18s .12s; }
   #ring-ctx:is(.is-rest-frost, :hover, .is-keyed.has-fv):not(.is-row-sub)::before, #ring-ctx:is(.is-rest-frost, :hover, .is-keyed.has-fv) > .ring-ctx-sub{ background:var(--frost-tint); -webkit-backdrop-filter:var(--frost-blur); backdrop-filter:var(--frost-blur); }
-  #ring-ctx:is(:hover, .is-keyed.has-fv):not(.is-row-sub)::before, #ring-ctx:is(:hover, .is-keyed.has-fv) > .ring-ctx-sub{ box-shadow:0 14px 36px -10px var(--scrim); }
+  #ring-ctx:is(:hover, .is-keyed.has-fv):not(.is-row-sub)::before, #ring-ctx:is(:hover, .is-keyed.has-fv) > .ring-ctx-sub{ box-shadow:0 14px 36px -10px var(--scrim); transition-delay:0s; }
   #ring-ctx:is(.is-rest-solid, .is-hot-solid:is(:hover, .is-keyed.has-fv)):not(.is-row-sub)::before, #ring-ctx:is(.is-rest-solid, .is-hot-solid:is(:hover, .is-keyed.has-fv)) > .ring-ctx-sub{ background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none; }
   .arrange-seq:disabled{ opacity:.6; cursor:not-allowed; }
   .arrange-seq.is-out{ position:relative; --out-line:color-mix(in srgb, var(--role-warn) 75%, var(--pointer-ink)); color:color-mix(in srgb, var(--text-dim) 40%, transparent); border-color:color-mix(in srgb, var(--panel-border) 40%, transparent); cursor:not-allowed; }
@@ -3327,6 +3328,7 @@
      unseen one where the item has none), in a box of one width, its text at the box's start, so
      the shortcuts all start at one place. */
   .ring-ctx-keys{ margin-inline-start:auto; padding-inline-start:24px; box-sizing:content-box; min-width:4.2em; text-align:start; color:var(--text-dim); font-size:.85em; white-space:nowrap; }
+  .ring-ctx.is-tight .ring-ctx-keys{ display:none; }
   .fs-menu-item.is-tick-end > .ring-ctx-keys + .sub-ctx-tick{ margin-inline-start:8px; }
   .sub-ctx-tick.is-spacer{ visibility:hidden; }
   /* The Congruence wheel item: its shortcut, then its tick, then its arrow in a slot of its own,
@@ -9575,12 +9577,7 @@ function fitRingDivide(){
     ringDivEl.style.width = (ringDivEl.scrollWidth + ringDivEl.offsetWidth - ringDivEl.clientWidth) + 'px';
   }
   if (from.classList.contains('rel-btn')){ placeUnder(ringDivEl, from); return; }
-  var sub = boxOf(from.parentNode), at = boxOf(from), w = ringDivEl.offsetWidth, h = ringDivEl.offsetHeight;
-  var vw = document.documentElement.clientWidth / PAGE_ZOOM, vh = document.documentElement.clientHeight / PAGE_ZOOM;
-  var x = sub.right - 2;
-  if (x + w > vw - 4) x = Math.max(4, sub.left - w + 2);
-  ringDivEl.style.left = x + 'px';
-  ringDivEl.style.top = Math.max(4, Math.min(at.top - 7, vh - h - 4)) + 'px';
+  placeBeside(ringDivEl, from);
 }
 // Whether the ring is locked to the other in an isomorphism, which a
 // division, changing the group's order, always breaks.
@@ -9642,23 +9639,87 @@ function placeRingSub(from, focus){
     if (focus) ringCopyEl.querySelector('button').focus();
     return;
   }
-  var menu = boxOf(ringCtxEl), at = boxOf(from);
-  var w = ringCopyEl.offsetWidth, h = ringCopyEl.offsetHeight;
-  var vw = (document.documentElement.clientWidth / PAGE_ZOOM), vh = (document.documentElement.clientHeight / PAGE_ZOOM);
-  // Beside the menu on its right, or on its left where the right has no room.
-  var x = menu.right - 2;
-  if (x + w > vw - 4) x = Math.max(4, menu.left - w + 2);
-  ringCopyEl.style.left = x + 'px';
-  ringCopyEl.style.top = Math.max(4, Math.min(at.top - 7, vh - h - 4)) + 'px';
+  placeBeside(ringCopyEl, from);
   if (focus) ringCopyEl.querySelector('button').focus();
+}
+// A submenu of the ring's right-click menu, level with the item (from) that
+// opened it and beside the menu that item is in, on its right, or on its
+// left where the right has no room, the gap between their edges the one
+// between the Related groups row and its menus, over none of the open menus.
+// Where neither side has room the open menus move over together, as little
+// as it takes, the way that keeps the pointer on them if one does; where the
+// window is too narrow for them all, they leave out their shortcuts
+// (is-tight) until the menu is opened again. Still too narrow, it goes under
+// or over them, and only where that has no room either does it lie over them.
+var ringCtxPtrX = null, ringCtxPtrY = null, ringCtxSlid = null, ringSubsWaiting = [];
+['pointerover', 'pointermove'].forEach(function(type){
+  ringCtxEl.addEventListener(type, function(e){ ringCtxPtrX = ptX(e); ringCtxPtrY = ptY(e); }, true);
+});
+// The menus moved over under a resting pointer (ringCtxSlid, where it was):
+// a click meant for the item it was on takes nothing in the submenu now under
+// it, until the pointer has moved.
+ringCtxEl.addEventListener('click', function(e){
+  var at = ringCtxSlid;
+  if (!at || !e.detail) return;
+  if (Math.hypot(ptX(e) - at[0], ptY(e) - at[1]) > 6){ ringCtxSlid = null; return; }
+  if (!at[2].contains(e.target)) return;
+  e.preventDefault();
+  e.stopPropagation();
+}, true);
+function placeBeside(el, from){
+  ringCtxSlid = null;
+  if (besideAt(el, from)) return;
+  ringCtxEl.classList.add('is-tight');
+  // The submenu it opens from, narrower now, goes back beside the menu first.
+  if (el === ringWheelSubEl && !ringCopyEl.hidden && ringCopyFrom){
+    ringSubsWaiting.push(el);
+    besideAt(ringCopyEl, ringCopyFrom, true);
+    ringSubsWaiting.pop();
+  }
+  besideAt(el, from, true);
+}
+// Whether it found a place beside them; last, the place it takes anyway.
+function besideAt(el, from, last){
+  var vw = document.documentElement.clientWidth / PAGE_ZOOM, vh = document.documentElement.clientHeight / PAGE_ZOOM;
+  var w = el.offsetWidth, h = el.offsetHeight, gap = MENU_GAP;
+  var open = [ringCtxEl, ringCopyEl, ringDivEl, ringWheelSubEl].filter(function(m){ return m !== el && !m.hidden && ringSubsWaiting.indexOf(m) === -1; });
+  var boxes = open.map(boxOf), holder = boxOf(from.closest('.fs-menu'));
+  var all = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+  boxes.forEach(function(b){
+    all.left = Math.min(all.left, b.left); all.right = Math.max(all.right, b.right);
+    all.top = Math.min(all.top, b.top); all.bottom = Math.max(all.bottom, b.bottom);
+  });
+  var y = Math.max(4, Math.min(boxOf(from).top - 7, vh - h - 4));
+  var free = function(x, top){
+    return x >= 4 && x + w <= vw - 4 && top >= 4 && top + h <= Math.max(vh - 4, top === y ? y + h : 0) && !boxes.some(function(b){
+      return x < b.right && x + w > b.left && top < b.bottom && top + h > b.top;
+    });
+  };
+  var put = function(x, top){ el.style.left = x + 'px'; el.style.top = top + 'px'; };
+  var xs = [holder.right + gap, holder.left - gap - w, all.right + gap, all.left - gap - w];
+  for (var i = 0; i < xs.length; i++) if (free(xs[i], y)){ put(xs[i], y); return true; }
+  if (all.right - all.left + gap + w <= vw - 8){
+    var toLeft = vw - 4 - w - gap - all.right, toRight = 4 + w + gap - all.left;
+    if (ringCtxPtrX !== null) ringCtxSlid = [ringCtxPtrX, ringCtxPtrY, el];
+    var keeps = function(d){ return ringCtxPtrX !== null && ringCtxPtrX >= holder.left + d && ringCtxPtrX <= holder.right + d; };
+    var d = keeps(toLeft) !== keeps(toRight) ? (keeps(toLeft) ? toLeft : toRight) : -toLeft <= toRight ? toLeft : toRight;
+    open.forEach(function(m, k){ m.style.left = (boxes[k].left + d) + 'px'; });
+    put(d === toLeft ? all.right + d + gap : all.left + d - gap - w, y);
+    return true;
+  }
+  if (!last) return false;
+  var x = Math.max(4, Math.min(holder.left, vw - 4 - w)), ys = [all.bottom + gap, all.top - gap - h];
+  for (var j = 0; j < ys.length; j++) if (free(x, ys[j])){ put(x, ys[j]); return true; }
+  put(xs[0] + w <= vw - 4 ? xs[0] : Math.max(4, xs[1]), y);
+  return true;
 }
 // A submenu opened from a button in the Related groups row: under the whole
 // row, a small gap between their edges, scrolling where the window has no
 // room below for all of it.
-var REL_MENU_GAP = 5;
+var MENU_GAP = 5;
 function placeUnder(el, from){
   var vw = (document.documentElement.clientWidth / PAGE_ZOOM), vh = (document.documentElement.clientHeight / PAGE_ZOOM);
-  var y = boxOf(from.closest('.fs-win-row') || from).bottom + REL_MENU_GAP, room = Math.max(80, vh - 4 - y);
+  var y = boxOf(from.closest('.fs-win-row') || from).bottom + MENU_GAP, room = Math.max(80, vh - 4 - y);
   freeHeight(el);
   if (el.offsetHeight > room){
     el.style.maxHeight = room + 'px';
@@ -10228,6 +10289,7 @@ function setRingCtx(open, x, y, expr, fml, bead){
   ringCtxReturn = ringCtxEl.hidden ? document.activeElement : ringCtxReturn;
   ringCtxEl.classList.remove('is-row-sub');
   ringCtxEl.hidden = false;
+  ringCtxEl.classList.remove('is-tight');
   ringCtxAt = [x, y];
   placeRingCtx();
   (expr ? ringCtxEl.querySelector(':scope > .ring-ctx-expr') : fml ? ringCtxEl.querySelector(':scope > .fs-menu-item.ring-ctx-fml') : nat || ringCtxItems[0].item).focus();
@@ -13043,12 +13105,7 @@ function setRingWheelSub(from, fill, focus){
   from.setAttribute('aria-expanded', 'true');
   ringWheelSubEl.setAttribute('aria-label', from.children[1].textContent);
   ringWheelSubEl.replaceChildren.apply(ringWheelSubEl, fill());
-  var sub = boxOf(from.parentNode), at = boxOf(from), w = ringWheelSubEl.offsetWidth, h = ringWheelSubEl.offsetHeight;
-  var vw = document.documentElement.clientWidth / PAGE_ZOOM, vh = document.documentElement.clientHeight / PAGE_ZOOM;
-  var x = sub.right - 2;
-  if (x + w > vw - 4) x = Math.max(4, sub.left - w + 2);
-  ringWheelSubEl.style.left = x + 'px';
-  ringWheelSubEl.style.top = Math.max(4, Math.min(at.top - 7, vh - h - 4)) + 'px';
+  placeBeside(ringWheelSubEl, from);
   if (focus) ringWheelSubEl.querySelector('button').focus();
 }
 // The wheel's item, first in the Show submenu (see openRingShow).
@@ -13864,6 +13921,13 @@ function placeRingCtx(){
   var vw = (document.documentElement.clientWidth / PAGE_ZOOM), vh = (document.documentElement.clientHeight / PAGE_ZOOM);
   ringCtxEl.style.left = Math.max(4, Math.min(ringCtxAt[0], vw - w - 4)) + 'px';
   ringCtxEl.style.top = Math.max(4, Math.min(ringCtxAt[1], vh - h - 4)) + 'px';
+  // Its open submenus go with it, each beside the ones placed before it.
+  var subs = [[ringCopyEl, ringCopyFrom], [ringDivEl, ringDivFrom], [ringWheelSubEl, ringWheelSubFrom]].filter(function(p){ return !p[0].hidden && p[1]; });
+  ringSubsWaiting = subs.map(function(p){ return p[0]; });
+  subs.forEach(function(p){
+    ringSubsWaiting.shift();
+    placeBeside(p[0], p[1]);
+  });
 }
 ringSvgEl.addEventListener('contextmenu', function(e){
   e.preventDefault();
