@@ -5757,7 +5757,7 @@ function themeClass(G, a){
 // A picked colour's slot: the .ord-* class it repaints, without the ord-
 // (the identity's in every coloring is id, the website theme's included),
 // pK for the inverse pairs' Kth pair, or eA for element A's own colour.
-var PICK_SLOT = /^(id|gen|m([1-9]|[1-3][0-9]|40)|one|prime|composite|p[0-9]{1,3}|e[0-9]{1,3})$/;
+var PICK_SLOT = /^(id|gen|m([1-9]|[1-3][0-9]|40)|one|prime|composite|p[0-9]{1,3}|e[0-9]{1,4})$/;
 var PICK_KEYS = { order: 'pickorder', inverse: 'pickinverse', theme: 'picktheme', distinct: 'pickdistinct' };
 var pickedOn = [];
 // The active coloring's picks, written on .app as --pick-<slot> for the
@@ -28452,8 +28452,9 @@ function swapIsoRings(){
   isoPane.plotMin = mins.plot;
   // The zooms trade places too, the pane's drawn here at once and this
   // ring's handed to the pane with its group.
-  var pz = RING_ZOOMS.indexOf(parseFloat(paneQ.get('zoom')));
-  var zooms = [ringZoom, pz === -1 ? RING_ZOOM_FIT : pz];
+  // The pane's zoom as its last zoom message told it, which may be ahead
+  // of the query it reported.
+  var zooms = [ringZoom, paneZoom];
   if (zoomPreview) dropZoomPreview();
   ringZoom = zooms[1];
   paneZoom = mins.zoom = zooms[0];
@@ -32248,7 +32249,7 @@ function addSubExport(ex, at, G, h){
   if (at === -1 || !ex || typeof ex.lines[at] !== 'string') return;
   var line = ex.lines[at], gen = (/^<([^>]*)>/.exec(line) || [null, elText(G, h)])[1];
   subCtxEl.appendChild(subExportItem('cyclicGroups.ctxBeadExport', { bead: gen }, function(){ copyText(line); }, function(){
-    saveBlob(new Blob([line + '\n'], { type: 'text/plain;charset=utf-8' }), ['subgroup'].concat(groupFilePart(ex.G), [ex === subExports[0] || !Number.isInteger(ex.gens[at]) ? h : ex.gens[at]]).join('-') + '.txt');
+    saveBlob(new Blob([line + '\n'], { type: 'text/plain;charset=utf-8' }), ['subgroup'].concat(groupFilePart(ex.G), [ex === subExports[0] ? h : ex.gens && Number.isInteger(ex.gens[at]) ? ex.gens[at] : ex.phi ? ex.phi(h) : h]).join('-') + '.txt');
   }));
 }
 function subExportItem(key, params, copy, save){
