@@ -5113,6 +5113,18 @@ function boxOf(el){
   if (PAGE_ZOOM === 1 || el.ownerDocument !== document) return r;
   return new DOMRect(r.x / PAGE_ZOOM, r.y / PAGE_ZOOM, r.width / PAGE_ZOOM, r.height / PAGE_ZOOM);
 }
+// The box el is laid out in, as boxOf gives it, without the scale and
+// shift it may be wearing for a while: a zoom's preview or the ease of a
+// resize (see previewRingZoom, easeRingResize). What is sized or clipped
+// to match it then fits where it settles, not where the ease is.
+function restBoxOf(el){
+  var b = boxOf(el), cs = getComputedStyle(el), t = cs.transform;
+  if (!t || t === 'none') return b;
+  var m = new DOMMatrixReadOnly(t);
+  if (m.b || m.c || !(m.a > 0) || !(m.d > 0)) return b;
+  var o = cs.transformOrigin.split(' ').map(parseFloat), ox = o[0] || 0, oy = o[1] || 0;
+  return new DOMRect(b.left - m.e - ox * (1 - m.a), b.top - m.f - oy * (1 - m.d), b.width / m.a, b.height / m.d);
+}
 function ptX(e){ return e.clientX / PAGE_ZOOM; }
 function ptY(e){ return e.clientY / PAGE_ZOOM; }
 
@@ -14274,7 +14286,7 @@ function setSplitShare(v){
 }
 splitGripEl.addEventListener('pointerdown', function(e){
   if (e.button !== 0) return;
-  var ring = boxOf(ringSvgEl).height, pane = boxOf(ringSplitEl).height;
+  var ring = restBoxOf(ringSvgEl).height, pane = boxOf(ringSplitEl).height;
   splitSizing = { id: e.pointerId, y: ptY(e), pane: pane, total: ring + pane };
   splitGripEl.setPointerCapture(e.pointerId);
   ringSplitEl.classList.add('is-resizing');
@@ -14348,7 +14360,7 @@ function changeSplitShare(v){
   if (v > splitShare){
     var grow = splitGrowRoom();
     if (isFinite(grow)){
-      var pane = boxOf(ringSplitEl).height, total = boxOf(ringSvgEl).height + pane;
+      var pane = boxOf(ringSplitEl).height, total = restBoxOf(ringSvgEl).height + pane;
       if (total) v = Math.min(v, Math.max(splitShare, (pane + grow) / total));
     }
   }
@@ -14369,7 +14381,7 @@ function shrinkSplitToFit(){
   if (ringSplitEl.hidden || !ringSplitEl.offsetHeight || splitSizing) return;
   var grow = splitGrowRoom();
   if (!isFinite(grow) || grow > -1) return;
-  var pane = boxOf(ringSplitEl).height, total = boxOf(ringSvgEl).height + pane;
+  var pane = boxOf(ringSplitEl).height, total = restBoxOf(ringSvgEl).height + pane;
   if (!total) return;
   var v = Math.max(SPLIT_MIN, (pane + grow) / total);
   if (v < splitShare - 0.001) setSplitShare(v);
@@ -14763,7 +14775,7 @@ function drawNecklace(G, paint){
 function syncWheelLayer(){
   // Moved by however far it lies from the ring svg now, in the page's px.
   // (The paths' host, laid out wherever the wheel's may be hidden, is the one measured.)
-  var r = boxOf(ringSvgEl), l = boxOf(pathsHostEl), hs = wheelHostEl.style, fs = frostHostEl.style, ps = pathsHostEl.style, cs = comboHostEl.style;
+  var r = restBoxOf(ringSvgEl), l = restBoxOf(pathsHostEl), hs = wheelHostEl.style, fs = frostHostEl.style, ps = pathsHostEl.style, cs = comboHostEl.style;
   var left = (parseFloat(ps.left) || 0) + r.left - l.left, top = (parseFloat(ps.top) || 0) + r.top - l.top;
   var clip = getComputedStyle(ringSvgEl).clipPath, vb = ringSvgEl.viewBox.baseVal, vbText = ringSvgEl.getAttribute('viewBox');
   [hs, fs, ps, cs].forEach(function(st){
@@ -15371,7 +15383,7 @@ document.addEventListener('fullscreenchange', lockWheelKey);
 // reach its farthest corner from the ring's centre (as it is unzoomed, when
 // zoomed in), capped so the numbers stay few enough to draw.
 function ringWheelFill(box, beadR, m){
-  var r = boxOf(ringSvgEl), vb = ringSvgEl.viewBox.baseVal, ring = ringWheelRing(box.R);
+  var r = restBoxOf(ringSvgEl), vb = ringSvgEl.viewBox.baseVal, ring = ringWheelRing(box.R);
   ringWheelClip = null;
   ringWheelDepth = 6;
   if (!r.width || !r.height || !vb || !vb.width) return;
@@ -16912,9 +16924,10 @@ function previewRingZoom(i){
   zoomOutTo = -1;
   if (!zoomPreview){
     if (i === ringZoom) return;
+    // An ease under way ends first: the centre is read where it settles.
+    if (ringEase){ ringEase.cancel(); ringEase = null; ringSvgEl.style.transformOrigin = ''; placeZoom(); }
     var ctm = ringSvgEl.getScreenCTM();
     if (!ctm || IS_PREVIEW){ setRingZoom(i); return; }
-    if (ringEase){ ringEase.cancel(); ringEase = null; ringSvgEl.style.transformOrigin = ''; }
     // The point the view box keeps in place as it zooms: the ring's centre,
     // moved by its lift and shift (see render).
     var box = ringBox(), ux = box.cx - ringViewShift(), uy = box.cy + ringLift;
@@ -17003,7 +17016,7 @@ function placeZoom(){
   if (ringEase) return;
   zoomWrapEl.style.left = zoomWrapEl.style.top = '';
   if (!zoomApart() || !zoomWrapEl.offsetParent) return;
-  var g = boxOf(ringSvgEl), w = boxOf(zoomWrapEl), r = boxOf(zoomWrapEl.offsetParent);
+  var g = restBoxOf(ringSvgEl), w = boxOf(zoomWrapEl), r = boxOf(zoomWrapEl.offsetParent);
   if (!g.width || !g.height) return;
   zoomWrapEl.style.left = num(g.right - w.width - 6 - r.left) + 'px';
   zoomWrapEl.style.top = num(g.bottom - w.height - 6 - r.top) + 'px';
@@ -18022,7 +18035,7 @@ function ringZoomFitter(G, m, clear){
   var x0 = map.ox + clip.x * map.k + pad, x1 = map.ox + (clip.x + clip.w) * map.k - pad;
   var y0 = map.oy + clip.y * map.k + pad, y1 = map.oy + (clip.y + clip.h) * map.k - pad;
   var band = clear && rowsBanded() ? topBand() : null;
-  if (band) y0 = Math.max(y0, band.bottom - boxOf(ringSvgEl).top + pad);
+  if (band) y0 = Math.max(y0, band.bottom - restBoxOf(ringSvgEl).top + pad);
   return { box: box, R0: R0, turn: turned ? +turned[1] : 0, fits: function(i, pts){
     var z = RING_ZOOMS[i], vw = SIZE / z, vh = (v.low - v.top) / z;
     var vx = box.cx - box.cx / z - ringViewShift(), vy = box.cy - (box.cy - v.top) / z + ringLift;
@@ -29102,7 +29115,7 @@ document.addEventListener('pointermove', function(e){
   var near = false, nearLeft = false;
   // The second ring's pane is a ring page too; it never offers a third.
   if (!IS_ISOPANE && !isoPane && !isoPickEl && body.classList.contains('fs-win-body') && body.classList.contains('is-ring')){
-    var r = boxOf(body), ring = boxOf(ringSvgEl);
+    var r = boxOf(body), ring = restBoxOf(ringSvgEl);
     var rows = ptY(e) >= ring.top && ptY(e) <= ring.bottom;
     near = rows && ptX(e) >= r.right - 90 && ptX(e) <= r.right;
     nearLeft = rows && !IS_RINGWIN && ptX(e) >= r.left && ptX(e) <= r.left + 90;
@@ -33550,7 +33563,7 @@ function keepLockClear(){
   var dirCtls = [$('dir-pref'), $('shorten-lock-track'), dirToggleEl];
   dirCtls.concat([cosetBtnEl, cosetControlsEl, combineModeEl, combinedEl]).forEach(function(el){ el.style.left = el.style.top = ''; });
   if (isoPaneEl.hidden) return;
-  var p = boxOf(isoPaneEl), g = boxOf(ringSvgEl);
+  var p = boxOf(isoPaneEl), g = restBoxOf(ringSvgEl);
   isoSwapEl.hidden = !canSwapRings();
   if (!g.height || !p.height) return;
   var mid = g.top + g.height / 2;
