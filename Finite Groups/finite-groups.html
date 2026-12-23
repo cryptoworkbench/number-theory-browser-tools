@@ -16926,7 +16926,7 @@ function previewRingZoom(i){
     // Back where it is drawn: the pill drops a step out it was showing.
     if (i === ringZoom){ syncZoomCtl(); return; }
     // An ease under way ends first: the centre is read where it settles.
-    if (ringEase){ ringEase.cancel(); ringEase = null; ringSvgEl.style.transformOrigin = ''; placeZoom(); }
+    if (ringEase){ stopRingEase(); placeZoom(); }
     var ctm = ringSvgEl.getScreenCTM();
     if (!ctm || IS_PREVIEW){ setRingZoom(i); return; }
     // The point the view box keeps in place as it zooms: the ring's centre,
@@ -33923,9 +33923,18 @@ var reduceMotionMq = window.matchMedia ? window.matchMedia('(prefers-reduced-mot
 // starts at that moment too, so the two run in step whatever each one's
 // redraw cost. Returns the moment this ease began.
 var ringEase = null;
+// The ease ended at once, its layers' with it.
+function stopRingEase(){
+  var anim = ringEase;
+  if (!anim) return;
+  ringEase = null;
+  anim.cancel();
+  (anim.layers || []).forEach(function(a){ a.cancel(); });
+  ringSvgEl.style.transformOrigin = '';
+}
 function easeRingResize(change, at){
   var before = ringSvgEl.getScreenCTM();
-  if (ringEase){ ringEase.cancel(); ringEase = null; ringSvgEl.style.transformOrigin = ''; }
+  stopRingEase();
   change();
   var after = ringSvgEl.getScreenCTM();
   if (!before || !after || !after.a || (reduceMotionMq && reduceMotionMq.matches)) return;
@@ -33939,6 +33948,18 @@ function easeRingResize(change, at){
     { transform: 'none' }
   ], { duration: RING_EASE_MS, easing: 'ease' });
   anim.startTime = at ? at - performance.timeOrigin : document.timeline.currentTime;
+  // The layers over and under the ring (the wheel, the paths, a ∗ b's
+  // lines) ease with it, each from its own box, so they stay on the beads.
+  anim.layers = zoomLayerEls().filter(function(el){ return el !== ringSvgEl; }).map(function(el){
+    var b = boxOf(el);
+    var lx = before.e / PAGE_ZOOM - b.left - k * (after.e / PAGE_ZOOM - b.left), ly = before.f / PAGE_ZOOM - b.top - k * (after.f / PAGE_ZOOM - b.top);
+    var a = el.animate([
+      { transform: 'translate(' + num(lx) + 'px, ' + num(ly) + 'px) scale(' + k + ')', transformOrigin: '0 0' },
+      { transform: 'none', transformOrigin: '0 0' }
+    ], { duration: RING_EASE_MS, easing: 'ease' });
+    a.startTime = anim.startTime;
+    return a;
+  });
   ringEase = anim;
   anim.onfinish = function(){
     if (ringEase !== anim) return;
