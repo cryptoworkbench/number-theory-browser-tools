@@ -320,6 +320,8 @@
    combineWinShowAb and combineWinShowAk (a ∗ b's and aᵏ's lines detached
    into a window and put back, the window's titles, and its task in the
    bottom bar while minimized),
+   and akeyDock and akeyShow (the arrow colour key's window: its button
+   putting the key back in its corner, and its task in the bottom bar),
    and isoCopyLatex and ctxCopyBmatrix (the copy entries of the
    right-click menu of a ∗ b worked in both groups at once, giving LaTeX
    with one-column arrays and LaTeX in amsmath's bmatrix), and
@@ -1684,6 +1686,8 @@
       ringWheelUpright: 'Keep the numbers readable at every turn',
       combineCardDetach: 'Detach into a window',
       combineCardDock: 'Put it back in its place under the ring',
+      akeyDock: 'Put it back in its corner',
+      akeyShow: 'Show the arrow colour key',
       combineWinAb: 'a ∗ b',
       combineWinAbOp: 'a ∗ b, ∗ = {op}',
       combineWinAk: 'aᵏ',
