@@ -16575,7 +16575,9 @@ window.addEventListener('keydown', function(e){
   if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || (e.code !== 'KeyS' && e.code !== 'KeyL')) return;
   if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
   e.preventDefault();
-  if (e.code === 'KeyS') toggleFset(IS_ISOPANE ? 1 : 0);
+  // The pane's window is in the host, which alone knows whether it shows.
+  if (e.code === 'KeyS' && IS_ISOPANE) tellHost({ isopane: 'fsetopen', toggle: true });
+  else if (e.code === 'KeyS') toggleFset(0);
   else if (flogOn && flogOpen) closeFlog();
   else openFlog();
 });
@@ -30677,8 +30679,10 @@ window.addEventListener('message', function(e){
     state.logBaseLockR = d.value;
     if (drawn) mirrorToUrl(drawn.G);
   } else if (d.isopane === 'fsetopen'){
-    // The pane's menus open its group's formula settings here.
-    openFset(0, d.tab === 'formula' ? 'formula' : null);
+    // The pane's menus open its group's formula settings here; its Ctrl + S
+    // opens and closes them.
+    if (d.toggle) toggleFset(0);
+    else openFset(0, d.tab === 'formula' ? 'formula' : null);
   } else if (d.isopane === 'paneh' && Number.isInteger(d.value)){
     // The pane's h, which its group's formula settings work with.
     isoPane.selH = d.value;
