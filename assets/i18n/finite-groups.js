@@ -1515,6 +1515,8 @@
       winLookLabel: 'Overall look and feel',
       lookBlurBeads: 'Prevent windows from solidifying above circle of beads',
       lookMenusSolid: 'Keep menus solid',
+      lookReset: 'Reset',
+      lookResetTitle: 'Set every Look and feel setting back to its default',
       lookClock: 'Show clock',
       lookCentreMod: '% gets mentioned in the centre?',
       lookCentreModOff: 'No',
