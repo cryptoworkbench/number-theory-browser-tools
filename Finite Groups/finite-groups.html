@@ -11270,12 +11270,17 @@ function toggleFset(i, tab){
   if (fsetShownNow(i) && (!tab || state.fsetTab === tab)) setFsetOpen(i, false);
   else openFset(i, tab);
 }
+// The wheel tab the window left (a pane still loading, or a group the
+// wheel does not fit), to turn back to when the wheel fits again; a tab
+// picked or the pane closed forgets it.
+var fsetTabHeld = false;
 function syncFsetTabs(){
   // The Congruency wheel tab, while a group the wheel fits is in a pane;
   // shown when it went away, the window turns to Look and feel.
   var wheelTab = wheelTabOn();
   $('fset-tab-wheel').hidden = !wheelTab;
-  if (state.fsetTab === 'wheel' && !wheelTab) state.fsetTab = 'look';
+  if (state.fsetTab === 'wheel' && !wheelTab){ state.fsetTab = 'look'; fsetTabHeld = true; }
+  else if (fsetTabHeld && wheelTab){ fsetTabHeld = false; if (state.fsetTab === 'look') state.fsetTab = 'wheel'; }
   var look = state.fsetTab === 'look';
   FSET[0].el.classList.toggle('is-tab-look', look);
   FSET[0].el.classList.toggle('is-tab-wheel', state.fsetTab === 'wheel');
@@ -11352,6 +11357,7 @@ var FSET = [0, 1].map(function(i){
 // The settings window's tabs: a click, or the arrow keys between them,
 // shows the other; the last one shown is the one it opens on.
 function pickFsetTab(tab, focus){
+  fsetTabHeld = false;
   if (state.fsetTab === tab) return;
   state.fsetTab = tab;
   syncFsetTabs();
@@ -28323,6 +28329,7 @@ function setPaneMenuRoom(open){
   try { f.contentWindow.postMessage({ ringhost: 'menuroom', px: px }, '*'); } catch (e) { /* a frame that is gone needs nothing */ }
 }
 function closeIsoPane(){
+  fsetTabHeld = false;
   headOther = 0;
   headSent = null;
   ringSvgEl.style.removeProperty('--head-gap');
