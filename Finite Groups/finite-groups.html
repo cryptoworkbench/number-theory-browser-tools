@@ -476,6 +476,11 @@
      locked with the pyramid it stays plain. */
   .id-pick > .ec-pick-btn{ gap:4px; margin:-5px -9px; font-family:inherit; font-size:inherit; background:none; border-color:transparent; transition:background var(--ease-ctl), border-color var(--ease-ctl); }
   .op-id > .id-pick{ flex:none; }
+  /* Hybrid mode's parts stand in .op-id's own row, and its 0 in a box as the
+     dropdown's button (the button's border, padding and margin), so that 0
+     stays put, to the pixel at any zoom, as the mode goes on and off. */
+  .op-id-hybrid:not([hidden]){ display:contents; }
+  .op-id-hybrid-0{ flex:none; display:inline-flex; align-items:center; margin:-5px -9px; padding:4px 8px; border:1px solid transparent; }
   /* E₊ and E× (hybrid mode's too): the subscript italic with its E. */
   .op-id msub > mo{ font-style:italic; }
   /* E₊ or E×: its subscript goes while the dropdown after it shows
@@ -33006,8 +33011,17 @@ function syncOpTri(){
   opIdHybridEl.hidden = !hybrid;
   if (hybrid){
     // Each side, E₊ = 0 and E× = 1, names its identity under the pointer.
-    var side = function(op, v, tip){ return mEl('mrow', [mEl('msub', [mi('E'), mo(op, true)]), mo('='), mn(v)], { 'data-tip': tip }); };
-    opIdHybridEl.replaceChildren(mInline(mrow(side('+', '0', 'hadd'), mEl('mo', ['&'], { lspace: '0.45em', rspace: '0.45em' }), side('×', '1', 'hmul')), 'E₊ = 0 & E× = 1'));
+    // E₊ = and 0 lie as E₊ = and the dropdown's 0 do out of hybrid mode, and
+    // the rest is appended to them, each in a span as those are, for the same
+    // height. The second = has the room the first has.
+    var inSpan = function(m){ var sp = document.createElement('span'); sp.appendChild(m); return sp; };
+    var hE = function(op){ return mEl('msub', [mi('E'), mo(op, true)]); };
+    var hHead = inSpan(mInline(mrow(hE('+'), mo('=')), 'E₊ =')), hZero = document.createElement('span');
+    hHead.setAttribute('data-tip', 'hadd');
+    hZero.className = 'op-id-hybrid-0';
+    hZero.setAttribute('data-tip', 'hadd');
+    hZero.appendChild(inSpan(mNum(0)));
+    opIdHybridEl.replaceChildren(hHead, hZero, inSpan(mInline(mrow(mEl('mo', ['&'], { lspace: '0.36em', rspace: '0.45em' }), mEl('mrow', [hE('×'), mEl('mo', ['='], { rspace: '0.36em' }), mn(1)], { 'data-tip': 'hmul' })), '& E× = 1')));
   }
   idKindSelEl.value = k;
   // Locked with the pyramid, never on its own: no padlock of its own.
@@ -33090,7 +33104,8 @@ function showIdTip(el){
   var host = document.fullscreenElement || document.body;
   if (idTipEl.parentNode !== host) host.appendChild(idTipEl);
   idTipEl.hidden = false;
-  var r = boxOf(el), w = idTipEl.offsetWidth;
+  // E₊ = 0 in hybrid mode is one side in two parts: its tip lies under E₊.
+  var r = boxOf(tip === 'hadd' ? opIdHybridEl.firstChild : el), w = idTipEl.offsetWidth;
   idTipEl.style.left = Math.max(4, Math.min(r.left, (window.innerWidth / PAGE_ZOOM) - w - 4)) + 'px';
   idTipEl.style.top = (r.bottom + 6) + 'px';
 }
