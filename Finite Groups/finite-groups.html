@@ -7295,9 +7295,10 @@ function hopNum(cls, p, k){
 // Redraw upright (the settings window's Look and feel, state.lapUpright):
 // when the numbers on aᵏ's arrows, which turn with the ring, are set upright
 // again, each where it stands: 'never', 'end' (the default), once the ring
-// is at rest, or 'always', at every frame of a turn. Until then they lean by
-// what the ring turned since they last stood upright (hopBase, its turn
-// then), which another element or group picked, or a flip, starts afresh.
+// is at rest (slow arrows drawn one after another, after the last of them),
+// or 'always', at every frame of a turn. Until then they lean by what the
+// ring turned since they last stood upright (hopBase, its turn then), which
+// another element or group picked, or a flip, starts afresh.
 var LAP_UPRIGHTS = ['never', 'end', 'always'];
 var hopBase = 0, hopBaseKey = null;
 function syncHopNums(){
@@ -7309,7 +7310,7 @@ function syncHopNums(){
   var angle = ringTurnNow(ring), beads = -dirSign() * 360 * state.rot / drawn.G.order;
   var key = [drawn.G.key, combo.a, dirSign()].join('|');
   // At rest (a followed ring's angle can leave a rounding's worth over).
-  var rest = !spin && !turning && Math.abs(autoAngle) < 1e-6 && state.autoRotate === 'off';
+  var rest = !spin && !turning && !slowRun && !(slowOther && isoOrder()) && Math.abs(autoAngle) < 1e-6 && state.autoRotate === 'off';
   if (key !== hopBaseKey || (state.lapUpright === 'end' && rest)) hopBase = beads + angle;
   hopBaseKey = key;
   var lean = state.lapUpright === 'always' ? -angle - comboTurnOffset : beads - hopBase - comboTurnOffset;
@@ -24035,10 +24036,14 @@ function tellCombine(){
   // ∏ and a × b are ℤ/nℤ's multiplication, which no isomorphism of the additive
   // group carries: the other ring lets go of its picks.
   if (drawn && (combo.k !== null ? powerOn(drawn.G) : combo.b !== null && timesOn(drawn.G))) a = b = -1;
-  isoTell({ iso: 'combine', a: a, b: b, k: a < 0 ? null : combo.k });
+  comboTaken = false;
+  isoTell({ iso: 'combine', a: a, b: b, k: a < 0 ? null : combo.k, run: !!slowRun });
   setPaneHasPick(a >= 0);
 }
 // A pick the other ring told: its images here (a of -1 clears).
+// slowOther: whether the other ring is drawing slow arrows, one step told
+// after another; comboTaken: whether the picks here were told by it.
+var slowOther = false, comboTaken = false;
 function isoTakeCombine(d, m){
   var ok = function(v){ return Number.isInteger(v) && v >= -1 && v < m; };
   if (!drawn || !ok(d.a) || !ok(d.b)) return;
@@ -24046,6 +24051,8 @@ function isoTakeCombine(d, m){
   var powers = isoPowers();
   combo = d.a < 0 ? { a: null, b: d.b < 0 ? null : powers[d.b], k: null, key: d.b < 0 ? null : comboKey(drawn.G) }
     : { a: powers[d.a], b: d.b < 0 || k !== null ? null : powers[d.b], k: k, key: comboKey(drawn.G) };
+  slowOther = d.run === true;
+  comboTaken = true;
   setPaneHasPick(d.a >= 0);
   redrawRing();
   syncComboUi();
@@ -25180,6 +25187,9 @@ function slowStop(){
   combineKEl.disabled = false;
   combineKEl.parentNode.classList.remove('is-busy');
   if (drawing && drawn) redrawRing();
+  else syncHopNums();
+  // The other ring hears that the run is over.
+  if (drawn && !comboTaken) tellCombine();
   syncCombineMode();
   mirrorToUrl(drawn && drawn.G);
   if (refocus && !combineKEl.parentNode.hidden) combineKEl.focus();
@@ -28770,7 +28780,7 @@ function loadIsoFrame(){
   if (isoPaneFrame) isoPaneFrame.remove();
   clearTimeout(paneSwapWait);
   paneSwapWait = null;
-  paneHasPick = false;
+  paneHasPick = slowOther = false;
   isoPaneCombineMin = null;
   isoPaneOpsMin = false;
   isoPanePlotMin = false;
@@ -30732,7 +30742,11 @@ function isoFollowAngle(a){
   if (!IS_ISOPANE && state.top !== 'off') letGoOfTop();
   isoFollowing = true;
   autoAngle = dirSign() * (r - rho) * U;
-  if (!setRotChanged(r)) spinAngle(autoAngle);
+  if (!setRotChanged(r)){
+    spinAngle(autoAngle);
+    // At rest without a redraw, the numbers on aᵏ's arrows stand up here.
+    syncHopNums();
+  }
   isoFollowing = false;
   isoSentK = isoOrder() + ':' + identityAngle().toFixed(4);
 }
