@@ -7952,7 +7952,7 @@ function syncBarFormulas(){
 }
 // A minimized plot, as a task in the bar: the curve's, named by its
 // curve, and the polygon's, named by its N; a click opens it again.
-var isoPaneOpsMin = false, isoPanePlotMin = false, isoPanePolyMin = false, isoPaneCayleyMin = false, isoPaneFlogMin = false, isoPaneSubMin = false;
+var isoPaneCombineMin = null, isoPaneOpsMin = false, isoPanePlotMin = false, isoPanePolyMin = false, isoPaneCayleyMin = false, isoPaneFlogMin = false, isoPaneSubMin = false;
 // Locked iso mode, beside a pane, in the ring's own bar.
 function barSharedOn(){
   return !IS_ISOPANE && !IS_MOBILE && !!drawn && !isoPaneEl.hidden && isoLinked();
@@ -8023,9 +8023,13 @@ function barPlotTasks(i, G){
       tellPane({ ringhost: 'opsopen' });
     }));
   }
-  if (i === 0 && combineTaskShown){
-    var cshow = translate(combineTaskShown === 'ak' ? 'cyclicGroups.combineWinShowAk' : 'cyclicGroups.combineWinShowAb');
-    tasks.push(barTask(cshow, cshow, 'combine', function(){ setCombineCard(combineCardBack[combineCardKind()]); }));
+  var cardMin = i === 0 ? combineTaskShown : isoPaneCombineMin;
+  if (cardMin){
+    var cshow = translate(cardMin === 'ak' ? 'cyclicGroups.combineWinShowAk' : 'cyclicGroups.combineWinShowAb');
+    tasks.push(barTask(cshow, cshow, 'combine', function(){
+      if (i === 0){ setCombineCard(combineCardBack[combineCardKind()]); return; }
+      tellPane({ ringhost: 'combineopen' });
+    }));
   }
   if (i === 0 ? subWinOn() && !subWinOpen && !subShared() : isoPaneSubMin){
     tasks.push(barTask(translate('cyclicGroups.subWinShow'), translate('cyclicGroups.subWinShow'), 'sub', function(){
@@ -14972,6 +14976,10 @@ if (IS_RINGWIN){
       if (IS_ISOPANE) setOpsWin(true);
       return;
     }
+    if (d.ringhost === 'combineopen'){
+      if (IS_ISOPANE) setCombineCard(combineCardBack[combineCardKind()]);
+      return;
+    }
     if (d.ringhost === 'flogopen'){
       if (IS_ISOPANE) openFlog();
       return;
@@ -19584,8 +19592,9 @@ function openLapKey(){
 // stand in their place under the ring ('card'), or are detached into a
 // window of their own that moves like the plots' ('win'), or are minimized
 // into the bottom bar ('min'); a ∗ b and aᵏ each keep their own choice,
-// kept in storage. Not on a phone, in a preview or in a pane.
-var COMBINE_CARD_KEY = 'cyclic-groups-combine-card';
+// kept in storage, the pane's apart from this ring's. Not on a phone or in
+// a preview.
+var COMBINE_CARD_KEY = IS_ISOPANE ? 'cyclic-groups-combine-card-pane' : 'cyclic-groups-combine-card';
 var combineCardAt = (function(){
   var v = null;
   try { v = JSON.parse(localStorage.getItem(COMBINE_CARD_KEY)); } catch (e) { /* storage unavailable */ }
@@ -19597,7 +19606,7 @@ var combineWin = plotWindow(combineWinEl, null);
 var combineTaskShown = null, combineWinFrom = null;
 // Where the bar's task brings minimized lines back to: where they were.
 var combineCardBack = { ab: 'card', ak: 'card' };
-function combineCardAvail(){ return !IS_MOBILE && !IS_PREVIEW && !IS_ISOPANE; }
+function combineCardAvail(){ return !IS_MOBILE && !IS_PREVIEW; }
 function combineCardKind(){ return combo.k !== null ? 'ak' : 'ab'; }
 // to: 'card', 'win' or 'min'. Detached, the window comes up where the
 // lines stood.
@@ -19683,7 +19692,9 @@ function placeCombineCard(G, due){
   var task = at === 'min' ? kind : null;
   if (task !== combineTaskShown){
     combineTaskShown = task;
-    syncBarFormulas();
+    // The pane's task is in the bar of the ring holding it.
+    if (IS_ISOPANE) tellHost({ isopane: 'combinemin', kind: task });
+    else syncBarFormulas();
   }
   if (combineWinEl.hidden) return;
   if (spawned){
@@ -23789,7 +23800,7 @@ function tellPlotsOver(){
   var body = curvePlotEl.closest('.fs-win-body');
   if (!body) return;
   var line = boxOf(body).bottom - (parseFloat(getComputedStyle(body).paddingBottom) || 0), rects = [];
-  [curvePlotEl, polyPlotEl, cayleyEl, dhPlotEl, dhcPlotEl, lapKeyEl, opsWinEl].forEach(function(el){
+  [curvePlotEl, polyPlotEl, cayleyEl, dhPlotEl, dhcPlotEl, lapKeyEl, opsWinEl, combineWinEl].forEach(function(el){
     if (el.hidden || el.closest('.fs-win-body') !== body) return;
     var r = boxOf(el), left = r.left;
     // The docked table's bar, in the gap at its left, is kept clear with it.
@@ -23853,7 +23864,7 @@ if (IS_ISOPANE && !IS_MOBILE && window.MutationObserver){
 }
 if (IS_ISOPANE && !IS_MOBILE && window.MutationObserver){
   var plotsOverMo = new MutationObserver(tellPlotsOver);
-  [curvePlotEl, polyPlotEl, cayleyEl, dhPlotEl, dhcPlotEl, lapKeyEl, opsWinEl].forEach(function(el){ plotsOverMo.observe(el, { attributes: true, attributeFilter: ['hidden', 'style', 'class'] }); });
+  [curvePlotEl, polyPlotEl, cayleyEl, dhPlotEl, dhcPlotEl, lapKeyEl, opsWinEl, combineWinEl].forEach(function(el){ plotsOverMo.observe(el, { attributes: true, attributeFilter: ['hidden', 'style', 'class'] }); });
   window.addEventListener('resize', tellPlotsOver);
 }
 var plotMinSent = null;
@@ -28710,6 +28721,7 @@ function loadIsoFrame(){
   if (isoPaneFrame) isoPaneFrame.remove();
   clearTimeout(paneSwapWait);
   paneSwapWait = null;
+  isoPaneCombineMin = null;
   isoPaneOpsMin = false;
   isoPanePlotMin = false;
   isoPanePolyMin = false;
@@ -28953,6 +28965,7 @@ function closeIsoPane(){
   isoPaneEl.hidden = true; syncRingBodyHas();
   isoAskEl.hidden = true;
   isoPaneKey = null;
+  isoPaneCombineMin = null;
   isoPaneOpsMin = false;
   isoPanePlotMin = false;
   isoPanePolyMin = false;
@@ -31208,6 +31221,9 @@ window.addEventListener('message', function(e){
     syncBarFormulas();
   } else if (d.isopane === 'opsmin'){
     isoPaneOpsMin = d.min === true;
+    syncBarFormulas();
+  } else if (d.isopane === 'combinemin'){
+    isoPaneCombineMin = d.kind === 'ab' || d.kind === 'ak' ? d.kind : null;
     syncBarFormulas();
   } else if (d.isopane === 'flogmin'){
     isoPaneFlogMin = d.min === true;
