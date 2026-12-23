@@ -1502,6 +1502,7 @@
       ringRawAlwaysTip: 'Show ‘raw’ results before reduction: always',
       winLookLabel: 'Overall look and feel',
       lookBlurBeads: 'Prevent windows from solidifying above circle of beads',
+      lookClock: 'Show clock',
       lookCentreMod: '% gets mentioned in the centre?',
       lookCentreModOff: 'No',
       lookCentreModTurn: 'Yes - upright every turn',
