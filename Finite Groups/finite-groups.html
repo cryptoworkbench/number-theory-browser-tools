@@ -789,7 +789,7 @@
      controls, moved into one body that fills the frame, with no background
      so the holding page's surface shows through. */
   :root.is-ringwin, :root.is-ringwin body{ height:100%; margin:0; overflow:hidden; min-height:0; background:transparent; }
-  :root.is-ringwin body > :not(.app, .title-tip, .id-tip, .export-win), :root.is-ringwin .app > :not(.layout), :root.is-ringwin .side,
+  :root.is-ringwin body > :not(.app, .title-tip, .id-tip, .export-win, .reduce-sure), :root.is-ringwin .app > :not(.layout), :root.is-ringwin .side,
   :root.is-ringwin .stage > :not(.diagram-frame), :root.is-ringwin .diagram-frame > :not(.ringwin-body){ display:none !important; }
   /* The tip of a title (the subgroup row's ∈ and the rest) is the body's
      own child, and shows in a frame as on the page, as does E's (id-tip). */
@@ -4570,7 +4570,7 @@
             </span>
           </span>
           <span class="rel-ctls">
-            <button type="button" class="gen-beads rel-btn" id="rel-reduce" data-op="reduce" hidden title="Reduce to structure" aria-label="Reduce to structure" data-i18n-aria-label="cyclicGroups.relReduce"><span class="rel-mark" aria-hidden="true">⇩</span></button>
+            <button type="button" class="gen-beads rel-btn" id="rel-reduce" data-op="reduce" aria-haspopup="menu" aria-expanded="false" hidden title="Reduce to structure" aria-label="Reduce to structure" data-i18n-aria-label="cyclicGroups.relReduce"><span class="rel-mark" aria-hidden="true">⇩</span></button>
             <button type="button" class="gen-beads rel-btn" id="rel-div" data-op="div" aria-haspopup="menu" aria-expanded="false" title="Divide" aria-label="Divide" data-i18n-aria-label="cyclicGroups.cardDivide"><span class="rel-mark" aria-hidden="true">÷</span></button>
             <button type="button" class="gen-beads rel-btn" id="rel-mul" data-op="mul" aria-haspopup="menu" aria-expanded="false" title="Multiply" aria-label="Multiply" data-i18n-aria-label="cyclicGroups.cardMultiply"><span class="rel-mark" aria-hidden="true">×</span></button>
             <button type="button" class="gen-beads rel-btn" id="rel-swap" data-op="swap" aria-haspopup="menu" aria-expanded="false" title="Swap" aria-label="Swap" data-i18n-title="cyclicGroups.relSwap" data-i18n-aria-label="cyclicGroups.relSwap"><span class="rel-mark" aria-hidden="true">⇆</span></button>
@@ -13272,11 +13272,26 @@ function reduceSpec(){
   if (!G || G.mode === 'additive') return null;
   return swapSpecs().find(function(spec){ return spec.mode === 'additive' && spec.n === G.order && !spec.curve; }) || null;
 }
-// Reduce to structure (its button and Ctrl + R; not the ring menu's Reduce
-// to, which takes it at once) first asks once more, naming the structure: Yes takes it, No, Esc
-// or a click beside the card leaves G as it is.
+// The structure of G, the subgroup selected: ⟨ℤ/kℤ, +⟩ for its k elements,
+// null with none selected or while this tool shows no such group (k = 1).
+function subStructure(){
+  if (!drawn || state.noSub) return null;
+  var k = drawn.G.orders[state.gen];
+  return k >= MIN_N && k <= MAX_N ? quotientSpec(k) : null;
+}
+// What reducing to G's structure takes: the whole group's own reduction
+// while G is all of it (null once that is its own structure), else ⟨ℤ/kℤ, +⟩.
+function subReduceSpec(){
+  var spec = subStructure();
+  return spec && spec.n === drawn.G.order ? reduceSpec() : spec;
+}
+// Reduce to structure (its button's two options and Ctrl + R, which takes
+// the first; not the ring menu's Reduce to, which takes it at once) first
+// asks once more, naming the structure: Yes takes it, No, Esc or a click
+// beside the card leaves the group as it is. sub: the structure is that of
+// G, a smaller subgroup, which breaks the lock to the other ring.
 var reduceSureEl = null, reduceSure = null, reduceSureReturn = null;
-function askReduce(spec){
+function askReduce(spec, sub){
   setRingCtx(false);
   if (!reduceSureEl){
     reduceSureEl = document.createElement('div');
@@ -13302,8 +13317,9 @@ function askReduce(spec){
     row.append(no, go);
     card.append(text, row);
     reduceSureEl.appendChild(card);
-    reduceSure = { text: text, go: go, no: no, spec: null };
-    go.addEventListener('click', function(){ var s = reduceSure.spec; closeReduceSure(); if (s) takeSwap(s); });
+    if (IS_ISOPANE) paneMenuWatch.observe(reduceSureEl, { attributes: true, attributeFilter: ['hidden'] });
+    reduceSure = { text: text, go: go, no: no, spec: null, sub: false };
+    go.addEventListener('click', function(){ var s = reduceSure.spec, sub = reduceSure.sub; closeReduceSure(); if (s && sub) divideGroup(s.n); else if (s) takeSwap(s); });
     no.addEventListener('click', closeReduceSure);
     reduceSureEl.addEventListener('pointerdown', function(e){ if (e.target === reduceSureEl) closeReduceSure(); });
     reduceSureEl.addEventListener('keydown', function(e){
@@ -13313,7 +13329,9 @@ function askReduce(spec){
     });
   }
   reduceSure.spec = spec;
-  translateInto(reduceSure.text, 'cyclicGroups.reduceSure', { group: swapName(spec) });
+  reduceSure.sub = !!sub;
+  if (sub) translateInto(reduceSure.text, divideBreaksLock() ? 'cyclicGroups.reduceSureSubLock' : 'cyclicGroups.reduceSureSub', { g: mInline(mEl('mi', ['G']), 'G'), group: swapName(spec) });
+  else translateInto(reduceSure.text, 'cyclicGroups.reduceSure', { group: swapName(spec) });
   reduceSure.go.textContent = translate('cyclicGroups.reduceSureGo');
   reduceSure.no.textContent = translate('cyclicGroups.reduceSureNo');
   var host = document.fullscreenElement || document.body;
@@ -13460,22 +13478,43 @@ function setRingSwap(from, focus){
 // named by their tooltips: each opens the table
 // its entry in the right-click menus opens, under the button, the menu
 // itself shown with that table alone (is-row-sub). Greyed, saying why, as
-// those entries are. Before them, while G is not its own structure
-// ⟨ℤ/|G|ℤ, +⟩, Reduce to structure takes it at once, as the menus' Reduce
-// to does; G its own structure, it stays, greyed, saying so.
+// those entries are. Before them, Reduce to structure opens a menu of two:
+// the structure of the ring's group, and that of G, its selected subgroup,
+// always both, the same or not, one not to be taken greyed and saying why
+// (setRingReduce); so this button is never greyed.
 var relBtns = [$('rel-div'), $('rel-mul'), $('rel-swap')], relReduceEl = $('rel-reduce');
-relReduceEl.addEventListener('click', function(){
-  var red = reduceSpec();
-  if (red) askReduce(red);
-});
+function reduceNoneTitle(G){ return !G.cyclic ? translate('cyclicGroups.cardDivideCyclic') : translate('cyclicGroups.relReduceNone', { group: G.label }); }
+function setRingReduce(from, focus){
+  setRingCopy(null);
+  if (!drawn) return;
+  var G = drawn.G, whole = reduceSpec(), sub = subReduceSpec(), subIs = subStructure(), all = !!subIs && subIs.n === G.order;
+  ringCopyFrom = from;
+  from.setAttribute('aria-expanded', 'true');
+  ringCopyEl.hidden = false;
+  ringCopyEl.setAttribute('aria-label', translate('cyclicGroups.relReduce'));
+  // One that cannot be taken stays, greyed, its tooltip saying why.
+  var item = function(key, params, spec, why, isSub){
+    var it = ctxItem('menuitem', '');
+    it.mark.textContent = '\u21e9';
+    translateInto(it.item.children[1], key, params);
+    if (spec) it.item.addEventListener('click', function(){ askReduce(spec, isSub); });
+    else {
+      it.item.setAttribute('aria-disabled', 'true');
+      it.item.title = why;
+    }
+    return it.item;
+  };
+  var g = mInline(mEl('mi', ['G']), 'G');
+  ringCopyEl.replaceChildren(
+    G.cyclic ? item('cyclicGroups.reduceToGroup', { structure: swapName(quotientSpec(G.order)) }, whole, reduceNoneTitle(G), false)
+      : item('cyclicGroups.reduceToGroupNone', {}, null, reduceNoneTitle(G), false),
+    subIs ? item('cyclicGroups.reduceToSub', { g: g, structure: swapName(subIs) }, sub, reduceNoneTitle(G), !all)
+      : item('cyclicGroups.reduceToSubNone', { g: g }, null, translate(state.noSub ? 'cyclicGroups.reduceNoSub' : 'cyclicGroups.reduceSubTrivial'), true));
+  placeRingSub(from, focus);
+}
 function syncRelBtns(G){
-  var red = reduceSpec();
   relReduceEl.hidden = IS_MOBILE;
-  relReduceEl.disabled = !red;
-  // Greyed, it names the ring's group (not G, its subgroup on show).
-  // A group that is not cyclic has no ⟨ℤ/|G|ℤ, +⟩ to reduce to, rather than
-  // being its own structure.
-  relReduceEl.title = red ? translate('cyclicGroups.relReduce') : !G.cyclic ? translate('cyclicGroups.cardDivideCyclic') : translate('cyclicGroups.relReduceNone', { group: G.label });
+  relReduceEl.title = translate('cyclicGroups.relReduce');
   var locked = relLocked();
   relBtns.forEach(function(btn){
     var op = btn.getAttribute('data-op');
@@ -13518,10 +13557,11 @@ function openRelSub(btn, focus){
   ringCtxEl.style.left = '0px';
   ringCtxEl.style.top = '0px';
   ringCtxEl.hidden = false;
-  if (btn.getAttribute('data-op') === 'swap') setRingSwap(btn, focus);
+  if (btn === relReduceEl) setRingReduce(btn, focus);
+  else if (btn.getAttribute('data-op') === 'swap') setRingSwap(btn, focus);
   else setRingDivide(btn, focus);
 }
-relBtns.forEach(function(btn){
+relBtns.concat(relReduceEl).forEach(function(btn){
   // A press on the button whose table is open closes it (the press outside
   // the menu already has), and the click then leaves it closed.
   var wasOpen = false;
@@ -16551,7 +16591,7 @@ window.addEventListener('keydown', function(e){
   openReduceAsk();
 });
 // Ctrl + R (Cmd + R on a Mac) reduces the ring's group to its structure, as
-// Reduce to structure and the ring menu's Reduce to do, in place of
+// Reduce to structure's first option and the ring menu's Reduce to do, in place of
 // reloading the page, once the ring is up; on the intro it reloads as ever.
 // With G already its own structure, it does nothing.
 window.addEventListener('keydown', function(e){
@@ -32604,7 +32644,8 @@ function pinPaneBody(on){
 }
 if (IS_ISOPANE){
   var tellPaneMenu = function(){
-    var open = !ringCtxEl.hidden || !subCtxEl.hidden;
+    // Reduce to structure's question is lifted over them too.
+    var open = !ringCtxEl.hidden || !subCtxEl.hidden || (!!reduceSureEl && !reduceSureEl.hidden);
     if (open === paneMenuOpen) return;
     paneMenuOpen = open;
     if (open) pinPaneBody(true);

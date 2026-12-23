@@ -156,7 +156,7 @@
    exchange worked with G as g, and its window), and swapIsoHead (the ring
    menu's Isomorphic swap section), swapIsoMenu (its Swap for an isomorphic
    group, and swapIsoReduce, its Reduce to the group's structure
-   ⟨ℤ/|G|ℤ, +⟩ above it, with swapIsoReduceKeys its Ctrl + r and reduceSure, reduceSureGo and reduceSureNo its last question, and swapOtherMenu, its
+   ⟨ℤ/|G|ℤ, +⟩ above it, with swapIsoReduceKeys its Ctrl + r and reduceSure, reduceSureSub, reduceSureSubLock, reduceSureGo and reduceSureNo its last question, and swapOtherMenu, its
    sibling for a group isomorphic to the other ring's while the two are not
    isomorphic), and genInWhole and
    genInProper (the tip on the subgroup row's ∈, ⟨h⟩ the whole group or not), and
@@ -301,7 +301,10 @@
    and its Done, which turns the mode off), and
    relatedRowLabel, relSwap and relReduce (the Related groups row, the
    desktop's SUBGROUP row renamed for holding Divide, Multiply and Swap
-   too, its Swap button and its Reduce to structure button), and
+   too, its Swap button and its Reduce to structure button, with
+   reduceToGroup, reduceToGroupNone, reduceToSub, reduceToSubNone,
+   reduceNoSub and reduceSubTrivial its menu's two options and why one is
+   greyed), and
    ringWheelShow, ringWheelKeys (its Ctrl + w), ringWheelUpright, ringWheelThick, ringWheelThinner,
    ringWheelThicker and ringWheelThickReset (the ring menu's Congruence
    wheel submenu: the switch showing the wheel, the switch turning its
@@ -983,6 +986,12 @@
       relSwap: 'Swap',
       relReduce: 'Reduce to structure',
       relReduceNone: '{group} is its own structure already',
+      reduceToGroup: 'Structure of the current group: {structure}',
+      reduceToGroupNone: 'Structure of the current group',
+      reduceToSub: 'Structure of the selected subgroup {g}: {structure}',
+      reduceToSubNone: 'Structure of the selected subgroup {g}',
+      reduceNoSub: 'No subgroup is selected',
+      reduceSubTrivial: 'The selected subgroup holds only the identity, too small a group to show here',
       relLockedTitle: 'Locked with the other ring: double-click to open it anyway',
       arrangeSequential: 'Sequential',
       arrangeSequentialTitle: 'Low to high',
@@ -1368,6 +1377,8 @@
       swapIsoReduce: 'Reduce to {group}',
       swapIsoReduceKeys: 'Ctrl + r',
       reduceSure: 'Are you sure you want to reduce this group to its structure: {group}?',
+      reduceSureSub: 'Are you sure you want to reduce this group to the structure of its selected subgroup {g}: {group}?',
+      reduceSureSubLock: 'This breaks the isomorphism locking this ring to the other. Are you sure you want to reduce this group to the structure of its selected subgroup {g}: {group}?',
       reduceSureGo: 'Yes',
       reduceSureNo: 'No',
       swapOtherMenu: 'Swap for a group isomorphic to {group}',
