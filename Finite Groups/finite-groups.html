@@ -5066,8 +5066,8 @@ var wheelReused = false, wheelTurnOffset = 0;
 // numbers are turned to read upright where they stand): pathsReused,
 // pathsTurnOffset.
 var pathsReused = false, pathsTurnOffset = 0;
-// The combination's layer likewise, while its numbers turn with the ring
-// (see comboNumTurn): comboReused, comboTurnOffset.
+// The combination's layer likewise, its numbers turned upright once the ring
+// is at rest (see uprightHopNums): comboReused, comboTurnOffset.
 var comboReused = false, comboTurnOffset = 0;
 // The ring's guide, cord, mirror axis and paths have a layer of their own
 // over the wheel's (pathsTurnEl, see drawRing), turned with it and carried
@@ -6549,12 +6549,11 @@ function drawInner(ring, walk, cls, scale, sense, place, box, beadR, m, width, r
 // wheel's own figure there does: upright where it stands, or, with Keep the
 // numbers readable at every turn off, its top away from the centre (see
 // drawRingWheelCells).
-function rawNumRot(to, turn){
+function rawNumRot(to){
   if (!ringWheelUpright) return to;
-  turn = turn || 0;
-  var mid = (to - turn) % 360;
+  var mid = to % 360;
   if (mid < 0) mid += 360;
-  return uprightAngle(mid) + turn;
+  return uprightAngle(mid);
 }
 // Raw results (the ring menu's choice, on the congruence wheel): a hop from
 // x by y whose unreduced x+y or x·y lies past n first spirals out, the
@@ -6584,7 +6583,7 @@ function drawRawHop(group, h, ex, box, beadR, width, size){
   // step with the others along their shared stretch.
   var p1 = polar(box.cx, box.cy, turn, to), p2 = polar(box.cx, box.cy, foot, to);
   group.appendChild(svgEl('path', { 'class': 'chord is-reduce', d: 'M ' + num(p2[0]) + ' ' + num(p2[1]) + ' L ' + num(p1[0]) + ' ' + num(p1[1]), 'stroke-width': width }));
-  var rot = rawNumRot(to, ex.turn), c = polar(box.cx, box.cy, cell, to);
+  var rot = rawNumRot(to), c = polar(box.cx, box.cy, cell, to);
   var label = svgEl('text', { 'class': 'ring-raw', x: num(c[0]), y: num(c[1]), 'font-size': num(font), transform: 'rotate(' + num(rot) + ' ' + num(c[0]) + ' ' + num(c[1]) + ')' });
   label.textContent = String(ex.raw);
   if (mix < 1) label.style.opacity = num(mix);
@@ -6625,7 +6624,7 @@ function drawRawCombine(ring, G, place, m, box, beadR, ex){
   var reduce = turn > foot + 2 + size ? g.appendChild(svgEl('path', { 'class': 'combine-raw is-c is-reduce', d: 'M ' + num(p1[0]) + ' ' + num(p1[1]) + ' L ' + num(p2[0]) + ' ' + num(p2[1]) })) : null;
   // Pointing straight in, however far out the turn is.
   var back = polar(box.cx, box.cy, foot + 3 + size, to), headC = g.appendChild(arrowHead('combine-raw-head is-c', p2[0], p2[1], Math.atan2(tip[1] - back[1], tip[0] - back[0]), size));
-  var rot = rawNumRot(to, ex.turn), c = polar(box.cx, box.cy, cell, to);
+  var rot = rawNumRot(to), c = polar(box.cx, box.cy, cell, to);
   var label = svgEl('text', { 'class': 'ring-raw is-c', x: num(c[0]), y: num(c[1]), 'font-size': num(ex.font), transform: 'rotate(' + num(rot) + ' ' + num(c[0]) + ' ' + num(c[1]) + ')' });
   label.textContent = String(ex.raw);
   if (mix < 1) label.style.opacity = num(mix);
@@ -7172,20 +7171,20 @@ function drawRing(parent, G, beads, box, paint){
 // itself for a preview, while a flip or rearrangement carries the drawing,
 // and while the Diffie–Hellman exchange plays on the ring.
 function comboHost(ring, dhIn){ return wheelInRing || IS_PREVIEW || dhIn ? ring : comboTurnEl; }
-// With the wheel shown and Keep the numbers readable at every turn off, the
-// numbers on aᵏ's arrows and a∘b's raw result read as the wheel's own do:
-// drawn as they stand with the identity at the top, then turned with the
-// ring (by the degrees returned), so a turn alone leaves the combination
-// as it was (comboReused). 0 turns them upright where they stand.
-function comboNumTurn(G, place, m){
-  return ringWheelShown(G) && !ringWheelUpright && place[G.identity] !== undefined ? dirSign() * 360 * place[G.identity] / m : 0;
-}
-// A hop's number at p, turned with the ring by turn.
-function hopNum(cls, p, turn, k){
+// A hop's number at p, upright.
+function hopNum(cls, p, k){
   var t = svgEl('text', { 'class': cls, x: num(p[0]), y: num(p[1]) });
-  if (turn) t.setAttribute('transform', 'rotate(' + num(turn) + ' ' + num(p[0]) + ' ' + num(p[1]) + ')');
   t.textContent = String(k);
   return t;
+}
+// A turn alone keeps the combination as drawn, turned by its layer
+// (comboReused, comboTurnOffset), and the numbers on aᵏ's arrows with it:
+// once the ring is at rest they turn upright again, each where it stands.
+function uprightHopNums(){
+  comboTurnEl.querySelectorAll('.scalar-hop-n').forEach(function(t){
+    if (comboTurnOffset) t.setAttribute('transform', 'rotate(' + num(-comboTurnOffset) + ' ' + t.getAttribute('x') + ' ' + t.getAttribute('y') + ')');
+    else t.removeAttribute('transform');
+  });
 }
 // What the ring shows of the combination, after its paths and before its
 // beads: aᵏ's walk, a∘b's raw result and the halos, appended to ring (the
@@ -7221,7 +7220,7 @@ function drawRingCombo(ring, G, beads, place, box, beadR, m, at){
     // Raw results, the ring menu's choice on the congruence wheel: a hop
     // whose unreduced x+a or x·a lies on a ring of the wheel past the first
     // leaves the chain for it, as a path's does (see drawRawHop).
-    var KG = kGroup(G), swBy = combo.k < 0 ? KG.inv[combo.a] : combo.a, swRaw = [], numTurn = comboNumTurn(G, place, m);
+    var KG = kGroup(G), swBy = combo.k < 0 ? KG.inv[combo.a] : combo.a, swRaw = [];
     var swSize = Math.max(4, Math.min(8, 110 / swSteps.length));
     if (ringRawShown(G, 'ak')){
       var swFont = ringWheelNumSize(G, m, box.R + beadR + 4, ringWheelRing(box.R), ringWheelDepth), swMix = ringRawMix('ak');
@@ -7229,7 +7228,7 @@ function drawRingCombo(ring, G, beads, place, box, beadR, m, at){
         if (h.loop) return;
         var r = KG.mode === 'multiplicative' ? h.from * swBy : h.from + swBy, q = Math.floor(r / G.n);
         if (q >= 1) rawReach.combo.push({ q: q, el: r - q * G.n });
-        if (q >= 1 && (q < ringWheelDepth || ringRawAlways)) swRaw[s] = { raw: r, q: q, font: swFont, turn: numTurn, mix: swMix };
+        if (q >= 1 && (q < ringWheelDepth || ringRawAlways)) swRaw[s] = { raw: r, q: q, font: swFont, mix: swMix };
       });
     }
     var swD = '', swLap = null, swOut = [];
@@ -7253,7 +7252,7 @@ function drawRingCombo(ring, G, beads, place, box, beadR, m, at){
       if (!swRaw[s]) swEl.appendChild(hopArrow('chord-arrow ' + hopLap(s), h));
       if (m > 40) return;
       var p = swRaw[s] ? swOut[s](0.3) : hopPoint(h, 0.3);
-      swEl.appendChild(hopNum('scalar-hop-n ' + hopLap(s), p, numTurn, latest(s)));
+      swEl.appendChild(hopNum('scalar-hop-n ' + hopLap(s), p, latest(s)));
     });
     if (swA >= 0){
       var aH = swSteps[swA], aG = swEl.appendChild(svgEl('g', { 'class': hopLap(swA) })), aPt;
@@ -7266,7 +7265,7 @@ function drawRingCombo(ring, G, beads, place, box, beadR, m, at){
       var aN = null;
       if (m <= 40){
         var aP = aPt(0.3);
-        aN = aG.appendChild(hopNum('scalar-hop-n', aP, numTurn, latest(swA)));
+        aN = aG.appendChild(hopNum('scalar-hop-n', aP, latest(swA)));
       }
       // A hop out to a cell dives down its reduction line in step with
       // the cells lighting under it: stops are the shares of that line
@@ -7294,7 +7293,7 @@ function drawRingCombo(ring, G, beads, place, box, beadR, m, at){
   if (ringRawShown(G, 'ab') && comboLive(G) && !comboBOnly(G) && combo.k === null && combo.b !== null && G.els.indexOf(combo.b) !== -1){
     var abRaw = G.mode === 'multiplicative' ? combo.a * combo.b : combo.a + combo.b, abQ = Math.floor(abRaw / G.n);
     rawReach.combo.push({ q: abQ, el: abRaw - abQ * G.n });
-    if (abQ < ringWheelDepth || ringRawAlways) drawRawCombine(ring, G, place, m, box, beadR, { raw: abRaw, q: abQ, c: comboResult(G), font: ringWheelNumSize(G, m, box.R + beadR + 4, ringWheelRing(box.R), ringWheelDepth), turn: comboNumTurn(G, place, m), mix: ringRawMix('ab') });
+    if (abQ < ringWheelDepth || ringRawAlways) drawRawCombine(ring, G, place, m, box, beadR, { raw: abRaw, q: abQ, c: comboResult(G), font: ringWheelNumSize(G, m, box.R + beadR + 4, ringWheelRing(box.R), ringWheelDepth), mix: ringRawMix('ab') });
   }
   // With aᵏ only the last visit's halo shows, in its lap's colour.
   var lastOnly = combo.k !== null && !!scalarWalk(G);
@@ -19236,6 +19235,8 @@ function redrawRing(){
   else if (turning) spinAngle(turning.swept);
   else if (autoAngle) spinAngle(autoAngle);
   else syncDirAxis();
+  // At rest (a followed ring's angle can leave a rounding's worth over).
+  if (!spin && !turning && Math.abs(autoAngle) < 1e-6 && state.autoRotate === 'off') uprightHopNums();
   placeCentreMod();
 }
 function setPreview(g){
