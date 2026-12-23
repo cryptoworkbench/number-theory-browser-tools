@@ -3956,7 +3956,9 @@
   .div-none{ margin:0; padding:6px 10px; color:var(--text-dim); }
   /* Reduce to structure's options: their words lettered as the headings of
      Divide's, Multiply's and Swap's tables (.fs-menu-head), the groups in
-     them as those tables' groups. */
+     them as those tables' groups, one under the other in a column. */
+  .ring-ctx-sub.is-reduce{ display:grid; grid-template-columns:repeat(3, max-content); column-gap:10px; width:max-content; max-width:none; }
+  .is-reduce > .fs-menu-item{ display:grid; grid-column:1 / -1; grid-template-columns:subgrid; align-items:baseline; }
   .reduce-opt{ font-size:.72rem; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--text-dim); white-space:nowrap; }
   .reduce-opt > math{ font-size:calc(.88rem * 1.12); font-weight:400; letter-spacing:normal; text-transform:none; color:var(--text); }
   .ring-ctx-warn{ margin:4px 10px 6px; font-size:.85em; line-height:1.35; color:var(--text); }
@@ -9291,7 +9293,7 @@ var ringCopyFrom = null;
 function setRingCopy(name, from, focus){
   setRingDivide(null);
   setRingWheelSub(null);
-  ringCopyEl.classList.remove('is-div-table', 'is-show');
+  ringCopyEl.classList.remove('is-div-table', 'is-show', 'is-reduce');
   ringCopyEl.style.width = '';
   if (ringCopyFrom) ringCopyFrom.setAttribute('aria-expanded', 'false');
   ringCopyFrom = name ? from : null;
@@ -13291,7 +13293,7 @@ function subReduceSpec(){
   return spec && spec.n === drawn.G.order ? reduceSpec() : spec;
 }
 // Reduce to structure (its button's two options and Ctrl + R, which takes
-// the first; not the ring menu's Reduce to, which takes it at once) first
+// the ring's group's; not the ring menu's Reduce to, which takes it at once) first
 // asks once more, naming the structure: Yes takes it, No, Esc or a click
 // beside the card leaves the group as it is. sub: the structure is that of
 // G, a smaller subgroup, which breaks the lock to the other ring.
@@ -13484,7 +13486,7 @@ function setRingSwap(from, focus){
 // its entry in the right-click menus opens, under the button, the menu
 // itself shown with that table alone (is-row-sub). Greyed, saying why, as
 // those entries are. Before them, Reduce to structure opens a menu of two:
-// the structure of the ring's group, and that of G, its selected subgroup,
+// the structure of G, its selected subgroup, and that of the ring's group,
 // always both, the same or not, one not to be taken greyed and saying why
 // (setRingReduce); so this button is never greyed.
 var relBtns = [$('rel-div'), $('rel-mul'), $('rel-swap')], relReduceEl = $('rel-reduce');
@@ -13498,11 +13500,16 @@ function setRingReduce(from, focus){
   ringCopyEl.hidden = false;
   ringCopyEl.setAttribute('aria-label', translate('cyclicGroups.relReduce'));
   // One that cannot be taken stays, greyed, its tooltip saying why.
-  var item = function(key, params, spec, why, isSub){
+  var item = function(key, params, structure, spec, why, isSub){
     var it = ctxItem('menuitem', '');
     it.mark.textContent = '\u21e9';
     it.item.children[1].className = 'reduce-opt';
     translateInto(it.item.children[1], key, params);
+    if (structure){
+      var group = document.createElement('span');
+      group.appendChild(swapName(structure));
+      it.item.appendChild(group);
+    }
     if (spec) it.item.addEventListener('click', function(){ askReduce(spec, isSub); });
     else {
       it.item.setAttribute('aria-disabled', 'true');
@@ -13511,11 +13518,13 @@ function setRingReduce(from, focus){
     return it.item;
   };
   var g = mInline(mEl('mi', ['G']), 'G');
+  // G's first, then the ring's group's.
+  ringCopyEl.classList.add('is-reduce');
   ringCopyEl.replaceChildren(
-    G.cyclic ? item('cyclicGroups.reduceToGroup', { structure: swapName(quotientSpec(G.order)) }, whole, reduceNoneTitle(G), false)
-      : item('cyclicGroups.reduceToGroupNone', {}, null, reduceNoneTitle(G), false),
-    subIs ? item('cyclicGroups.reduceToSub', { g: g, structure: swapName(subIs) }, sub, reduceNoneTitle(G), !all)
-      : item('cyclicGroups.reduceToSubNone', { g: g }, null, translate(state.noSub ? 'cyclicGroups.reduceNoSub' : 'cyclicGroups.reduceSubTrivial'), true));
+    subIs ? item('cyclicGroups.reduceToSub', { g: g }, subIs, sub, reduceNoneTitle(G), !all)
+      : item('cyclicGroups.reduceToSubNone', { g: g }, null, null, translate(state.noSub ? 'cyclicGroups.reduceNoSub' : 'cyclicGroups.reduceSubTrivial'), true),
+    G.cyclic ? item('cyclicGroups.reduceToGroup', {}, quotientSpec(G.order), whole, reduceNoneTitle(G), false)
+      : item('cyclicGroups.reduceToGroupNone', {}, null, null, reduceNoneTitle(G), false));
   placeRingSub(from, focus);
 }
 function syncRelBtns(G){
@@ -16597,7 +16606,7 @@ window.addEventListener('keydown', function(e){
   openReduceAsk();
 });
 // Ctrl + R (Cmd + R on a Mac) reduces the ring's group to its structure, as
-// Reduce to structure's first option and the ring menu's Reduce to do, in place of
+// Reduce to structure's option for it and the ring menu's Reduce to do, in place of
 // reloading the page, once the ring is up; on the intro it reloads as ever.
 // With G already its own structure, it does nothing.
 window.addEventListener('keydown', function(e){
