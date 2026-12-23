@@ -13648,7 +13648,7 @@ function syncDhCtx(on, bead){
     var sub = ctxItem('menuitem', translate('cyclicGroups.ctxBeadExport', { bead: written }), true);
     sub.item.classList.add('ring-ctx-dh');
     ringCopyPair(sub.item, function(){ copyText(line); }, function(){
-      saveBlob(new Blob([line + '\n'], { type: 'text/plain;charset=utf-8' }), ['subgroup', G.mode === 'additive' ? 'add' : 'mul', G.n, bead].join('-') + '.txt');
+      saveBlob(new Blob([line + '\n'], { type: 'text/plain;charset=utf-8' }), ['subgroup'].concat(groupFilePart(G), [bead]).join('-') + '.txt');
     });
     ringCtxEl.insertBefore(sub.item, head);
   }
@@ -31808,10 +31808,12 @@ function exportHead(w){
   return translate('cyclicGroups.subExportHead', { group: asciiText(w.ex.G.label) });
 }
 function exportText(w){ return [exportHead(w), ''].concat(exportLines(w)).join('\n') + '\n'; }
+// A group as named in a file's name: a curve by its curve, a ℤ/nℤ by its
+// operation and n.
+function groupFilePart(G){ return G.pts ? ['ec', G.a, G.b, G.n] : [G.mode === 'additive' ? 'add' : 'mul', G.n]; }
 function exportName(w, ext){
-  var part = function(G){ return G.pts ? ['ec', G.a, G.b, G.n] : [G.mode === 'additive' ? 'add' : 'mul', G.n]; };
-  if (w.exR) return ['isomorphism'].concat(part(w.ex.G), part(w.exR.G)).join('-') + ext;
-  return ['subgroups'].concat(part(w.ex.G)).join('-') + ext;
+  if (w.exR) return ['isomorphism'].concat(groupFilePart(w.ex.G), groupFilePart(w.exR.G)).join('-') + ext;
+  return ['subgroups'].concat(groupFilePart(w.ex.G)).join('-') + ext;
 }
 // The isomorphism's first group: this ring's whole group, or the locked
 // subgroup ⟨g⟩ the link runs through.
@@ -32236,7 +32238,7 @@ function addSubExport(ex, at, G, h){
   if (at === -1 || !ex || typeof ex.lines[at] !== 'string') return;
   var line = ex.lines[at], gen = (/^<([^>]*)>/.exec(line) || [null, elText(G, h)])[1];
   subCtxEl.appendChild(subExportItem('cyclicGroups.ctxBeadExport', { bead: gen }, function(){ copyText(line); }, function(){
-    saveBlob(new Blob([line + '\n'], { type: 'text/plain;charset=utf-8' }), ['subgroup', ex.G.mode === 'additive' ? 'add' : 'mul', ex.G.n, ex === subExports[0] ? h : at].join('-') + '.txt');
+    saveBlob(new Blob([line + '\n'], { type: 'text/plain;charset=utf-8' }), ['subgroup'].concat(groupFilePart(ex.G), [ex === subExports[0] || !Number.isInteger(ex.gens[at]) ? h : ex.gens[at]]).join('-') + '.txt');
   }));
 }
 function subExportItem(key, params, copy, save){
