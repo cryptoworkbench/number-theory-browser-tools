@@ -14623,8 +14623,13 @@ if (IS_RINGWIN){
       loadState(sq, { mode: sq.get('mode'), n: parseInt(sq.get('n'), 10) });
       Object.keys(keep).forEach(function(k){ state[k] = keep[k]; });
       curvePlotOpen = d.plotOpen !== false;
+      if (Number.isInteger(d.zoom)){
+        if (zoomPreview) dropZoomPreview();
+        ringZoom = clamp(d.zoom, 0, RING_ZOOMS.length - 1);
+      }
       syncFormulaCtl();
       syncControls();
+      syncZoomCtl();
       render();
       return;
     }
@@ -28322,7 +28327,8 @@ function closeIsoPane(){
 // ring's, linked by the same isomorphism the other way round. A subgroup of
 // this ring locked to the pane's group becomes its mirror, the whole group
 // here and the subgroup in the pane, still locked; rings that are not
-// isomorphic just trade places. Each ring keeps its own turn.
+// isomorphic just trade places. Each ring keeps its own turn; the zoom goes
+// with the group.
 var isoSwapEl = $('iso-swap');
 function canSwapRings(){
   return !IS_ISOPANE && !!isoPane && !isoPane.blank && !isoPane.hostBlank && !!isoPaneFrame;
@@ -28406,8 +28412,16 @@ function swapIsoRings(){
     isoPane.link = 'none';
   }
   isoPane.plotMin = mins.plot;
+  // The zooms trade places too, the pane's drawn here at once and this
+  // ring's handed to the pane with its group.
+  var pz = RING_ZOOMS.indexOf(parseFloat(paneQ.get('zoom')));
+  var zooms = [ringZoom, pz === -1 ? RING_ZOOM_FIT : pz];
+  if (zoomPreview) dropZoomPreview();
+  ringZoom = zooms[1];
+  paneZoom = mins.zoom = zooms[0];
   swapPaneInPlace(mins);
   syncControls();
+  syncZoomCtl();
   render();
   // Everything the pane was told is told again, for its new group.
   postIsoShared(true);
@@ -28445,7 +28459,7 @@ function swapPaneInPlace(mins){
   // sent before it heard, is not taken for news (see 'swapped').
   clearTimeout(paneSwapWait);
   paneSwapWait = setTimeout(function(){ paneSwapWait = null; }, 2000);
-  tellPane({ ringhost: 'swapto', q: cleanRingQuery(isoPane.q), plotOpen: !mins.plot });
+  tellPane({ ringhost: 'swapto', q: cleanRingQuery(isoPane.q), plotOpen: !mins.plot, zoom: mins.zoom });
   syncIsoPaneLabels();
 }
 var paneSwapWait = null;
