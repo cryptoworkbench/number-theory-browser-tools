@@ -14527,6 +14527,10 @@ if (IS_RINGWIN){
       applyZoom(d.i, Number.isFinite(d.at) ? d.at : undefined);
       return;
     }
+    if (d.ringhost === 'zoomfit'){
+      if (IS_ISOPANE && typeof d.on === 'boolean') setZoomFit(d.on);
+      return;
+    }
     // A zoom in under way on the holding ring, previewed here as there.
     if (d.ringhost === 'zoompreview'){
       if (!IS_ISOPANE || !Number.isInteger(d.i) || !isoTurnsTogether()) return;
@@ -17992,6 +17996,10 @@ function setZoomFit(on){
   if (on === zoomFitOn) return;
   zoomFitOn = on;
   try { localStorage.setItem(ZOOM_FIT_KEY, on ? '1' : '0'); } catch (e) { /* storage unavailable */ }
+  // One switch for both rings: while they turn together each fits its own
+  // arrows, and the zoom either asks for is the pair's.
+  if (IS_ISOPANE) tellHost({ isopane: 'zoomfit', on: on });
+  else if (twoRings()) tellPane({ ringhost: 'zoomfit', on: on });
   if (on) queueZoomFit();
 }
 zoomFitEl.setAttribute('aria-pressed', zoomFitOn ? 'true' : 'false');
@@ -18060,7 +18068,7 @@ function ringZoomFitter(G, m, clear){
 // asks for, once the drawing's own task is done: one more drawing, eased,
 // only when the reach has changed.
 function queueZoomFit(){
-  if (!zoomFitOn || zoomFitQueued || IS_PREVIEW || (IS_ISOPANE && !zoomApart())) return;
+  if (!zoomFitOn || zoomFitQueued || IS_PREVIEW) return;
   zoomFitQueued = true;
   queueMicrotask(function(){
     zoomFitQueued = false;
@@ -30650,6 +30658,8 @@ window.addEventListener('message', function(e){
     heardHead(d.h);
   } else if (d.isopane === 'zoom' && Number.isInteger(d.i)){
     heardPaneZoom(d.i, Number.isFinite(d.at) ? d.at : undefined);
+  } else if (d.isopane === 'zoomfit' && typeof d.on === 'boolean'){
+    setZoomFit(d.on);
   } else if (d.isopane === 'lift'){
     heardLift(d);
   } else if (d.isopane === 'axis' && [d.b, d.s, d.k].every(Number.isFinite)){
