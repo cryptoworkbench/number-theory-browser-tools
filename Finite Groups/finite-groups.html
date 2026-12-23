@@ -28092,6 +28092,7 @@ function openOwnPane(){
   syncIsoKeys();
 }
 function loadIsoFrame(){
+  unwatchPaneBtnRows();
   if (isoPaneFrame) isoPaneFrame.remove();
   clearTimeout(paneSwapWait);
   paneSwapWait = null;
@@ -28305,6 +28306,7 @@ function closeIsoPane(){
   headSent = null;
   ringSvgEl.style.removeProperty('--head-gap');
   endIsoPick();
+  unwatchPaneBtnRows();
   if (isoPaneFrame) isoPaneFrame.remove();
   dropPaneGenExp();
   isoPaneEl.classList.remove('is-menu-open');
@@ -28895,7 +28897,8 @@ window.addEventListener('resize', fitPaneBtnsSoon);
 var PANE_BTN_ROWS = ['group-controls', 'keep-top-row', 'gen-field', 'subgroup-options', 'ring-head'];
 var paneBtnRowWatch = window.ResizeObserver && !IS_RINGWIN ? new ResizeObserver(fitPaneBtnsSoon) : null;
 if (paneBtnRowWatch) PANE_BTN_ROWS.forEach(function(id){ var el = $(id); if (el) paneBtnRowWatch.observe(el); });
-var paneBtnDocs = typeof WeakSet === 'function' ? new WeakSet() : null;
+// The pane's document whose rows are watched, and those rows.
+var paneBtnDoc = null, paneBtnWatched = [];
 // The pane's rows as it last told them (in its own pixels, w its width).
 var paneBtnRows = null;
 // In a pane, its rows are told to the ring holding it, which may not reach
@@ -28919,9 +28922,17 @@ if (IS_ISOPANE && window.ResizeObserver){
   window.addEventListener('resize', tellPaneRowsSoon);
 }
 function watchPaneBtnRows(pd){
-  if (!paneBtnRowWatch || !paneBtnDocs || paneBtnDocs.has(pd) || !pd.getElementById('group-controls')) return;
-  paneBtnDocs.add(pd);
-  PANE_BTN_ROWS.forEach(function(id){ var el = pd.getElementById(id); if (el) paneBtnRowWatch.observe(el); });
+  if (!paneBtnRowWatch || paneBtnDoc === pd || !pd.getElementById('group-controls')) return;
+  unwatchPaneBtnRows();
+  paneBtnDoc = pd;
+  PANE_BTN_ROWS.forEach(function(id){ var el = pd.getElementById(id); if (el){ paneBtnRowWatch.observe(el); paneBtnWatched.push(el); } });
+}
+// Let go of the pane's rows before its frame goes: Chrome reports a row of
+// a removed frame still watched as a resize loop, every frame, for good.
+function unwatchPaneBtnRows(){
+  paneBtnWatched.forEach(function(el){ paneBtnRowWatch.unobserve(el); });
+  paneBtnWatched = [];
+  paneBtnDoc = null;
 }
 // A pane's close button's tip with a curve's name, named in general, set as math;
 // null for any other group, whose name is plain text.
