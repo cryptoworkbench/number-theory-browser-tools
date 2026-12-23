@@ -22121,8 +22121,13 @@ function cayleyPeekEnd(){
   if (!cayleyPeek || !drawn) return;
   var was = cayleyPeek;
   cayleyPeek = null;
-  if (state.combineMode !== was.mode) setCombineMode(was.mode);
+  // The pick comes back before its mode does, so the mode's k is worked
+  // out for the element picked, not for the row last peeked at; and the
+  // result kept on top, which a peek in the first mode lets go, is kept
+  // again.
   combo = was.combo;
+  if (state.combineMode !== was.mode) setCombineMode(was.mode);
+  if (was.top) setTopResult(true);
   redrawRing();
   tellCombine();
   syncComboUi();
@@ -22155,7 +22160,7 @@ cayleyGridEl.addEventListener('mouseover', function(e){
   }
   if (a === null || b === null){ cayleyPeekEnd(); return; }
   a = +a; b = +b;
-  if (!cayleyPeek) cayleyPeek = { combo: { a: combo.a, b: combo.b, k: combo.k, key: combo.key }, mode: state.combineMode };
+  if (!cayleyPeek) cayleyPeek = { combo: { a: combo.a, b: combo.b, k: combo.k, key: combo.key }, mode: state.combineMode, top: !!topResult };
   else if (combo.a === a && combo.b === b && combo.k === null) return;
   cayleyPick(a, b);
 });
