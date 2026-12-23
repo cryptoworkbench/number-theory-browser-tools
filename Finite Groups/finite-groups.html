@@ -8020,7 +8020,8 @@ function barSharedOn(){
 }
 // The minimized windows of both groups alike: the settings window (beside
 // a pane or not), in locked iso mode the merged Cayley table and the merged
-// subgroups window, and the laps of a path both rings walk (lapKeyShared).
+// subgroups window and the one arrow colour key (akeyTaskShown 'both'), and
+// the laps of a path both rings walk (lapKeyShared).
 function cayleyShared(){ return barSharedOn() && cayleyMerged(); }
 function subShared(){ return barSharedOn() && rowsMerged(); }
 function barSharedTasks(G){
@@ -8040,8 +8041,12 @@ function barSharedTasks(G){
   if (genExpShown() && genExpMin){
     tasks.push(barTask(translate('cyclicGroups.genExpMenu'), translate('cyclicGroups.genExpMenu'), 'genexp', function(){ setGenExpMin(false); }));
   }
+  if (akeyTaskShown === 'both') tasks.push(akeyTask());
   if (lapKeyOn && !lapKeyOpen && lapKeyShared()) tasks.push(lapKeyTask());
   return tasks;
+}
+function akeyTask(){
+  return barTask(translate('cyclicGroups.akeyShow'), translate('cyclicGroups.akeyShow'), 'akey', openAkey);
 }
 function lapKeyTask(){
   return barTask(translate('cyclicGroups.lapKeyShow'), translate('cyclicGroups.lapKeyShow'), 'lap', function(){ openLapKey(); blinkLinked(lapKeyEl); });
@@ -8096,11 +8101,9 @@ function barPlotTasks(i, G){
       tellPane({ ringhost: 'combineopen' });
     }));
   }
-  if (i === 0 ? akeyTaskShown : isoPaneAkeyMin){
-    tasks.push(barTask(translate('cyclicGroups.akeyShow'), translate('cyclicGroups.akeyShow'), 'akey', function(){
-      if (i === 0){ openAkey(); return; }
-      tellPane({ ringhost: 'akeyopen' });
-    }));
+  if (i === 0 && akeyTaskShown === 'own') tasks.push(akeyTask());
+  if (i !== 0 && isoPaneAkeyMin){
+    tasks.push(barTask(translate('cyclicGroups.akeyShow'), translate('cyclicGroups.akeyShow'), 'akey', function(){ tellPane({ ringhost: 'akeyopen' }); }));
   }
   if (i === 0 ? subWinOn() && !subWinOpen && !subShared() : isoPaneSubMin){
     tasks.push(barTask(translate('cyclicGroups.subWinShow'), translate('cyclicGroups.subWinShow'), 'sub', function(){
@@ -19872,7 +19875,10 @@ var akeyAt = (function(){
 // Locked, the one key to both rings, it can be dragged over the pane too.
 var akeyWinEl = $('akey-win'), akeyWin = plotWindow(akeyWinEl, null, true), akeyDetachEl = $('akey-detach');
 // akeyBack: where the bar's task brings a minimized key back to.
-var akeyTaskShown = false, akeyWinFrom = null, akeyBack = 'card';
+// akeyTaskShown: the task a minimized key has in the bar, null for none,
+// 'own' at its ring's end, or 'both' by the complexity slider while the
+// rings are locked, the one key describing both.
+var akeyTaskShown = null, akeyWinFrom = null, akeyBack = 'card';
 function akeyAvail(){ return !IS_MOBILE && !IS_PREVIEW; }
 // to: 'card', 'win' or 'min'. Detached, the window comes up where the card
 // stood.
@@ -19901,11 +19907,12 @@ function syncAkeyWin(){
   var spawned = akeyWinEl.hidden && at === 'win' && !combineKeyEl.hidden;
   akeyWinEl.hidden = at !== 'win' || combineKeyEl.hidden;
   // A pane locked to the ring holding it has no key of its own.
-  var task = at === 'min' && !combineKeyEl.hidden && (!IS_ISOPANE || document.documentElement.classList.contains('is-iso-unlinked'));
+  var on = at === 'min' && !combineKeyEl.hidden && (!IS_ISOPANE || document.documentElement.classList.contains('is-iso-unlinked'));
+  var task = !on ? null : barSharedOn() ? 'both' : 'own';
   if (task !== akeyTaskShown){
     akeyTaskShown = task;
     // The pane's task is in the bar of the ring holding it.
-    if (IS_ISOPANE) tellHost({ isopane: 'akeymin', min: task });
+    if (IS_ISOPANE) tellHost({ isopane: 'akeymin', min: !!task });
     else syncBarFormulas();
   }
   if (spawned){
@@ -30687,6 +30694,8 @@ function syncIsoKeys(){
   // Unlocked, Laps of the path and the arrow colour key come back off the pane.
   if (lapKeyWin && !lapKeyEl.hidden) lapKeyWin.place(lapKeyWin.at.x, lapKeyWin.at.y);
   if (akeyWin && !akeyWinEl.hidden) akeyWin.place(akeyWin.at.x, akeyWin.at.y);
+  // Minimized, its task moves with the lock.
+  syncAkeyWin();
   root.classList.toggle('is-iso-one-legend', !!isoPane && !!drawn && !unlinked && (state.colorBy === 'order' || state.colorBy === 'theme' || state.colorBy === 'distinct'));
   syncPaneLegend(!!isoPane && !!drawn && !unlinked && state.colors && state.colorBy === 'inverse');
   syncPaneGenExp();
