@@ -8624,8 +8624,8 @@ function drawMath(G, subs){
   lastSubs = subs;
   if (coset){
     var set = lap(G, h, G.orders[h], coset.start);
-    lines.push(mathLine('ring-math-title', mrow(elMn(G, coset.start), mo(G.mode === 'additive' ? '+' : '·'), angle(elMn(G, h)), mo('='), mSet(set.map(function(x){ return elText(G, x); }))),
-      translate(G.mode === 'additive' ? 'cyclicGroups.cosetTitleAdd' : 'cyclicGroups.cosetTitleMul', { a: elText(G, coset.start), h: elText(G, h), set: '{' + set.map(function(x){ return elText(G, x); }).join(', ') + '}' })));
+    lines.push(mathLine('ring-math-title', mrow(elMn(G, coset.start), mo((G.mode === 'additive' || G.pts) ? '+' : '·'), angle(elMn(G, h)), mo('='), mSet(set.map(function(x){ return elText(G, x); }))),
+      translate((G.mode === 'additive' || G.pts) ? 'cyclicGroups.cosetTitleAdd' : 'cyclicGroups.cosetTitleMul', { a: elText(G, coset.start), h: elText(G, h), set: '{' + set.map(function(x){ return elText(G, x); }).join(', ') + '}' })));
   } else if (!ringBody && !IS_RINGWIN){
     if (headOn('sname')) lines.push(mathLine('ring-math-title', mrow(angle(elMn(G, h)), mo('∈'), mGroup(G)),
       translate('cyclicGroups.ringTitleIn', { group: G.label, h: elText(G, h) })));
@@ -14734,7 +14734,7 @@ function drawNecklace(G, paint){
   // Kept in place with the ring itself, or moved into the new drawing.
   if (kept){ if (!kept.ring) kept.heads.forEach(function(el){ ringDynamicEl.appendChild(el); }); }
   else ringDynamicEl.appendChild(drawText('ring-title is-plain', SIZE / 2, 44, coset
-    ? translate(G.mode === 'additive' ? 'cyclicGroups.cosetTitleAdd' : 'cyclicGroups.cosetTitleMul',
+    ? translate((G.mode === 'additive' || G.pts) ? 'cyclicGroups.cosetTitleAdd' : 'cyclicGroups.cosetTitleMul',
         { a: elText(G, coset.start), h: elText(G, shownGen(G)), set: '{' + lap(G, shownGen(G), G.orders[shownGen(G)], coset.start).map(function(x){ return elText(G, x); }).join(', ') + '}' })
     : noSub() ? G.label
     : translate('cyclicGroups.ringTitleIn', { group: G.label, h: elText(G, shownGen(G)) })));
@@ -25938,6 +25938,8 @@ function selectCosetRow(g, k){
 }
 
 function groupPlain(G){
+  // A curve's group is written by its curve, not as the ℤ/nℤ under it.
+  if (G.pts) return G.label;
   return G.mode === 'additive' ? additiveLabel(G.n) : '⟨ℤ/' + G.n + 'ℤ, ×⟩';
 }
 // The cosets of ⟨h⟩ besides ⟨h⟩ itself, in Lagrange's index notation:
@@ -26831,7 +26833,7 @@ function cosetRowItem(G, g, k, a, members, mathOf, px, hidden, parentRow){
     selectCosetRow(g, k);
     row.focus({ preventScroll: true });
   });
-  row.setAttribute('aria-label', translate(G.mode === 'additive' ? 'cyclicGroups.cosetTitleAdd' : 'cyclicGroups.cosetTitleMul', { a: px(a), h: px(g), set: '{' + shownText(set, px) + '}' }));
+  row.setAttribute('aria-label', translate((G.mode === 'additive' || G.pts) ? 'cyclicGroups.cosetTitleAdd' : 'cyclicGroups.cosetTitleMul', { a: px(a), h: px(g), set: '{' + shownText(set, px) + '}' }));
   // The head, ↳ {, hangs as a subgroup row's ⟨g⟩ = { does.
   var head = document.createElement('span');
   head.className = 'coset-row-head';
