@@ -16,7 +16,8 @@
            option's text).
    Returns the button, so a page can give it an id, focus it or style it.
 
-   A <label for="<select id>"> labels the button and the list. A data-title
+   A <label for="<select id>"> labels the button and the list. A click on
+   a label of the select, for= or around it, focuses the button. A data-title
    attribute on the select (a page's own tooltip text) is mirrored onto the
    button.
 
@@ -153,6 +154,20 @@
     new MutationObserver(sync).observe(sel, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled', 'data-title', 'selected', 'label'] });
     sel.addEventListener('change', sync);
     sel.addEventListener('focus', function () { btn.focus({ preventScroll: true }); });
+    // The browser's own menu never opens. A click on a label of the select
+    // (one around it takes the clicks in the list too) would be handed on to
+    // the select and open that menu: it focuses the button instead.
+    Array.prototype.forEach.call(sel.labels || [], function (lab) {
+      lab.addEventListener('click', function (e) {
+        if (e.defaultPrevented || btn.contains(e.target)) return;
+        if (box.contains(e.target)) { e.preventDefault(); return; }
+        var own = e.target.closest && e.target.closest('a, button, input, select, textarea');
+        if (own && lab.contains(own)) return;
+        e.preventDefault();
+        if (!btn.disabled) btn.focus({ preventScroll: true });
+      });
+    });
+    ['mousedown', 'click'].forEach(function (t) { sel.addEventListener(t, function (e) { e.preventDefault(); }); });
     btn.addEventListener('click', function () { open(pop.hidden); });
     btn.addEventListener('keydown', function (e) {
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
