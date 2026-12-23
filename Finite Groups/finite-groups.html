@@ -21972,16 +21972,11 @@ var cayleyEl = $('cayley-plot'), cayleyGridEl = $('cayley-grid'), cayleyScrollEl
 if (splitFitWatch && cayleyGridEl) splitFitWatch.observe(cayleyGridEl);
 var cayleyMergeBtnEl = $('cayley-merge'), cayleyDockBtnEl = $('cayley-dock'), cayleyRevealBtnEl = $('cayley-reveal');
 var cayleyOpen = false, paneCayleyMerged = false, cayleyMinSent = null, cayleyMergedWas = false;
-var cayleyWin = plotWindow(cayleyEl, $('cayley-grip'), false, cayleyFitW, true);
-// Sized by its grip in width and height apart: no larger than its whole
-// table (and its head's title and buttons), and as small as its head's
-// buttons and the frame around them.
-cayleyWin.fitH = function(){
-  // All but the scroll, the scroll's borders, and the whole grid with no
-  // scrollbar.
-  var ss = getComputedStyle(cayleyScrollEl);
-  return Math.ceil(cayleyEl.offsetHeight - cayleyScrollEl.offsetHeight + (parseFloat(ss.borderTopWidth) || 0) + (parseFloat(ss.borderBottomWidth) || 0) + exactSize(cayleyGridEl, cayleyEl).h) + 1;
-};
+// Sized by its grip in width and height apart, as small as its head's
+// buttons and the frame around them, and as large as its room: larger than
+// its table, the table fills it (its cells widening and growing taller), so
+// it is never held to the table's own size.
+var cayleyWin = plotWindow(cayleyEl, $('cayley-grip'), false, null, true);
 cayleyWin.minW = function(){
   var head = cayleyEl.querySelector('.lap-key-head'), btns = head ? Array.prototype.filter.call(head.children, function(c){ return c.tagName === 'BUTTON' && !c.hidden; }) : [];
   var gap = head ? parseFloat(getComputedStyle(head).columnGap) || 0 : 0;
@@ -21991,32 +21986,12 @@ cayleyWin.minW = function(){
 };
 cayleyWin.minH = function(){ return Math.ceil(cayleyEl.offsetHeight - cayleyScrollEl.offsetHeight); };
 // Smashed into an edge or a corner, it takes the subgroups window's tiles
-// (see WIN_TILES): the one time it grows larger than its table needs.
+// (see WIN_TILES).
 cayleyWin.tiles = true;
 // Joined (one table for both groups), its room runs over the pane too, to
 // the Ring window's right edge, as the subgroups window's does while the
 // rings are locked; apart, it stays over its own ring's half.
 cayleyWin.hi = function(body){ return cayleyMerged() ? boxOf(body).right : workRight(body); };
-// The widest the table's window need be: its whole table in view, and its
-// head's title and buttons side by side.
-function cayleyFitW(){
-  var head = cayleyEl.querySelector('.lap-key-head'), kids = head ? Array.prototype.filter.call(head.children, function(c){ return !c.hidden; }) : [];
-  var gap = head ? parseFloat(getComputedStyle(head).columnGap) || 0 : 0;
-  // The title by its text's own width, as it stretches to fill the head.
-  var natural = function(c){
-    if (c.tagName !== 'H2') return c.offsetWidth;
-    var range = document.createRange();
-    range.selectNodeContents(c);
-    return range.getBoundingClientRect().width * c.offsetWidth / (c.getBoundingClientRect().width || c.offsetWidth || 1);
-  };
-  var headW = kids.reduce(function(w, c){ return w + natural(c); }, 0) + gap * Math.max(0, kids.length - 1);
-  var cs = getComputedStyle(cayleyEl), pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-  var frame = cayleyEl.offsetWidth - cayleyEl.clientWidth + pad;
-  // The whole grid with no scrollbar, at its exact (fractional) width.
-  var ss = getComputedStyle(cayleyScrollEl);
-  var table = frame + (parseFloat(ss.borderLeftWidth) || 0) + (parseFloat(ss.borderRightWidth) || 0) + exactSize(cayleyGridEl, cayleyEl).w;
-  return Math.ceil(Math.max(table, frame + headW)) + 1;
-}
 // An element's exact width and height in CSS pixels, as ref's own
 // (offsetWidth) units, whatever scale the window is drawn at.
 function exactSize(el, ref){
@@ -22059,8 +22034,6 @@ function drawCayley(G){
   cayleyGridEl.setAttribute('aria-label', title);
   buildCayley(G, merged);
   paintCayley(G);
-  // Widened for a larger table, it narrows to fit a smaller one.
-  cayleyWin.fit();
   lightCayley(G);
   // Merged, or come up merged, it goes over the line between the rings.
   if (merged && (spawned || !cayleyMergedWas)) centreOnDivide(cayleyEl, cayleyWin);
