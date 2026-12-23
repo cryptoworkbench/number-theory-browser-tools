@@ -2499,11 +2499,14 @@
   .dock-col-grip{ display:none; }
   .ring-split > .cayley-plot.is-docked.has-col-grip > .dock-col-grip{ display:block; position:absolute; top:0; bottom:0; right:-12px; width:12px; cursor:ew-resize; touch-action:none; z-index:4; outline:none; }
   :root.is-isopane .ring-split > .cayley-plot.is-docked.has-col-grip > .dock-col-grip{ right:auto; left:-12px; }
+  /* A locked pane's table, over the holder's foot: its bar at its left, in
+     the gap between it and the holder's merged list. */
+  .cayley-plot.is-docked-foot.has-col-grip > .dock-col-grip{ display:block; position:absolute; top:0; bottom:0; left:-12px; width:12px; cursor:ew-resize; touch-action:none; z-index:4; outline:none; }
   .dock-col-grip::after{ content:""; position:absolute; top:50%; left:50%; width:3px; height:36px; margin:-18px 0 0 -1.5px; border-radius:2px; background:var(--text-dim); opacity:.5; transition:opacity .2s; }
   .dock-col-grip:hover::after, .dock-col-grip:focus-visible::after, .dock-col-grip.is-resizing::after{ background:var(--accent); opacity:1; }
   /* Slid wider than its table, the table's cells widen with it. */
-  .ring-split > .cayley-plot.is-docked-sized .cayley-scroll{ align-self:stretch; }
-  .ring-split > .cayley-plot.is-docked-sized .cayley-grid{ min-width:100%; }
+  :is(.ring-split > .cayley-plot, .cayley-plot.is-docked-foot).is-docked-sized .cayley-scroll{ align-self:stretch; }
+  :is(.ring-split > .cayley-plot, .cayley-plot.is-docked-foot).is-docked-sized .cayley-grid{ min-width:100%; }
   /* Frameless, it keeps inside the strip's side padding, as the list does. */
   .fs-win-body.is-ring.ring-body > .ring-split > .cayley-plot{ margin-left:0; }
   :root.is-isopane .fs-win-body.is-ring.ring-body > .ring-split > .cayley-plot{ margin-left:12px; }
@@ -14357,7 +14360,7 @@ function paneDockRect(){
   var top = boxOf(splitGripEl).bottom + (parseFloat(getComputedStyle(splitGripEl).marginBottom) || 0);
   var bottom = sr.bottom - (parseFloat(getComputedStyle(ringSplitEl).paddingBottom) || 0);
   var halves = panelHalves();
-  return { top: Math.round(top - f.top), bottom: Math.round(bottom - f.top), right: Math.round(slot.right - f.left), maxW: halves ? Math.floor((dockPanel.inner() - 12) / 2) : Math.round(sr.width * 0.3), fill: halves, strip: Math.round(sr.top - f.top) };
+  return { top: Math.round(top - f.top), bottom: Math.round(bottom - f.top), right: Math.round(slot.right - f.left), maxW: halves ? Math.floor((dockPanel.inner() - 12) / 2) : Math.round(sr.width * 0.3), limit: subListInPanel() ? Math.round(boxOf(subgroupsPanelEl).width + slot.width - 200) : null, fill: halves, strip: Math.round(sr.top - f.top) };
 }
 legendBtnEl.addEventListener('click', function(){
   legendShown = !legendShown;
@@ -22395,10 +22398,16 @@ function fitDockedCayley(){
   // Beside the docked list in the strip, the bar between them sets its
   // width (cayleyColShare, a share of the strip), leaving the list at
   // least 200 pixels.
-  var grip = !foot && !alone && subListInPanel();
+  // Over the holder's foot (a locked pane's), beside the holder's merged
+  // list, its bar sets its width in pixels (cayleyColFootW), at most what
+  // the holder lets the list give up (hostDock.limit).
+  var grip = foot ? !alone && !!hostDock && Number.isFinite(hostDock.limit) : !alone && subListInPanel();
   cayleyEl.classList.toggle('has-col-grip', grip);
-  var sized = grip && typeof cayleyColShare === 'number';
-  if (sized) w = Math.max(160, Math.min(dockPanel.inner() * cayleyColShare, dockPanel.inner() - used - 12 - 200));
+  if (foot && grip && typeof cayleyColFootW === 'number') w = Math.max(160, Math.min(cayleyColFootW, hostDock.limit - used - 10));
+  var sized = grip && (foot ? typeof cayleyColFootW === 'number' : typeof cayleyColShare === 'number');
+  // The room kept for the pane's docked items (paneDockSlot) stays theirs.
+  var slotW = !foot && paneDockSlot() ? paneDock.w + 12 : 0;
+  if (sized && !foot) w = Math.max(160, Math.min(dockPanel.inner() * cayleyColShare, dockPanel.inner() - used - 12 - 200 - slotW));
   cayleyEl.classList.toggle('is-docked-sized', sized);
   // Over the foot it never runs out of the pane's own half, its frame.
   if (foot) w = Math.max(120, Math.min(w, hostDock.right - used - 8));
@@ -22421,8 +22430,14 @@ function fitDockedCayley(){
 // The bar between the docked table and the docked list: dragged, the
 // table's share of the strip's width (null: as wide as its table, at most
 // half); double-clicked, back to that; the arrow keys step it.
-var cayleyColShare = null, cayleyColDrag = null, cayleyColGripEl = $('cayley-col-grip');
+var cayleyColShare = null, cayleyColFootW = null, cayleyColDrag = null, cayleyColGripEl = $('cayley-col-grip');
 function setCayleyColWidth(w){
+  if (cayleyEl.classList.contains('is-docked-foot')){
+    cayleyColFootW = Math.max(0, w);
+    fitDockedCayley();
+    cayleyColFootW = cayleyEl.offsetWidth;
+    return;
+  }
   var inner = dockPanel.inner();
   if (!inner) return;
   cayleyColShare = Math.max(0, w) / inner;
@@ -22453,7 +22468,8 @@ cayleyColGripEl.addEventListener('pointerup', endCayleyColDrag);
 cayleyColGripEl.addEventListener('pointercancel', endCayleyColDrag);
 cayleyColGripEl.addEventListener('dblclick', function(e){
   e.stopPropagation();
-  cayleyColShare = null;
+  if (cayleyEl.classList.contains('is-docked-foot')) cayleyColFootW = null;
+  else cayleyColShare = null;
   fitDockedCayley();
 });
 cayleyColGripEl.addEventListener('keydown', function(e){
