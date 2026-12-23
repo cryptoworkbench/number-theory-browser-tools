@@ -7958,8 +7958,8 @@ function barSharedOn(){
   return !IS_ISOPANE && !IS_MOBILE && !!drawn && !isoPaneEl.hidden && isoLinked();
 }
 // The minimized windows of both groups alike: the settings window (beside
-// a pane or not), and in locked iso mode the merged Cayley table and the merged
-// subgroups window.
+// a pane or not), in locked iso mode the merged Cayley table and the merged
+// subgroups window, and the laps of a path both rings walk (lapKeyShared).
 function cayleyShared(){ return barSharedOn() && cayleyMerged(); }
 function subShared(){ return barSharedOn() && rowsMerged(); }
 function barSharedTasks(G){
@@ -7979,7 +7979,11 @@ function barSharedTasks(G){
   if (genExpShown() && genExpMin){
     tasks.push(barTask(translate('cyclicGroups.genExpMenu'), translate('cyclicGroups.genExpMenu'), 'genexp', function(){ setGenExpMin(false); }));
   }
+  if (lapKeyOn && !lapKeyOpen && lapKeyShared()) tasks.push(lapKeyTask());
   return tasks;
+}
+function lapKeyTask(){
+  return barTask(translate('cyclicGroups.lapKeyShow'), translate('cyclicGroups.lapKeyShow'), 'lap', function(){ openLapKey(); blinkLinked(lapKeyEl); });
 }
 // The task of the ring's own window of this kind, on the left or, shared,
 // in the holder.
@@ -8041,9 +8045,7 @@ function barPlotTasks(i, G){
   if (i === 0 && bezout && bezoutMin){
     tasks.push(barTask(translate('cyclicGroups.bezoutShow'), translate('cyclicGroups.bezoutShow'), 'bezout', function(){ setBezoutMin(false); }));
   }
-  if (i === 0 && lapKeyOn && !lapKeyOpen){
-    tasks.push(barTask(translate('cyclicGroups.lapKeyShow'), translate('cyclicGroups.lapKeyShow'), 'lap', function(){ openLapKey(); blinkLinked(lapKeyEl); }));
-  }
+  if (i === 0 && lapKeyOn && !lapKeyOpen && !lapKeyShared()) tasks.push(lapKeyTask());
   return tasks;
 }
 function tellPane(msg){
@@ -19538,7 +19540,17 @@ function lapClass(L){ return 'lap-c' + L % LAP_COLORS; }
 // with the laps and the k it stands for; it minimizes into the ring
 // window's corner buttons, and goes away again once k fits in one lap.
 var lapKeyEl = $('lap-key'), lapKeyListEl = $('lap-key-list');
-var lapKeyOpen = false, lapKeyOn = false, lapTaskShown = false;
+var lapKeyOpen = false, lapKeyOn = false, lapTaskShown = null;
+// Whether the laps are the other ring's too: it walks the picked element's
+// image, k·φ(a), once the picks were told either way (tellCombine,
+// isoTakeCombine); a pane opened since the pick has none.
+var paneHasPick = false;
+function lapKeyShared(){ return paneHasPick && twoRings() && !!isoOrder(); }
+function setPaneHasPick(on){
+  if (IS_ISOPANE || on === paneHasPick) return;
+  paneHasPick = on;
+  if (drawn) syncLapKey(drawn.G);
+}
 function syncLapKey(G){
   var sw = IS_ISOPANE ? null : scalarWalk(G);
   var m0 = sw ? sw.walk.length : 0, K = combo.k === null ? 0 : Math.abs(combo.k);
@@ -19547,9 +19559,11 @@ function syncLapKey(G){
   lapKeyOn = on;
   var spawned = lapKeyEl.hidden && on && lapKeyOpen;
   lapKeyEl.hidden = !on || !lapKeyOpen;
-  // Minimized, it is a task in the bottom bar.
-  if ((on && !lapKeyOpen) !== lapTaskShown){
-    lapTaskShown = on && !lapKeyOpen;
+  // Minimized, it is a task in the bottom bar: this ring's, or both rings'
+  // in its middle.
+  var task = !on || lapKeyOpen ? null : lapKeyShared() ? 'both' : 'own';
+  if (task !== lapTaskShown){
+    lapTaskShown = task;
     syncBarFormulas();
   }
   if (!on) return;
@@ -19578,7 +19592,7 @@ function syncLapKey(G){
 $('lap-key-min').addEventListener('click', function(){
   lapKeyOpen = false;
   if (drawn) syncLapKey(drawn.G);
-  var task = $('bar-formulas-l').querySelector('.bar-task.is-lap');
+  var task = ownBarTask('lap');
   if (task) task.focus();
 });
 function openLapKey(){
@@ -23990,6 +24004,7 @@ function tellCombine(){
   // group carries: the other ring lets go of its picks.
   if (drawn && (combo.k !== null ? powerOn(drawn.G) : combo.b !== null && timesOn(drawn.G))) a = b = -1;
   isoTell({ iso: 'combine', a: a, b: b, k: a < 0 ? null : combo.k });
+  setPaneHasPick(a >= 0);
 }
 // A pick the other ring told: its images here (a of -1 clears).
 function isoTakeCombine(d, m){
@@ -23999,6 +24014,7 @@ function isoTakeCombine(d, m){
   var powers = isoPowers();
   combo = d.a < 0 ? { a: null, b: d.b < 0 ? null : powers[d.b], k: null, key: d.b < 0 ? null : comboKey(drawn.G) }
     : { a: powers[d.a], b: d.b < 0 || k !== null ? null : powers[d.b], k: k, key: comboKey(drawn.G) };
+  setPaneHasPick(d.a >= 0);
   redrawRing();
   syncComboUi();
   turnResultToTop();
@@ -28721,6 +28737,7 @@ function loadIsoFrame(){
   if (isoPaneFrame) isoPaneFrame.remove();
   clearTimeout(paneSwapWait);
   paneSwapWait = null;
+  paneHasPick = false;
   isoPaneCombineMin = null;
   isoPaneOpsMin = false;
   isoPanePlotMin = false;
