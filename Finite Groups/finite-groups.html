@@ -7187,6 +7187,75 @@ function hopNum(cls, p, turn, k){
   t.textContent = String(k);
   return t;
 }
+// Where the numbers of a walk's hops go, so that each can be read: each
+// slides along its own hop, from HOP_NUM_AT of the way as near as it finds
+// room, clear of the numbers before it, of the arrowheads drawn so far (its
+// own included), of the beads with their halos, and of the congruence
+// wheel's figures (wheel). A hop too short for its number and its
+// arrowhead both (centre given) has the number beside it, a little nearer
+// the ring's centre. Where 20px numbers cannot all clear each other
+// they shrink together, to 13px at the least. A hop's place hangs only on
+// the hops before it, so it stays put as k climbs. hops: { pt, text, centre },
+// pt the hop's point at a share of it; turn, how far the numbers are turned.
+// Returns { size, at }, a point per hop.
+var HOP_NUM_AT = 0.3, HOP_NUM_SIZES = [20, 18, 16, 14, 13], HOP_NUM_TRY = (function(){
+  var out = [];
+  for (var i = 0; i <= 28; i++) out.push(0.12 + i * 0.025);
+  return out.sort(function(a, b){ return Math.abs(a - HOP_NUM_AT) - Math.abs(b - HOP_NUM_AT); });
+})();
+function placeHopNums(hops, beadPts, beadR, headR, turn, wheel){
+  var c = Math.cos(turn * Math.PI / 180), sn = Math.sin(turn * Math.PI / 180);
+  // Along the numbers' own axes, where their boxes stand straight.
+  var own = function(p){ return [p[0] * c + p[1] * sn, p[1] * c - p[0] * sn]; };
+  var beads = beadPts.map(own), haloR = beadR + 7;
+  var tries = hops.map(function(h){
+    var out = [];
+    HOP_NUM_TRY.forEach(function(f){
+      var p = h.pt(f), base = Math.abs(f - HOP_NUM_AT);
+      out.push({ base: base, p: p, q: own(p) });
+      if (!h.centre) return;
+      var dx = h.centre[0] - p[0], dy = h.centre[1] - p[1], len = Math.hypot(dx, dy);
+      [15, 20].forEach(function(by, i){
+        if (len < 3 * by) return;
+        var o = [p[0] + dx * by / len, p[1] + dy * by / len];
+        out.push({ base: 0.7 + 0.1 * i + base / 2, p: o, q: own(o) });
+      });
+    });
+    return out.sort(function(a, b){ return a.base - b.base; });
+  });
+  var heads = hops.map(function(h){ return own(h.pt(0.5)); });
+  // How much of a box w by h at q a disc of radius r at o reaches into, 0 to 1.
+  var disc = function(q, w, h, o, r){
+    var dx = Math.max(0, Math.abs(q[0] - o[0]) - w / 2), dy = Math.max(0, Math.abs(q[1] - o[1]) - h / 2);
+    return Math.max(0, 1 - Math.hypot(dx, dy) / r);
+  };
+  var best = null;
+  for (var z = 0; z < HOP_NUM_SIZES.length; z++){
+    var size = HOP_NUM_SIZES[z], h = size * 0.8 + 3, set = [], clash = 0;
+    hops.forEach(function(hop, s){
+      // One digit takes two digits' room, so 9 turning into 31 moves nothing.
+      var w = Math.max(2, hop.text.length) * size * 0.58 + 4, pick = null;
+      for (var i = 0; i < tries[s].length; i++){
+        var t = tries[s][i], cost = t.base, over = 0;
+        if (pick && cost >= pick.cost) break;
+        set.forEach(function(o){
+          var ox = (w + o.w) / 2 - Math.abs(t.q[0] - o.q[0]), oy = h - Math.abs(t.q[1] - o.q[1]);
+          if (ox > 0 && oy > 0) over += Math.min(1, ox / w) * Math.min(1, oy / h);
+        });
+        cost += over * 40;
+        for (var a = 0; a <= s; a++) cost += disc(t.q, w, h, heads[a], headR) * (a === s ? 3 : 1);
+        beads.forEach(function(b){ cost += disc(t.q, w, h, b, haloR) * 8; });
+        if (wheel) cost += wheel(t.p, w, h);
+        if (!pick || cost < pick.cost) pick = { cost: cost, over: over, p: t.p, q: t.q, w: w };
+      }
+      clash += pick.over;
+      set.push(pick);
+    });
+    if (!best || clash < best.clash - 1e-6) best = { clash: clash, size: size, at: set.map(function(o){ return o.p; }) };
+    if (!clash) break;
+  }
+  return best;
+}
 // What the ring shows of the combination, after its paths and before its
 // beads: aᵏ's walk, a∘b's raw result and the halos, appended to ring (the
 // ring itself, or, for a slow step to the next k, a fragment put back in
@@ -7251,27 +7320,19 @@ function drawRingCombo(ring, G, beads, place, box, beadR, m, at){
     swSteps.forEach(function(h, s){
       if (s === swA) return;
       if (!swRaw[s]) swEl.appendChild(hopArrow('chord-arrow ' + hopLap(s), h));
-      if (m > 40) return;
-      var p = swRaw[s] ? swOut[s](0.3) : hopPoint(h, 0.3);
-      swEl.appendChild(hopNum('scalar-hop-n ' + hopLap(s), p, numTurn, latest(s)));
     });
     if (swA >= 0){
-      var aH = swSteps[swA], aG = swEl.appendChild(svgEl('g', { 'class': hopLap(swA) })), aPt;
+      var aCell = null, aH = swSteps[swA], aG = swEl.appendChild(svgEl('g', { 'class': hopLap(swA) })), aPt;
       if (swRaw[swA]) aPt = drawRawHop(aG, aH, swRaw[swA], box, beadR, 2.6, swSize);
       else {
         aPt = function(f){ return hopPoint(aH, f); };
         aG.appendChild(svgEl('path', { 'class': 'chord', d: hopPath(aH, true), 'stroke-width': 2.6 }));
         aG.appendChild(hopArrow('chord-arrow', aH));
       }
-      var aN = null;
-      if (m <= 40){
-        var aP = aPt(0.3);
-        aN = aG.appendChild(hopNum('scalar-hop-n', aP, numTurn, latest(swA)));
-      }
+      swOut[swA] = aPt;
       // A hop out to a cell dives down its reduction line in step with
       // the cells lighting under it: stops are the shares of that line
       // at the centre of each lower cell, the last its bead.
-      var aCell = null;
       if (swRaw[swA]){
         var aQ = swRaw[swA].q, aRing = ringWheelRing(box.R), aR0 = box.R + beadR + 4, aFoot = box.R + beadR;
         var aTurn = aR0 + (aQ + 0.5) * aRing - swRaw[swA].font * 0.7, aStops = [];
@@ -7279,8 +7340,33 @@ function drawRingCombo(ring, G, beads, place, box, beadR, m, at){
         aStops.push(1);
         aCell = { x: aH.to, j: aQ, stops: aStops };
       }
-      slowRig(aG, aPt, swSize, aN, latest(swA), sw.tail ? sw.per : m0, hopLapNo(swA), aCell);
     }
+    // The numbers come last, over every line and arrowhead of the walk, each
+    // where it can be read (see placeHopNums).
+    var swNums = [];
+    if (m <= 40){
+      var swWheel = null;
+      if (ringWheelShown(G)){
+        // The wheel's figures: one per residue's wedge on each of its rings.
+        var wR0 = box.R + beadR + 4, wRing = ringWheelRing(box.R), wFont = ringWheelNumSize(G, m, wR0, wRing, ringWheelDepth);
+        swWheel = function(p, w, h){
+          var dx = p[0] - box.cx, dy = p[1] - box.cy, r = Math.hypot(dx, dy);
+          if (r < box.R) return 0;
+          var turnAt = Math.atan2(dy, dx), wedge = 2 * Math.PI / m, up = -Math.PI / 2;
+          var off = turnAt - up - Math.round((turnAt - up) / wedge) * wedge;
+          var q = Math.max(0, Math.round((r - wR0) / wRing - 0.5)), away = Math.hypot(r * off, r - wR0 - (q + 0.5) * wRing);
+          return 2 * Math.max(0, 1 - away / ((w + h) / 4 + wFont * 0.7));
+        };
+      }
+      var swSpots = placeHopNums(swSteps.map(function(h, s){
+        return { pt: swOut[s] || function(f){ return hopPoint(h, f); }, text: String(latest(s)), centre: swRaw[s] ? null : [box.cx, box.cy] };
+      }), beads.map(function(b, i){ return at(i); }), beadR, swSize, numTurn, swWheel);
+      swSteps.forEach(function(h, s){
+        var t = swNums[s] = swEl.appendChild(hopNum('scalar-hop-n ' + hopLap(s), swSpots.at[s], numTurn, latest(s)));
+        if (swSpots.size !== 20) t.style.fontSize = swSpots.size + 'px';
+      });
+    }
+    if (swA >= 0) slowRig(aG, aPt, swSize, swNums[swA] || null, latest(swA), sw.tail ? sw.per : m0, hopLapNo(swA), aCell);
     ring.appendChild(swEl);
   }
 
