@@ -26149,7 +26149,7 @@ function drawPizza(){
 // common terms, 3 what is left, |G|, moved onto the |G| right of = and
 // lying over it, the same value, 4 all left of = faded out, 5 only |G|
 // left, in the middle of the line), for the run it was asked for.
-var pizzaSimp = 0, pizzaSimpKey = null;
+var pizzaSimp = 0, pizzaSimpKey = null, pizzaRun = 0;
 function pizzaStatement(G, h, key){
   if (key !== pizzaSimpKey || !state.lagrangeOff){ pizzaSimp = 0; pizzaSimpKey = key; }
   var hp = elText(G, h), hM = function(){ return angle(G.pts ? mPoint(G.pts[h]) : mn(hp)); };
@@ -26230,10 +26230,13 @@ $('pizza-simplify').addEventListener('click', function(){
   var pieces = Array.prototype.map.call(el.querySelectorAll('[data-pz]'), function(p){ return { name: p.getAttribute('data-pz'), from: boxOf(p), copy: p.cloneNode(true) }; });
   var fs = getComputedStyle(el.firstChild).fontSize;
   var probe = document.createElement('span'), still = window.matchMedia('(prefers-reduced-motion: reduce)').matches || !probe.animate;
+  // A later Simplify, after the statement was replayed or stepped back,
+  // starts a run of its own: this one's timers then do nothing.
+  var run = ++pizzaRun, live = function(){ return run === pizzaRun; };
   pizzaSimp = 1;
   pizzaStatement(drawn.G, cosetRun.h, pizzaSimpKey);
   var merge = function(){
-    if (pizzaSimp !== 2) return;
+    if (!live() || pizzaSimp !== 2) return;
     var rest = el.querySelector('.pz-rest'), same = el.querySelector('.pz-same');
     if (still || !rest || !same){ pizzaSimp = still ? 5 : 3; pizzaStatement(drawn.G, cosetRun.h, pizzaSimpKey); return; }
     var copy = rest.cloneNode(true);
@@ -26241,26 +26244,26 @@ $('pizza-simplify').addEventListener('click', function(){
     rest.classList.add('is-gone');
     pizzaGlide(copy, boxOf(rest), boxOf(same), getComputedStyle(el.firstChild).fontSize, function(ghost){
       ghost.remove();
-      if (pizzaSimp !== 2 || !cosetRun || !drawn) return;
+      if (!live() || pizzaSimp !== 2 || !cosetRun || !drawn) return;
       pizzaSimp = 3;
       pizzaStatement(drawn.G, cosetRun.h, pizzaSimpKey);
       setTimeout(fade, 600);
     });
   };
   var fade = function(){
-    if (pizzaSimp !== 3) return;
+    if (!live() || pizzaSimp !== 3) return;
     var lhs = el.querySelector('.pz-lhs'), line = $('pizza-strike');
     if (lhs) lhs.classList.add('is-faded');
     if (line) line.classList.add('is-faded');
     setTimeout(function(){
-      if (pizzaSimp !== 3 || !cosetRun || !drawn) return;
+      if (!live() || pizzaSimp !== 3 || !cosetRun || !drawn) return;
       pizzaSimp = 4;
       pizzaStatement(drawn.G, cosetRun.h, pizzaSimpKey);
       setTimeout(centre, 400);
     }, 650);
   };
   var centre = function(){
-    if (pizzaSimp !== 4 || !cosetRun || !drawn) return;
+    if (!live() || pizzaSimp !== 4 || !cosetRun || !drawn) return;
     var same = el.querySelector('.pz-same'), eq = el.querySelector('.pz-eq');
     var from = boxOf(same), eqBox = boxOf(eq), fsNow = getComputedStyle(el.firstChild).fontSize;
     var copy = same.cloneNode(true), eqCopy = eq.cloneNode(true);
@@ -26276,7 +26279,7 @@ $('pizza-simplify').addEventListener('click', function(){
     });
   };
   var strike = function(){
-    if (pizzaSimp !== 1) return;
+    if (!live() || pizzaSimp !== 1) return;
     pizzaSimp = 2;
     pizzaStrikeLine(!still);
     setTimeout(merge, still ? 0 : 800);
@@ -26291,6 +26294,7 @@ $('pizza-simplify').addEventListener('click', function(){
     ghosts.push(pizzaGlide(p.copy, p.from, boxOf(to), fs, function(){
       if (--left) return;
       ghosts.forEach(function(g){ g.remove(); });
+      if (!live()) return;
       el.querySelectorAll('[data-pz]').forEach(function(t){ t.style.visibility = ''; });
       setTimeout(strike, 300);
     }));
