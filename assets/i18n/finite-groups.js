@@ -1533,6 +1533,7 @@
       lookHopNums: 'Keep aᵏ, ∑, and ∏ hop numbers upright?',
       lookHopNumsNever: 'No - don\'t keep upright',
       lookHopNumsEnd: 'Yes - at the end',
+      lookHopNumsTurn: 'Yes - every turn',
       lookHopNumsAlways: 'Yes - every frame',
       winKeepSolid: 'Keep solid',
       winKeepFrosted: 'Keep frosted',
