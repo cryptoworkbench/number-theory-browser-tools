@@ -1,11 +1,24 @@
 <!DOCTYPE html>
-<html lang="en" class="no-focus-box">
+<html lang="en" class="no-focus-box" data-only-theme="night">
 <head>
 <meta charset="UTF-8">
 <script src="../assets/nt-choice.js"></script>
 <script src="../assets/theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script>(function(){var c='is-desktop';if(/[?&](?:preview|ringwin)=1(?:&|#|$)/.test(location.search))return;try{var m=/[?&]mobile=([01])(?:&|#|$)/.exec(location.search),u=navigator.userAgentData;if(m?m[1]==='1':(u&&u.mobile===true)||/Mobi|iPhone|iPod/.test(navigator.userAgent||''))c='is-mobile';}catch(e){}document.documentElement.classList.add(c);})();</script>
+<script>
+/* This tool is shown in the night theme only (data-only-theme). For a
+   visitor who has the day theme, its welcome page opens in it, and turns to
+   the night (see nightfall) before the tool opens; the tool itself, a
+   preview, a phone's page and a ring opened straight into a tab start in
+   the night. Before first paint, so here. */
+(function(){
+  var root = document.documentElement;
+  if (root.getAttribute('data-theme-from') !== 'day' || !root.classList.contains('is-desktop') || /[?&]enter=1(?:&|#|$)/.test(location.search)) return;
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  root.setAttribute('data-theme', 'day');
+})();
+</script>
 <title data-i18n="cyclicGroups.title">Finite Groups</title>
 <link rel="icon" type="image/svg+xml" href="../assets/favicons/finite-groups.svg">
 <link rel="stylesheet" href="../assets/palette.css">
@@ -4065,6 +4078,14 @@
      since many scanners cannot read a light-on-dark code. */
   .cg-intro{ --qr-light:var(--text); --qr-dark:var(--bg-1); }
   :root[data-theme="day"] .cg-intro{ --qr-light:var(--surface); --qr-dark:var(--text); }
+  /* The welcome page turning to the night (see nightfall): the night page,
+     over the day's, in a circle growing from the site header's theme
+     switch. Clicks meanwhile reach the page under the pictures. The switch
+     stays on the night, dimmed. */
+  ::view-transition{ pointer-events:none; }
+  ::view-transition-old(root), ::view-transition-new(root){ animation:none; mix-blend-mode:normal; }
+  .theme-switch:has(input:disabled){ cursor:default; }
+  :root[data-theme="night"] .theme-switch:has(input:disabled){ opacity:.55; }
   .cg-intro-qr{ float:inline-end; width:148px; margin:6px 0 12px 24px; margin-inline:24px 0; text-align:center; }
   .cg-intro-qr svg{ display:block; width:100%; height:auto; aspect-ratio:1; background:var(--qr-light); border:1px solid var(--panel-border); border-radius:var(--radius-card); }
   .cg-intro-qr .qr-quiet{ fill:var(--qr-light); }
@@ -4201,13 +4222,6 @@
   /* Right-to-left (Hebrew, Arabic and Sorani Kurdish): the diagram frame, the numeric
      input, the operation dropdown, the generator select and the notation spans hold numbers and
      group notation, so they read left to right exactly as in English. */
-  /* Day: the secondary text (labels, captions, slider numbers, menu
-     notes) set small in the dimmed grey reads faint on white, so in this
-     tool it takes a darker grey, nearer the text colour. */
-  :root[data-theme="day"]{
-    --text-dim: color-mix(in srgb, var(--text) 82%, var(--surface));
-    --role-inert-text: color-mix(in srgb, var(--text) 62%, var(--surface));
-  }
   :root[dir="rtl"] :is(.cg-intro-qr svg, .diagram-frame, .fmap, .fsl-pair, .lb-row, #n-input, #op-select, #identity-select, #arrange-gen-select, .expr-scale, .expr-range, .expr-stops, .fact-value, .legend-count, .legend-pair, .iso-chip){
     direction: ltr;
     unicode-bidi: isolate;
@@ -9201,6 +9215,51 @@ document.addEventListener('focusin', syncFocusVisible);
 document.addEventListener('focusout', function(){ setTimeout(syncFocusVisible); });
 document.addEventListener('keydown', function(){ setTimeout(syncFocusVisible); }, true);
 var cgEnterEl = $('cg-enter');
+// The welcome page of a visitor who has the day theme turns to the night,
+// the only theme of this tool, a moment after it shows; the tool opened
+// before that, it turns first and the tool opens after it. then: what waits
+// for the night. Where the browser cannot animate a page's change (or hides
+// the page) it turns at once.
+var nightTurn = null, nightWaits = [];
+function nightfall(then){
+  var root = document.documentElement;
+  if (then) nightWaits.push(then);
+  var fallen = function(){
+    nightTurn = null;
+    nightWaits.splice(0).forEach(function(fn){ fn(); });
+  };
+  if (root.getAttribute('data-theme') === 'night' && !nightTurn){ fallen(); return; }
+  if (nightTurn) return;
+  var sw = $('theme-switch-input'), turn = function(){
+    root.setAttribute('data-theme', 'night');
+    if (sw) sw.checked = false;
+  };
+  if (!document.startViewTransition || document.hidden){ turn(); fallen(); return; }
+  var b = (sw ? sw.closest('.theme-switch') : root).getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+  var r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  nightTurn = document.startViewTransition(turn);
+  nightTurn.ready.then(function(){
+    root.animate({ clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + r + 'px at ' + x + 'px ' + y + 'px)'] },
+      { duration: 1100, easing: 'ease-in-out', fill: 'both', pseudoElement: '::view-transition-new(root)' });
+  }).catch(function(){ /* skipped: the page has turned all the same */ });
+  nightTurn.finished.then(fallen, fallen);
+}
+// The switch says why it cannot be flipped here.
+(function(){
+  var sw = $('theme-switch-input'), label = sw && sw.closest('.theme-switch');
+  if (!label) return;
+  label.setAttribute('data-i18n-title', 'cyclicGroups.nightOnly');
+  label.title = translate('cyclicGroups.nightOnly');
+})();
+if (document.documentElement.getAttribute('data-theme') === 'day'){
+  var nightSoon = function(){
+    if (document.hidden) return;
+    document.removeEventListener('visibilitychange', nightSoon);
+    setTimeout(function(){ nightfall(); }, 700);
+  };
+  document.addEventListener('visibilitychange', nightSoon);
+  if (document.readyState === 'complete') nightSoon(); else window.addEventListener('load', nightSoon);
+}
 function enterDesktop(){
   if (!IS_DESKTOP || cgEntered) return;
   cgEntered = true;
@@ -9220,7 +9279,7 @@ function enterDesktop(){
   if (first) first.focus({ preventScroll: true });
   syncTabTitle();
 }
-cgEnterEl.addEventListener('click', enterDesktop);
+cgEnterEl.addEventListener('click', function(){ nightfall(enterDesktop); });
 // The tool in a window of its own: one with no tabs, filling the screen, on
 // the Ring window with this page's group (and pane). The browser lets a page
 // go full screen only from a click or key in it, so that window goes full
@@ -35394,8 +35453,8 @@ colorResetEl.addEventListener('click', function(){
   state.outColor = null;
   render();
 });
-// A day/night switch changes the theme colors, so pickers still on the
-// theme default show the new ones.
+// The welcome page's turn to the night changes the theme colors, so pickers
+// still on the theme default show the new ones.
 new MutationObserver(function(){ syncArrowColors(); postLookAll(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 exportBtnEl.addEventListener('click', exportRingPng);
 

@@ -39,6 +39,8 @@
    full-screen application, and its button into the tool), introQrLabel
    and introQrCaption (the QR code of the page's own address beside the
    intro), and
+   nightOnly (the site header's theme switch, which cannot be flipped on
+   this page), and
    subExprSort (the Numerical panel's Generator expression following its
    Sort dropdown), subSortFollowCoupled (that Sort dropdown, merged across
    two rings, following their coupled expression sliders), subPathColours (the bottom panel's menu switch
@@ -1269,6 +1271,7 @@
       introFullscreen: 'Because this tool has so many controls, it is really a full-screen application. It is best used in full screen, and the website\'s usual header is hidden either way. To get back to the rest of the website, use your browser\'s Back and Forward buttons instead of the header. Have fun!',
       introEnter: 'Open Finite Groups in full screen',
       introEnterWin: 'Open Finite Groups fullscreen in its own window',
+      nightOnly: 'Finite Groups is only shown in the night theme',
       introQrLabel: 'QR code for the address of this page',
       introQrCaption: 'Scan to open this page on your phone',
       subExprFollow: 'Follow expression slider',

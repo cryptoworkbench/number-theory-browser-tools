@@ -40,7 +40,15 @@
    With no explicit choice in any of those channels the page follows the
    operating system's prefers-color-scheme and keeps following it live;
    nothing is persisted and no link is decorated until the visitor flips the
-   toggle, so the OS preference stays in charge on every page. */
+   toggle, so the OS preference stays in charge on every page.
+
+   A page shown in one theme only says so on its root element:
+   <html data-only-theme="night"> (Finite Groups). It takes that theme
+   whatever the visitor's own, which is neither changed nor forgotten: its
+   links still carry it, and every other page still shows it. Where the
+   visitor's theme is another, the root also gets data-theme-from="day",
+   from which such a page may turn to its own. Its switch shows the theme
+   the page has, and cannot be flipped. */
 (function(){
   "use strict";
   /* Explicit choices only. The legacy 'site-theme' key is dropped on load:
@@ -66,6 +74,9 @@
     return explicitTheme() || fromSystem();
   }
 
+  // The one theme of a page that has only one, else null.
+  var only = valid(document.documentElement.getAttribute('data-only-theme'));
+
   function dropLegacy(){
     try{ localStorage.removeItem(LEGACY_KEY); }catch(e){}
     try{
@@ -76,8 +87,9 @@
   }
 
   function applyTheme(theme, input, explicit){
-    document.documentElement.setAttribute('data-theme', theme);
-    if (input) input.checked = (theme === 'day');
+    var root = document.documentElement;
+    if (!only) root.setAttribute('data-theme', theme);
+    if (input) input.checked = (root.getAttribute('data-theme') === 'day');
     if (explicit) choice.decorateLinks(theme);
   }
 
@@ -129,7 +141,8 @@
     var input = document.getElementById('theme-switch-input');
     applyTheme(explicit || fromSystem(), input, !!explicit);
 
-    if (input){
+    if (input && only) input.disabled = true;
+    else if (input){
       input.addEventListener('change', function(){
         setTheme(input.checked ? 'day' : 'night');
       });
@@ -148,7 +161,9 @@
   }
 
   // Before first paint: this script runs in <head>.
-  document.documentElement.setAttribute('data-theme', readTheme());
+  var own = readTheme();
+  document.documentElement.setAttribute('data-theme', only || own);
+  if (only && own !== only) document.documentElement.setAttribute('data-theme-from', own);
 
   if (document.readyState === 'loading'){
     document.addEventListener('DOMContentLoaded', init);
