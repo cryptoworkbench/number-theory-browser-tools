@@ -180,7 +180,7 @@
   .field{ display:flex; flex-direction:column; gap:4px; margin-bottom:12px; }
   .field:last-child{ margin-bottom:0; }
   .field label{ font-size:.78rem; color:var(--text-dim); }
-  .field input, .field select{
+  .field input, .field select, .ops-win input{
     font:inherit; font-family:var(--font-mono); font-size:.95rem;
     background:color-mix(in srgb, var(--text) 6%, transparent);
     border:1px solid var(--panel-border); border-radius:var(--radius-ctl);
@@ -1848,6 +1848,21 @@
   .combine-seg > button[hidden]{ display:none; }
   /* Hybrid mode's ∑ and ∏ (see sumPowIcon): drawn, the height of a ∗ b's text. */
   .combine-seg > button > svg.combine-op-icon{ display:block; width:1.2em; height:1.2em; fill:none; stroke:currentColor; stroke-width:1.3; stroke-linecap:round; stroke-linejoin:round; }
+  /* Hybrid mode's four as a grid: a + b and ∑, under them a × b and ∏. */
+  .combine-mode.is-hybrid .combine-seg{ display:inline-grid; grid-template-columns:1fr 1fr; }
+  .combine-mode.is-hybrid .combine-seg > button{ display:grid; place-items:center; }
+  .combine-mode.is-hybrid .combine-seg > button:nth-child(odd){ border-inline-start:0; }
+  .combine-mode.is-hybrid .combine-seg > button:nth-child(n+3){ border-top:1px solid var(--panel-border); }
+  /* Hybrid mode's window for that choice (see syncOpsWin): the grid as wide
+     as the window, k and its buttons under it. A phone keeps it in the row. */
+  :root.is-mobile .ops-win{ display:none !important; }
+  .fs-win-body.is-ring > .ops-win{ justify-self:start; width:max-content; max-width:calc(100% - 16px); max-height:none; }
+  .ops-win .lap-key-head{ gap:6px; }
+  .ops-win .lap-key-head > h2{ flex:1 1 auto; min-width:0; }
+  .ops-win .combine-mode{ display:grid; grid-template-columns:repeat(4, max-content); align-items:center; gap:8px; margin:0 0 2px; }
+  .ops-win .combine-mode-name{ display:none; }
+  .ops-win .combine-seg{ grid-column:1 / -1; }
+  .ops-win .combine-seg > button{ min-width:72px; min-height:36px; }
   /* With Follow element clicks on, a click picks G instead of combining:
      the a ∗ b / aᵏ choice greys out under a thin dark-red cross, and is locked,
      while it holds. */
@@ -3469,7 +3484,7 @@
   .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) :is(#gen-field .gen-beads, #arrange-seq, #arrange-gen-scroll){ -webkit-backdrop-filter:var(--frost-blur); backdrop-filter:var(--frost-blur); }
   /* So does the a ∗ b / aᵏ switch: on its frame, which never fades (greyed
      out, only its buttons do), so the blur holds in every state. */
-  .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) #combine-mode .combine-seg{ -webkit-backdrop-filter:var(--frost-blur); backdrop-filter:var(--frost-blur); }
+  .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) > #arrange-field #combine-mode .combine-seg{ -webkit-backdrop-filter:var(--frost-blur); backdrop-filter:var(--frost-blur); }
   /* So do the Forward and Backward clockwise/counterclockwise switches, on
      their frames too: padlocked, only their buttons fade. */
   .fs-win-body.is-ring:is(.has-zoomed-ring, .has-wheel-ring, svg.ring-svg.is-zoomed) #dir-pref > .dir-pref-seg{ -webkit-backdrop-filter:var(--frost-blur); backdrop-filter:var(--frost-blur); }
@@ -4324,6 +4339,9 @@
           </div>
           <div class="curve-grip" id="genexp-grip" aria-hidden="true" title="Drag to resize; double-click to reset" data-i18n-title="cyclicGroups.resizeTitle"></div>
         </section>
+        <section class="curve-plot ops-win" id="ops-win" aria-labelledby="ops-win-title" hidden>
+          <div class="lap-key-head"><h2 id="ops-win-title" data-i18n="cyclicGroups.combineModeLabel">Combine elements</h2><button type="button" class="fs-win-btn lap-key-min" id="ops-win-min" title="Minimize" aria-label="Minimize" data-i18n-title="cyclicGroups.lapKeyMin" data-i18n-aria-label="cyclicGroups.lapKeyMin"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="6" x2="9" y2="6"/></svg></button></div>
+        </section>
         <section class="curve-plot combine-win" id="combine-win" aria-labelledby="combine-win-title" hidden>
           <div class="lap-key-head"><h2 id="combine-win-title"></h2><button type="button" class="fs-win-btn lap-key-min" id="combine-win-dock" title="Put it back in its place under the ring" aria-label="Put it back in its place under the ring" data-i18n-title="cyclicGroups.combineCardDock" data-i18n-aria-label="cyclicGroups.combineCardDock"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M10.5 1.5 6 6"/><path d="M6 2.5V6h3.5"/><path d="M4.5 2.5H2v7.5h7.5V7.5"/></svg></button><button type="button" class="fs-win-btn lap-key-min" id="combine-win-min" title="Minimize" aria-label="Minimize" data-i18n-title="cyclicGroups.lapKeyMin" data-i18n-aria-label="cyclicGroups.lapKeyMin"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="6" x2="9" y2="6"/></svg></button></div>
           <svg class="combine-win-svg" id="combine-win-svg"></svg>
@@ -4571,7 +4589,7 @@
         <div class="field color-by" id="arrange-field">
           <label for="arrange-gen-select"><span class="arrange-panel-name" data-i18n="cyclicGroups.arrangeLabel">Arrangement</span><span class="arrange-fs-name" data-i18n="cyclicGroups.arrangeRowLabel">Circle arrangement</span></label>
           <div class="arrange-controls">
-            <span class="combine-mode" id="combine-mode" role="group" aria-label="Combine elements" data-i18n-aria-label="cyclicGroups.combineModeLabel"><span class="combine-mode-name" data-i18n="cyclicGroups.combineModeLabel">Combine elements</span><span class="combine-seg"><button type="button" id="combine-mode-element" aria-pressed="true" title="Combine two elements" aria-label="Combine two elements" data-i18n-title="cyclicGroups.combineModeElement" data-i18n-aria-label="cyclicGroups.combineModeElement"></button><button type="button" id="combine-mode-scalar" aria-pressed="false" title="Combine one element with itself k times" aria-label="Combine one element with itself k times" data-i18n-title="cyclicGroups.combineModeScalar" data-i18n-aria-label="cyclicGroups.combineModeScalar"></button><button type="button" id="combine-mode-power" aria-pressed="false" hidden title="Multiply one element by itself k times" aria-label="Multiply one element by itself k times" data-i18n-title="cyclicGroups.combineModePower" data-i18n-aria-label="cyclicGroups.combineModePower"></button></span><button type="button" class="combine-stop" id="combine-stop" hidden title="Stop the arrows" aria-label="Stop the arrows" data-i18n-title="cyclicGroups.combineStop" data-i18n-aria-label="cyclicGroups.combineStop"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><rect x="4" y="4" width="8" height="8" rx="1"/></svg></button><span class="n-spin combine-k-spin" hidden><input type="number" id="combine-k" step="1" value="2" title="How many times to combine the element with itself: any integer, 0 giving the identity and a negative number the inverse&#39;s multiples" aria-label="How many times to combine the element with itself: any integer, 0 giving the identity and a negative number the inverse&#39;s multiples" data-i18n-title="cyclicGroups.combineScalarTimes" data-i18n-aria-label="cyclicGroups.combineScalarTimes"></span><button type="button" class="combine-top" id="combine-top" hidden aria-pressed="false" title="Keep the result on top" aria-label="Keep the result on top" data-i18n-title="cyclicGroups.combineTopResult" data-i18n-aria-label="cyclicGroups.combineTopResult"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path d="M3 2.5H13"/><path d="M8 14V6M4.8 9.2 8 6 11.2 9.2"/></svg></button><button type="button" class="combine-k-mod" id="combine-k-mod" hidden></button></span><span class="iso-combine" id="iso-combine" hidden></span>
+            <span class="combine-mode" id="combine-mode" role="group" aria-label="Combine elements" data-i18n-aria-label="cyclicGroups.combineModeLabel"><span class="combine-mode-name" data-i18n="cyclicGroups.combineModeLabel">Combine elements</span><span class="combine-seg"><button type="button" id="combine-mode-element" aria-pressed="true" title="Combine two elements" aria-label="Combine two elements" data-i18n-title="cyclicGroups.combineModeElement" data-i18n-aria-label="cyclicGroups.combineModeElement"></button><button type="button" id="combine-mode-scalar" aria-pressed="false" title="Combine one element with itself k times" aria-label="Combine one element with itself k times" data-i18n-title="cyclicGroups.combineModeScalar" data-i18n-aria-label="cyclicGroups.combineModeScalar"></button><button type="button" id="combine-mode-times" aria-pressed="false" hidden title="Multiply two elements" aria-label="Multiply two elements" data-i18n-title="cyclicGroups.combineModeTimes" data-i18n-aria-label="cyclicGroups.combineModeTimes"></button><button type="button" id="combine-mode-power" aria-pressed="false" hidden title="Multiply one element by itself k times" aria-label="Multiply one element by itself k times" data-i18n-title="cyclicGroups.combineModePower" data-i18n-aria-label="cyclicGroups.combineModePower"></button></span><button type="button" class="combine-stop" id="combine-stop" hidden title="Stop the arrows" aria-label="Stop the arrows" data-i18n-title="cyclicGroups.combineStop" data-i18n-aria-label="cyclicGroups.combineStop"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><rect x="4" y="4" width="8" height="8" rx="1"/></svg></button><span class="n-spin combine-k-spin" hidden><input type="number" id="combine-k" step="1" value="2" title="How many times to combine the element with itself: any integer, 0 giving the identity and a negative number the inverse&#39;s multiples" aria-label="How many times to combine the element with itself: any integer, 0 giving the identity and a negative number the inverse&#39;s multiples" data-i18n-title="cyclicGroups.combineScalarTimes" data-i18n-aria-label="cyclicGroups.combineScalarTimes"></span><button type="button" class="combine-top" id="combine-top" hidden aria-pressed="false" title="Keep the result on top" aria-label="Keep the result on top" data-i18n-title="cyclicGroups.combineTopResult" data-i18n-aria-label="cyclicGroups.combineTopResult"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path d="M3 2.5H13"/><path d="M8 14V6M4.8 9.2 8 6 11.2 9.2"/></svg></button><button type="button" class="combine-k-mod" id="combine-k-mod" hidden></button></span><span class="iso-combine" id="iso-combine" hidden></span>
             <span class="arrange-pair" id="arrange-gen-pair"><label for="arrange-gen-select" id="arrange-gen-label" data-i18n="cyclicGroups.arrangeGenLabel">Generator</label><span class="arrange-gen-wrap" id="arrange-gen-wrap"><select id="arrange-gen-select"></select></span><button type="button" class="arrange-gen-scroll" id="arrange-gen-scroll" aria-pressed="false" title="Scroll through the Generator dropdown's generators" aria-label="Scroll through the Generator dropdown's generators" data-i18n-title="cyclicGroups.arrangeGenScroll" data-i18n-aria-label="cyclicGroups.arrangeGenScroll"><svg viewBox="0 0 12 12" width="13" height="13" aria-hidden="true" focusable="false"><rect x="3.5" y="1.5" width="5" height="9" rx="2.5"/><line x1="6" y1="3.2" x2="6" y2="5"/></svg></button><button type="button" class="arrange-seq" id="arrange-seq" aria-pressed="false" title="Low to high" data-i18n-title="cyclicGroups.arrangeSequentialTitle" data-i18n="cyclicGroups.arrangeSequential">Sequential</button></span>
             <span class="dir-pref" id="dir-pref" role="group" aria-label="Preferred directions of the paths" data-i18n-aria-label="cyclicGroups.dirPrefLabel"><span class="dir-pref-name" aria-hidden="true" data-i18n="cyclicGroups.dirPrefFwdName">Forward</span><span class="combine-seg dir-pref-seg is-fwd"><button type="button" id="dir-pref-ccw" data-dir="ccw" aria-pressed="false" title="Forward path counterclockwise" aria-label="Forward path counterclockwise" data-i18n-title="cyclicGroups.dirPrefCcw" data-i18n-aria-label="cyclicGroups.dirPrefCcw"><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M6 10.2A4.2 4.2 0 1 0 1.8 6M0.4 4.6 1.8 6.2 3.2 4.6"/></svg></button><button type="button" id="dir-pref-cw" data-dir="cw" aria-pressed="true" title="Forward path clockwise" aria-label="Forward path clockwise" data-i18n-title="cyclicGroups.dirPrefCw" data-i18n-aria-label="cyclicGroups.dirPrefCw"><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M6 10.2A4.2 4.2 0 1 1 10.2 6M8.8 4.6 10.2 6.2 11.6 4.6"/></svg></button></span><button type="button" class="expr-adv dir-pref-adv" id="dir-pref-adv" aria-expanded="false"></button><span class="dir-pref-name" aria-hidden="true" data-i18n="cyclicGroups.dirPrefBackName">Backward</span><span class="combine-seg dir-pref-seg is-back"><button type="button" id="dir-pref-back-ccw" data-dir="ccw" aria-pressed="true" title="Backwards path counterclockwise" aria-label="Backwards path counterclockwise" data-i18n-title="cyclicGroups.dirPrefBackCcw" data-i18n-aria-label="cyclicGroups.dirPrefBackCcw"><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M6 10.2A4.2 4.2 0 1 0 1.8 6M0.4 4.6 1.8 6.2 3.2 4.6"/></svg></button><button type="button" id="dir-pref-back-cw" data-dir="cw" aria-pressed="false" title="Backwards path clockwise" aria-label="Backwards path clockwise" data-i18n-title="cyclicGroups.dirPrefBackCw" data-i18n-aria-label="cyclicGroups.dirPrefBackCw"><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M6 10.2A4.2 4.2 0 1 1 10.2 6M8.8 4.6 10.2 6.2 11.6 4.6"/></svg></button></span></span>
             <span class="spin-track shorten-lock" id="shorten-lock-track"><span class="spin-ticks" aria-hidden="true"><span></span><span class="is-zero"></span><span></span></span><input type="range" id="shorten-lock" min="-1" max="1" step="1" value="-1" aria-label="Lock" data-i18n-aria-label="cyclicGroups.lockLabel"></span>
@@ -7291,7 +7309,7 @@ function drawRingCombo(ring, G, beads, place, box, beadR, m, at){
   var haloBand = beads.length > 1 ? Math.max(10, Math.hypot(at(1)[0] - at(0)[0], at(1)[1] - at(0)[1]) / 2 - beadR - 4) : HALO_BAND;
   // a∘b's raw result, under the halos it runs between.
   if (ringRawShown(G, 'ab') && comboLive(G) && !comboBOnly(G) && combo.k === null && combo.b !== null && G.els.indexOf(combo.b) !== -1){
-    var abRaw = G.mode === 'multiplicative' ? combo.a * combo.b : combo.a + combo.b, abQ = Math.floor(abRaw / G.n);
+    var abRaw = abGroup(G).mode === 'multiplicative' ? combo.a * combo.b : combo.a + combo.b, abQ = Math.floor(abRaw / G.n);
     rawReach.combo.push({ q: abQ, el: abRaw - abQ * G.n });
     if (abQ < ringWheelDepth || ringRawAlways) drawRawCombine(ring, G, place, m, box, beadR, { raw: abRaw, q: abQ, c: comboResult(G), font: ringWheelNumSize(G, m, box.R + beadR + 4, ringWheelRing(box.R), ringWheelDepth), mix: ringRawMix('ab') });
   }
@@ -7837,7 +7855,7 @@ function syncBarFormulas(){
 }
 // A minimized plot, as a task in the bar: the curve's, named by its
 // curve, and the polygon's, named by its N; a click opens it again.
-var isoPanePlotMin = false, isoPanePolyMin = false, isoPaneCayleyMin = false, isoPaneFlogMin = false, isoPaneSubMin = false;
+var isoPaneOpsMin = false, isoPanePlotMin = false, isoPanePolyMin = false, isoPaneCayleyMin = false, isoPaneFlogMin = false, isoPaneSubMin = false;
 // Locked iso mode, beside a pane, in the ring's own bar.
 function barSharedOn(){
   return !IS_ISOPANE && !IS_MOBILE && !!drawn && !isoPaneEl.hidden && isoLinked();
@@ -7902,6 +7920,12 @@ function barPlotTasks(i, G){
       tellPane({ ringhost: 'flogopen' });
     }));
   }
+  if (i === 0 ? opsTaskShown : isoPaneOpsMin){
+    tasks.push(barTask(translate('cyclicGroups.opsWinShow'), translate('cyclicGroups.opsWinShow'), 'ops', function(){
+      if (i === 0){ setOpsWin(true); return; }
+      tellPane({ ringhost: 'opsopen' });
+    }));
+  }
   if (i === 0 && combineTaskShown){
     var cshow = translate(combineTaskShown === 'ak' ? 'cyclicGroups.combineWinShowAk' : 'cyclicGroups.combineWinShowAb');
     tasks.push(barTask(cshow, cshow, 'combine', function(){ setCombineCard(combineCardBack[combineCardKind()]); }));
@@ -7944,6 +7968,10 @@ function barTask(title, label, kind, open){
   } else if (kind === 'combine'){
     icon.appendChild(svgEl('rect', { x: 1.5, y: 3, width: 9, height: 6, rx: 1.5 }));
     icon.appendChild(svgEl('path', { d: 'M3.5 6h5' }));
+  } else if (kind === 'ops'){
+    // The choice's grid of four.
+    icon.appendChild(svgEl('rect', { x: 1.5, y: 1.5, width: 9, height: 9, rx: 1.5 }));
+    icon.appendChild(svgEl('path', { d: 'M1.5 6h9M6 1.5v9' }));
   } else if (kind === 'sub'){
     // ⟨∈⟩: the subgroup an element generates.
     icon.appendChild(svgEl('path', { d: 'M2.6 2 1 6l1.6 4M9.4 2 11 6l-1.6 4' }));
@@ -9081,7 +9109,7 @@ if (bodyHasMo){
 // and in an isomorphism pane's ring (ringwin=1), and the rows some of them
 // share.
 var FS_PANELS = [
-  { key: 'ring', ids: ['group-controls', 'keep-top-row', 'arrange-field', 'gen-field', 'subgroup-options', 'ring-head', 'ring-wheel-host', 'ring-frost-host', 'ring-paths-host', 'ring-combo-host', 'ring-svg', 'lap-key', 'curve-plot', 'poly-plot', 'cayley-plot', 'dh-plot', 'dhc-plot', 'pizza-plot', 'fset-win-0', 'fset-win-1', 'flog-win', 'genexp-win', 'combine-win', 'expr-slot', 'spin-ruler', 'combine-key', 'akey-more', 'akey-more-top', 'legend-panel', 'legend-panel-pane', 'ring-bar', 'bar-formulas-l', 'bar-formulas-r', 'bar-shared', 'ring-corner', 'formula-level', 'rotate-ctl', 'ring-split', 'iso-pane', 'iso-add', 'iso-add-left', 'ring-exit'], rows: { 'group-controls': 'ctl', 'keep-top-row': 'ctl', 'gen-field': 'gen', 'subgroup-options': 'gen', 'split-btn': 'gen' } }
+  { key: 'ring', ids: ['group-controls', 'keep-top-row', 'arrange-field', 'gen-field', 'subgroup-options', 'ring-head', 'ring-wheel-host', 'ring-frost-host', 'ring-paths-host', 'ring-combo-host', 'ring-svg', 'lap-key', 'curve-plot', 'poly-plot', 'cayley-plot', 'dh-plot', 'dhc-plot', 'pizza-plot', 'fset-win-0', 'fset-win-1', 'flog-win', 'genexp-win', 'combine-win', 'ops-win', 'expr-slot', 'spin-ruler', 'combine-key', 'akey-more', 'akey-more-top', 'legend-panel', 'legend-panel-pane', 'ring-bar', 'bar-formulas-l', 'bar-formulas-r', 'bar-shared', 'ring-corner', 'formula-level', 'rotate-ctl', 'ring-split', 'iso-pane', 'iso-add', 'iso-add-left', 'ring-exit'], rows: { 'group-controls': 'ctl', 'keep-top-row': 'ctl', 'gen-field': 'gen', 'subgroup-options': 'gen', 'split-btn': 'gen' } }
 ];
 // Earlier versions kept a simulated desktop's windows under this key; nothing
 // reads it any more, so a visit clears it.
@@ -14843,6 +14871,10 @@ if (IS_RINGWIN){
       if (IS_ISOPANE){ openPolyPlot(); blinkLinked(polyPlotEl); }
       return;
     }
+    if (d.ringhost === 'opsopen'){
+      if (IS_ISOPANE) setOpsWin(true);
+      return;
+    }
     if (d.ringhost === 'flogopen'){
       if (IS_ISOPANE) openFlog();
       return;
@@ -15092,6 +15124,7 @@ function drawNecklace(G, paint){
   syncRingSpinBtns(G);
   syncRingBodyHas();
   syncLapKey(G);
+  syncOpsWin();
   syncFlogWin(G);
   drawCurvePlot(G);
   drawPolyPlot(G);
@@ -17656,7 +17689,7 @@ function syncRingOverlap(){
 var winHeld = null;
 // The subgroups list is one of them while it floats (sub-win), not under
 // the ring or on the page.
-function ringWins(){ return [curvePlotEl, polyPlotEl, cayleyEl, $('dh-plot'), $('dhc-plot'), $('pizza-plot'), $('fset-win-0'), $('fset-win-1'), $('flog-win'), $('combine-win'), $('genexp-win'), subgroupsPanelEl.classList.contains('sub-win') ? subgroupsPanelEl : null].filter(Boolean); }
+function ringWins(){ return [curvePlotEl, polyPlotEl, cayleyEl, $('dh-plot'), $('dhc-plot'), $('pizza-plot'), $('fset-win-0'), $('fset-win-1'), $('flog-win'), $('combine-win'), $('ops-win'), $('genexp-win'), subgroupsPanelEl.classList.contains('sub-win') ? subgroupsPanelEl : null].filter(Boolean); }
 // The floating windows take the settings window's look and feel wherever
 // they are (state.winRest, state.winHot: is-on-ring), the ones over the
 // ring's drawing marked (is-over-beads) for Prevent windows from solidifying
@@ -18566,6 +18599,7 @@ function syncGenerators(G){
   var out = state.genBeads && !state.noSub;
   $('combine-mode').classList.toggle('is-out', out);
   $('combine-mode-element').disabled = out;
+  $('combine-mode-times').disabled = out;
   $('combine-mode-scalar').disabled = out;
   $('combine-mode-power').disabled = out;
   var bk = G.pts ? 'cyclicGroups.genBeadsEc' : 'cyclicGroups.genBeads';
@@ -19318,9 +19352,10 @@ function comboKey(G){ return G.key; }
 function comboLive(G){ return combo.key === comboKey(G) && G.els.indexOf(combo.a) !== -1; }
 // b picked before a (a Cayley table's column head): b alone, waiting for a.
 // Hybrid mode: addition with the units marked, ℤ/nℤ's multiplication
-// worked on the same ring. Its Combine elements choice has three
-// buttons: a + b, ∑ (a added to itself k times, k·a) and ∏ (a multiplied
-// by itself k times, aᵏ mod n, state.combineMode 'power').
+// worked on the same ring. Its Combine elements choice has four
+// buttons: a + b, ∑ (a added to itself k times, k·a), a × b (mod n,
+// state.combineMode 'times') and ∏ (a multiplied by itself k times,
+// aᵏ mod n, state.combineMode 'power').
 function hybridOn(G){ return !!G && !G.pts && !state.ec && G.mode === 'additive' && state.unitHalos; }
 // The same, from the state alone, for the controls drawn before the ring.
 function hybridState(){ return !state.ec && state.mode === 'additive' && state.unitHalos; }
@@ -19328,15 +19363,20 @@ function hybridState(){ return !state.ec && state.mode === 'additive' && state.u
 function scalarMode(){ return state.combineMode === 'scalar' || state.combineMode === 'power'; }
 // ∏ in effect: in hybrid mode only; out of it ∏ waits as aᵏ.
 function powerOn(G){ return state.combineMode === 'power' && hybridOn(G); }
-function comboResult(G){ return G.combine(combo.a, combo.b); }
+// a × b in effect, in hybrid mode only; out of it it waits as a ∗ b.
+function timesOn(G){ return state.combineMode === 'times' && hybridOn(G); }
+// The group two elements are combined in: G itself, or, for a × b, ℤ/nℤ
+// under multiplication on the same elements.
+function abGroup(G){ return timesOn(G) ? powerGroup(G) : G; }
+function comboResult(G){ return abGroup(G).combine(combo.a, combo.b); }
 // The group the k-fold combination is taken in: G itself, or, for ∏,
 // ℤ/nℤ under multiplication on the same elements. A unit has its
 // multiplicative order and inverse; a non-unit none, its powers running
 // into a cycle not through 1 after tail[a] of them (period orders[a] −
 // tail[a]), so it takes no negative k.
 var powerGroups = new WeakMap();
-function kGroup(G){
-  if (!powerOn(G)) return G;
+function kGroup(G){ return powerOn(G) ? powerGroup(G) : G; }
+function powerGroup(G){
   var P = powerGroups.get(G);
   if (P) return P;
   var n = G.n, mul = function(x, y){ return (x * y) % n; };
@@ -19530,7 +19570,7 @@ function placeCombineCard(G, due){
   // its group's name writes it; in hybrid mode the operation picked, plain
   // a ∗ b until one is.
   var titleEl = $('combine-win-title');
-  var abOp = kind === 'ak' || (hybridOn(G) && !hybridAb(G)) ? null : G.pts ? 'ec' : G.mode === 'multiplicative' ? 'mul' : 'add';
+  var abOp = kind === 'ak' || (hybridOn(G) && !hybridAb(G)) ? null : G.pts ? 'ec' : abGroup(G).mode === 'multiplicative' ? 'mul' : 'add';
   var titleKey = getLang() + ' ' + kind + ' ' + abOp;
   if (titleEl.getAttribute('data-key') !== titleKey){
     titleEl.setAttribute('data-key', titleKey);
@@ -20005,7 +20045,7 @@ function polyGenOwn(G){ return !G.pts && G.mode === 'additive' ? 1 : G.generator
 function polyRotation(G){
   if (!comboLive(G)) return G.identity;
   if (combo.k !== null) return powerOn(G) ? combo.a : scalarOf(G, combo.a, combo.k);
-  return combo.b !== null && G.els.indexOf(combo.b) !== -1 ? G.combine(combo.a, combo.b) : combo.a;
+  return combo.b !== null && !timesOn(G) && G.els.indexOf(combo.b) !== -1 ? G.combine(combo.a, combo.b) : combo.a;
 }
 function polyDegrees(k, n){ return String(Math.round(k * 36000 / n) / 100); }
 var polyMinSent = null;
@@ -20022,7 +20062,10 @@ function drawPolyPlot(G){
   polyPlotSvgEl.setAttribute('aria-label', title);
   polyPlotSvgEl.replaceChildren();
   plotPolygon(G);
-  if (spawned) unstack(polyPlotEl, polyWin, lapKeyEl);
+  if (spawned){
+    unstack(polyPlotEl, polyWin, lapKeyEl);
+    unstack(polyPlotEl, polyWin, opsWinEl);
+  }
 }
 function plotPolygon(G){
   var n = G.order, svg = polyPlotSvgEl, C = CURVE_W / 2, R = 96, sgn = dirSign();
@@ -20050,9 +20093,9 @@ function plotPolygon(G){
   // -3 - 3 in ℤ/12); only a half turn of their own (or none) leaves it to
   // the preferred way (see prefSign).
   var wayOf = function(k){ k = (k % n + n) % n; return !k || 2 * k === n ? 0 : 2 * k < n ? 1 : -1; };
-  // ∏ turns nothing: the polygon shows a alone, as before b.
+  // ∏ and a × b turn nothing: the polygon shows a alone, as before b.
   var pk = combo.k !== null && !powerOn(G);
-  var by = pk ? [combo.k < 0 ? G.inv[combo.a] : combo.a] : [combo.a, combo.k === null ? combo.b : null];
+  var by = pk ? [combo.k < 0 ? G.inv[combo.a] : combo.a] : [combo.a, combo.k === null && !timesOn(G) ? combo.b : null];
   var way = [log[rot]].concat(by.filter(function(x){ return x !== null && G.els.indexOf(x) !== -1; }).map(function(x){ return log[x]; }))
     .map(wayOf).filter(Boolean)[0] || prefSign() * dirSign();
   var toward = function(k){ k = (k % n + n) % n; return way < 0 && k ? k - n : k; };
@@ -20067,7 +20110,7 @@ function plotPolygon(G){
     }
   } else if (live && !pk){
     turns.push({ from: 0, by: toward(log[combo.a]), cls: 'is-a' });
-    if (combo.k === null && combo.b !== null && G.els.indexOf(combo.b) !== -1) turns.push({ from: log[combo.a], by: toward(log[combo.b]), cls: 'is-b' });
+    if (combo.k === null && combo.b !== null && !timesOn(G) && G.els.indexOf(combo.b) !== -1) turns.push({ from: log[combo.a], by: toward(log[combo.b]), cls: 'is-b' });
   }
   turns = turns.filter(function(t){ return t.by % n; });
   turns.forEach(function(t, i){
@@ -20138,7 +20181,7 @@ function plotPolygon(G){
     var kk = combo.k, i0 = log[combo.a], t0 = log[rot];
     var expr = ecMult(G) || (!G.pts && G.mode === 'additive') ? signed(kk) + '·' + baseText(G, combo.a) : baseText(G, combo.a) + superscript(signed(kk));
     translateInto(polyNoteEl, 'cyclicGroups.polyNoteScalar', { expr: expr, c: elText(G, rot), i: i0, k: signed(kk), t: t0, n: n });
-  } else if (combo.k === null && combo.b !== null && G.els.indexOf(combo.b) !== -1){
+  } else if (combo.k === null && combo.b !== null && !timesOn(G) && G.els.indexOf(combo.b) !== -1){
     translateInto(polyNoteEl, 'cyclicGroups.polyNoteSum', { a: elText(G, combo.a), op: op, b: elText(G, combo.b), c: elText(G, rot), i: log[combo.a], j: log[combo.b], k: log[rot], n: n });
   } else translateInto(polyNoteEl, 'cyclicGroups.polyNoteOne', { a: elText(G, combo.a), i: log[combo.a], n: n, deg: polyDegrees(log[combo.a], n) });
 }
@@ -22298,6 +22341,7 @@ function drawCayley(G){
   if (spawned){
     unstack(cayleyEl, cayleyWin, curvePlotEl);
     unstack(cayleyEl, cayleyWin, polyPlotEl);
+    unstack(cayleyEl, cayleyWin, opsWinEl);
     if (subgroupsPanelEl.classList.contains('sub-win')) unstack(cayleyEl, cayleyWin, subgroupsPanelEl);
   }
   // Kept in the ring's half, which a pane opening beside it narrows; a
@@ -22399,9 +22443,9 @@ function cayleyPicks(G){
   if (comboBOnly(G)) return { a: null, b: combo.b };
   if (!comboLive(G)) return null;
   var a = combo.a;
-  // ∏ is not in the addition table: a alone lights there.
+  // ∏ and a × b are not in the addition table: a alone lights there.
   if (combo.k !== null) return { a: a, b: powerOn(G) ? null : scalarOf(G, a, combo.k - 1) };
-  return { a: a, b: combo.b !== null && G.els.indexOf(combo.b) !== -1 ? combo.b : null };
+  return { a: a, b: combo.b !== null && !timesOn(G) && G.els.indexOf(combo.b) !== -1 ? combo.b : null };
 }
 function lightCayley(G){
   cayleyLit.forEach(function(el){ el.classList.remove('is-a', 'is-b', 'is-a-row', 'is-b-col', 'is-sum'); });
@@ -23533,6 +23577,42 @@ curveWin.maxable = true;
 // Laps of the path, the one ring's key to both while they are locked, can
 // be dragged over the pane as well.
 var lapKeyWin = plotWindow(lapKeyEl, null, true);
+// Hybrid mode's Combine elements choice in a window of its own: a + b, ∑,
+// a × b and ∏, with k and its buttons under them. It cannot be closed, only
+// minimized into the bottom bar; locked, the one ring's choice for both, it
+// can be dragged over the pane as well. Out of hybrid mode, and on a phone,
+// the choice is in the Arrangement row.
+var opsWinEl = $('ops-win'), opsWin = plotWindow(opsWinEl, null, true);
+var opsWinOpen = true, opsTaskShown = false;
+function syncOpsWin(){
+  // Called before the lines above have run, it waits for the first render.
+  if (!opsWin) return;
+  var inWin = hybridState() && !IS_MOBILE && !IS_PREVIEW, box = $('combine-mode');
+  if (inWin !== opsWinEl.contains(box)){
+    box.style.left = box.style.top = '';
+    if (inWin) opsWinEl.appendChild(box);
+    else document.querySelector('#arrange-field .arrange-controls').prepend(box);
+  }
+  var on = inWin && !box.hidden, spawned = opsWinEl.hidden && on && opsWinOpen;
+  opsWinEl.hidden = !on || !opsWinOpen;
+  if (drawn && (on && !opsWinOpen) !== opsTaskShown){
+    opsTaskShown = on && !opsWinOpen;
+    if (IS_ISOPANE) tellHost({ isopane: 'opsmin', min: opsTaskShown });
+    else syncBarFormulas();
+  }
+  if (!spawned) return;
+  opsWin.place(opsWin.at.x, opsWin.at.y);
+  ringWins().concat([lapKeyEl]).forEach(function(w){ if (w !== opsWinEl) unstack(opsWinEl, opsWin, w); });
+}
+function setOpsWin(open){
+  opsWinOpen = open;
+  syncOpsWin();
+  if (drawn) mirrorToUrl(drawn.G);
+  if (open){ blinkLinked(opsWinEl); return; }
+  var task = $('bar-formulas-l').querySelector('.bar-task.is-ops');
+  if (task) task.focus();
+}
+$('ops-win-min').addEventListener('click', function(){ setOpsWin(false); });
 // The subgroups list's window: free in width and height, and still while
 // the list is under the ring or on the page; no wider than its widest line
 // unwrapped (head, controls or a row), and no taller than its list with
@@ -23612,7 +23692,7 @@ function tellPlotsOver(){
   var body = curvePlotEl.closest('.fs-win-body');
   if (!body) return;
   var line = boxOf(body).bottom - (parseFloat(getComputedStyle(body).paddingBottom) || 0), rects = [];
-  [curvePlotEl, polyPlotEl, cayleyEl, dhPlotEl, dhcPlotEl, lapKeyEl].forEach(function(el){
+  [curvePlotEl, polyPlotEl, cayleyEl, dhPlotEl, dhcPlotEl, lapKeyEl, opsWinEl].forEach(function(el){
     if (el.hidden || el.closest('.fs-win-body') !== body) return;
     var r = boxOf(el), left = r.left;
     // The docked table's bar, in the gap at its left, is kept clear with it.
@@ -23676,7 +23756,7 @@ if (IS_ISOPANE && !IS_MOBILE && window.MutationObserver){
 }
 if (IS_ISOPANE && !IS_MOBILE && window.MutationObserver){
   var plotsOverMo = new MutationObserver(tellPlotsOver);
-  [curvePlotEl, polyPlotEl, cayleyEl, dhPlotEl, dhcPlotEl, lapKeyEl].forEach(function(el){ plotsOverMo.observe(el, { attributes: true, attributeFilter: ['hidden', 'style', 'class'] }); });
+  [curvePlotEl, polyPlotEl, cayleyEl, dhPlotEl, dhcPlotEl, lapKeyEl, opsWinEl].forEach(function(el){ plotsOverMo.observe(el, { attributes: true, attributeFilter: ['hidden', 'style', 'class'] }); });
   window.addEventListener('resize', tellPlotsOver);
 }
 var plotMinSent = null;
@@ -23746,7 +23826,7 @@ function combinePick(x){
     combo = { a: null, b: null, k: null, key: null };
     // With the result gone, so is keeping it on top.
     setTopResult(false);
-  } else if (comboBOnly(drawn.G) && state.combineMode === 'element'){
+  } else if (comboBOnly(drawn.G) && !scalarMode()){
     combo.a = x;
   } else if (combo.a === null || combo.b !== null || combo.key !== comboKey(drawn.G)){
     combo = { a: x, b: null, k: null, key: comboKey(drawn.G) };
@@ -23798,9 +23878,9 @@ function tellCombine(){
   var k = function(x){ return x === null ? -1 : powers.indexOf(x); };
   var a = k(combo.a), b = k(combo.b);
   if (combo.a === null ? b < 0 : a < 0 || (combo.b !== null && b < 0)) a = b = -1;
-  // ∏ is ℤ/nℤ's multiplication, which no isomorphism of the additive
+  // ∏ and a × b are ℤ/nℤ's multiplication, which no isomorphism of the additive
   // group carries: the other ring lets go of its picks.
-  if (drawn && combo.k !== null && powerOn(drawn.G)) a = b = -1;
+  if (drawn && (combo.k !== null ? powerOn(drawn.G) : combo.b !== null && timesOn(drawn.G))) a = b = -1;
   isoTell({ iso: 'combine', a: a, b: b, k: a < 0 ? null : combo.k });
 }
 // A pick the other ring told: its images here (a of -1 clears).
@@ -23841,7 +23921,7 @@ function combineExtraLines(G){
     var kind = curveSumKind(G, combo.a, combo.b);
     return ex + ({ vertical: 1, chord: 3, stuck: 3, split: 2 }[kind] || 0);
   }
-  return ((G.cyclic && exprBy(G) !== null) || (combo.k !== null && comboLive(G)) ? 1 : 0) + unfoldLines(G);
+  return ((G.cyclic && exprBy(G) !== null && !timesOn(G)) || (combo.k !== null && comboLive(G)) ? 1 : 0) + unfoldLines(G);
 }
 // The lines the ring's view makes room for under it: aᵏ's hang below the
 // view as it was before a was picked, so picking a never shrinks the ring.
@@ -23857,7 +23937,7 @@ function combineViewLines(G){
 // Right-clicking the line switches them: Keep general, on until switched
 // off. A curve's group has the powers alone.
 function unfoldShown(G){
-  return !G.pts && comboLive(G) && (combo.k !== null || combo.b !== null) && exprBy(G) !== null && !sqmOn(G) && !(combo.k !== null && powerOn(G));
+  return !G.pts && comboLive(G) && (combo.k !== null || combo.b !== null) && exprBy(G) !== null && !sqmOn(G) && !(combo.k !== null && powerOn(G)) && !timesOn(G);
 }
 function combineGeneral(G){ return unfoldShown(G) && state.combineGen; }
 // The ∏ or ∑ version, the one with the big operator's limits under it.
@@ -23869,7 +23949,7 @@ function foldShown(G){ return unfoldShown(G) && !combineGeneral(G); }
 var POWERS_FORMS = ['prod', 'sum', 'general'];
 function powersForm(G){
   if (!G || !comboLive(G) || (combo.k === null && combo.b === null) || exprBy(G) === null) return null;
-  if (combo.k !== null && powerOn(G)) return null;
+  if ((combo.k !== null && powerOn(G)) || timesOn(G)) return null;
   return !foldShown(G) ? 'general' : G.mode === 'multiplicative' ? 'prod' : 'sum';
 }
 var isoPanePowers = null, powersFormSent;
@@ -24289,7 +24369,8 @@ function drawCombineLine(G, y){
     return;
   }
   combineFresh = reuse ? [] : null;
-  var g = exprBy(G), two = g !== null;
+  // a × b has no powers line: the elements are powers of g under +.
+  var g = exprBy(G), two = g !== null && !timesOn(G);
   var log = two ? exprLog(G, g) : null;
   // In the signed form elements and exponents are written nearest 0 (E,
   // X), a negative base or right operand in brackets (B, R), and plain
@@ -24298,7 +24379,7 @@ function drawCombineLine(G, y){
   var V = function(x){ return balEl(G, x); }, X = function(k){ return balExp(G, k); };
   var R = function(v){ return v < 0 ? '(' + signed(v) + ')' : String(v); };
   var pow = function(k){ return B(g) + supSigned(k); };
-  var op = G.mode === 'multiplicative' ? '×' : '+', mod = '(% ' + G.n + ')';
+  var op = abGroup(G).mode === 'multiplicative' ? '×' : '+', mod = '(% ' + G.n + ')';
   // A cell is [role, text] (the role colours it; null: plain), or a list
   // of them set together.
   var rows, tipAt = null, tipTo = null, tip = null, free = false, switchRow = -1, fold = null;
@@ -24450,8 +24531,8 @@ function drawCombineLine(G, y){
     rows = [fold || r];
     switchRow = unfoldShown(G) ? 0 : -1;
   } else {
-    var a = combo.a, b = combo.b, c = G.combine(a, b);
-    var raw = G.mode === 'multiplicative' ? V(a) * V(b) : V(a) + V(b);
+    var a = combo.a, b = combo.b, c = comboResult(G);
+    var raw = abGroup(G).mode === 'multiplicative' ? V(a) * V(b) : V(a) + V(b);
     // The plain line ends at c once, its raw value first only while that
     // still needs reducing; under g's line, c sits in the last column.
     var r0 = [['a', E(a)], [null, '∗'], ['b', R(V(b))], [null, '≡'], ['a', E(a)], [null, op], ['b', R(V(b))], [null, '≡']];
@@ -24653,7 +24734,7 @@ document.addEventListener('keydown', function(e){
 // holding ring's mode, which shows the switch for both.
 var combineKEl = $('combine-k');
 var combineModeEl = $('combine-mode');
-var combineModeBtns = { element: $('combine-mode-element'), scalar: $('combine-mode-scalar'), power: $('combine-mode-power') };
+var combineModeBtns = { element: $('combine-mode-element'), scalar: $('combine-mode-scalar'), times: $('combine-mode-times'), power: $('combine-mode-power') };
 // Hybrid mode's ∑ and ∏ buttons: the big operators, drawn.
 function sumPowIcon(prod){
   var icon = svgEl('svg', { 'class': 'combine-op-icon', viewBox: '0 0 12 12', 'aria-hidden': 'true', focusable: 'false' });
@@ -24679,8 +24760,8 @@ function elementTap(x){
 }
 // Called from syncControls, which may run before the lines above have.
 function syncCombineMode(){
-  var scalar = scalarMode(), el = $('combine-mode-element'), sc = $('combine-mode-scalar'), pw = $('combine-mode-power'), k = $('combine-k');
-  var hybrid = hybridState(), power = hybrid && state.combineMode === 'power';
+  var scalar = scalarMode(), el = $('combine-mode-element'), sc = $('combine-mode-scalar'), tm = $('combine-mode-times'), pw = $('combine-mode-power'), k = $('combine-k');
+  var hybrid = hybridState(), power = hybrid && state.combineMode === 'power', times = hybrid && state.combineMode === 'times';
   var box = $('combine-mode'), name = box.querySelector('.combine-mode-name'), key = 'cyclicGroups.' + (scalar ? 'combineModeLabelScalar' : 'combineModeLabel');
   // Locked, the pane combines as the ring holding it does, the switch on
   // the line between them; let go, each ring has its own.
@@ -24690,12 +24771,14 @@ function syncCombineMode(){
   box.setAttribute('data-i18n-aria-label', key);
   setTextData(name, translate(key));
   box.setAttribute('aria-label', translate(key));
-  // In hybrid mode a + b, ∑ and ∏; otherwise a ∗ b and aᵏ (∏ waiting as aᵏ).
+  // In hybrid mode a + b, ∑, a × b and ∏; otherwise a ∗ b and aᵏ (a × b
+  // waiting as a ∗ b, ∏ as aᵏ).
   setTextData(el, hybrid ? 'a + b' : 'a ∗ b');
   if (hybrid && !sc.querySelector('svg')) sc.replaceChildren(sumPowIcon(false));
   if (!hybrid) setTextData(sc, 'aᵏ');
   if (!pw.firstChild) pw.appendChild(sumPowIcon(true));
-  pw.hidden = !hybrid;
+  setTextData(tm, 'a × b');
+  tm.hidden = pw.hidden = !hybrid;
   box.classList.toggle('is-hybrid', hybrid);
   var tk = function(btn, key){
     if (btn.getAttribute('data-i18n-title') === key) return;
@@ -24706,7 +24789,8 @@ function syncCombineMode(){
   };
   tk(el, hybrid ? 'cyclicGroups.combineModeAdd' : 'cyclicGroups.combineModeElement');
   tk(sc, hybrid ? 'cyclicGroups.combineModeSum' : 'cyclicGroups.combineModeScalar');
-  el.setAttribute('aria-pressed', String(!scalar));
+  el.setAttribute('aria-pressed', String(!scalar && !times));
+  tm.setAttribute('aria-pressed', String(times));
   sc.setAttribute('aria-pressed', String(scalar && !power));
   pw.setAttribute('aria-pressed', String(power));
   k.parentNode.hidden = !scalar;
@@ -24716,6 +24800,7 @@ function syncCombineMode(){
   // With slow arrows a typed k waits for Enter, so the field keeps it.
   if (document.activeElement !== k || (!state.combineSlow && parseInt(k.value.trim(), 10) !== state.combineK)) k.value = String(state.combineK);
   syncCombineKMod(drawn && drawn.G);
+  syncOpsWin();
 }
 // k at or past the group's cardinality |G| combines like k mod |G| (every
 // element's order divides |G|), so ≡ k mod |G| shows beside the field.
@@ -24774,7 +24859,8 @@ function setCombineMode(mode){
       combo.k = null;
       redrawRing();
       tellCombine();
-    }
+    // From a + b to a × b or back, the same two elements combined anew.
+    } else if (combo.b !== null) comboPicked();
   }
   mirrorToUrl(drawn && drawn.G);
 }
@@ -24790,6 +24876,7 @@ function setCombineK(k){
   mirrorToUrl(drawn && drawn.G);
 }
 combineModeBtns.element.addEventListener('click', function(){ setCombineMode('element'); });
+combineModeBtns.times.addEventListener('click', function(){ setCombineMode('times'); });
 combineModeBtns.power.addEventListener('click', function(){ setCombineMode('power'); });
 
 // Slow arrows (state.combineSlow, the Arrows choice in the aᵏ button's
@@ -24847,7 +24934,7 @@ function watchSlowStop(){
     // Hidden with focus on it, the focus goes back to the choice it sits by.
     var had = document.activeElement === combineStopEl;
     combineStopEl.hidden = true;
-    if (had) combineModeBtns[state.combineMode === 'power' && hybridState() ? 'power' : scalarMode() ? 'scalar' : 'element'].focus();
+    if (had) combineModeBtns[state.combineMode === 'power' && hybridState() ? 'power' : scalarMode() ? 'scalar' : state.combineMode === 'times' && hybridState() ? 'times' : 'element'].focus();
   });
 }
 // Pressed, the arrows stop: aᵏ at the k it has reached, its arrow being
@@ -25224,7 +25311,7 @@ function setCombineSlow(on){
 // drawn behind it, and a's and b's heads vanish at the cell and drop onto
 // their lines' middles.
 var abAnim = null, abLive = null;
-function abSlowOn(){ return state.combineSlowAb && state.combineMode === 'element'; }
+function abSlowOn(){ return state.combineSlowAb && !scalarMode(); }
 function abSlowStart(){
   var G = drawn && drawn.G;
   abAnim = abLive = null;
@@ -25285,8 +25372,8 @@ function setCombineSlowAb(on){
   postIsoShared(false);
   mirrorToUrl(drawn && drawn.G);
 }
-// Right-clicking the a ∗ b button: its arrows drawn at once, or slowly.
-combineModeBtns.element.addEventListener('contextmenu', function(e){
+// Right-clicking the a ∗ b button (a + b in hybrid mode) or a × b: its arrows drawn at once, or slowly.
+[combineModeBtns.element, combineModeBtns.times].forEach(function(btn){ btn.addEventListener('contextmenu', function(e){
   e.preventDefault();
   if (IS_MOBILE || combineModeEl.classList.contains('is-out')) return;
   var head = document.createElement('p');
@@ -25300,7 +25387,7 @@ combineModeBtns.element.addEventListener('contextmenu', function(e){
   })));
   if (fsetCtxEl.hidden) fsetCtxReturn = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
   showCtxAt(fsetCtxEl, ptX(e), ptY(e));
-});
+}); });
 function comboKOn(){ return !!drawn && comboLive(drawn.G) && combo.k !== null; }
 function stepComboK(by){ setCombineK(state.combineK + by); }
 
@@ -25411,12 +25498,12 @@ function applyBeadK(x, k, fromPair){
   if (!drawn) return;
   if (k === 2 && fromPair){
     state.combineK = 2;
-    state.combineMode = 'element';
+    if (scalarMode()) state.combineMode = 'element';
     syncCombineMode();
     if (!(comboLive(drawn.G) && combo.a === x && combo.b === x)){ combinePick(null); combinePick(x); combinePick(x); }
   } else {
     state.combineK = Math.max(-COMBO_K_MAX, Math.min(COMBO_K_MAX, k));
-    if (!scalarMode()) state.combineMode = 'scalar';
+    if (!scalarMode()) state.combineMode = state.combineMode === 'times' && hybridState() ? 'power' : 'scalar';
     syncCombineMode();
     combineScalar(state.combineK, x);
   }
@@ -28526,6 +28613,7 @@ function loadIsoFrame(){
   if (isoPaneFrame) isoPaneFrame.remove();
   clearTimeout(paneSwapWait);
   paneSwapWait = null;
+  isoPaneOpsMin = false;
   isoPanePlotMin = false;
   isoPanePolyMin = false;
   isoPaneCayleyMin = false;
@@ -28605,7 +28693,7 @@ function ctlUnderNow(){
   els.forEach(function(el){
     if (!el) return;
     var b = boxOf(el), s = el.offsetWidth ? b.width / el.offsetWidth : 1;
-    var cut = b.width ? wins.map(function(w){ return [Math.max(w[0], b.left), Math.max(w[1], b.top), Math.min(w[2], b.right), Math.min(w[3], b.bottom)]; }).filter(function(c){ return c[2] > c[0] && c[3] > c[1]; }) : [];
+    var cut = b.width && !el.closest('.ops-win') ? wins.map(function(w){ return [Math.max(w[0], b.left), Math.max(w[1], b.top), Math.min(w[2], b.right), Math.min(w[3], b.bottom)]; }).filter(function(c){ return c[2] > c[0] && c[3] > c[1]; }) : [];
     if (!cut.length){ el.style.removeProperty('clip-path'); return; }
     // The holes made disjoint (the grid their edges make, cell by cell),
     // so the even-odd rule leaves every one of them open.
@@ -28768,6 +28856,7 @@ function closeIsoPane(){
   isoPaneEl.hidden = true; syncRingBodyHas();
   isoAskEl.hidden = true;
   isoPaneKey = null;
+  isoPaneOpsMin = false;
   isoPanePlotMin = false;
   isoPanePolyMin = false;
   isoPaneCayleyMin = false;
@@ -30012,7 +30101,7 @@ function applyIsoShared(d){
   if (flag(d.lagrangeOff)) state.lagrangeOff = d.lagrangeOff;
   // Let go, the pane keeps its own way of combining (its own switch).
   if (!paneUnlinked()){
-    if (d.combineMode === 'element' || d.combineMode === 'scalar' || d.combineMode === 'power') state.combineMode = d.combineMode;
+    if (d.combineMode === 'element' || d.combineMode === 'scalar' || d.combineMode === 'times' || d.combineMode === 'power') state.combineMode = d.combineMode;
     if (Number.isInteger(d.combineK) && Math.abs(d.combineK) <= COMBO_K_MAX) state.combineK = d.combineK;
     if (typeof d.combineSqm === 'boolean') state.combineSqm = d.combineSqm;
     if (d.combineSqmWay === 'ltr' || d.combineSqmWay === 'rtl') state.combineSqmWay = d.combineSqmWay;
@@ -31018,6 +31107,9 @@ window.addEventListener('message', function(e){
   } else if (d.isopane === 'polymin'){
     isoPanePolyMin = d.min === true;
     syncBarFormulas();
+  } else if (d.isopane === 'opsmin'){
+    isoPaneOpsMin = d.min === true;
+    syncBarFormulas();
   } else if (d.isopane === 'flogmin'){
     isoPaneFlogMin = d.min === true;
     syncBarFormulas();
@@ -31475,6 +31567,7 @@ function stateQuery(){
   if (state.realPlot) q.set('realplot', '1'); else q.delete('realplot');
   if (state.plotDock) q.set('plotdock', '1'); else q.delete('plotdock');
   if (state.plotHalos === 'ab') q.set('plothalos', 'ab'); else q.delete('plothalos');
+  if (!opsWinOpen) q.set('opswin', '0'); else q.delete('opswin');
   if (polyOpen) q.set('polygon', '1'); else q.delete('polygon');
   if (cayleyOpen) q.set('cayley', '1'); else q.delete('cayley');
   if (state.cayleyDock) q.set('cayleydock', '1'); else q.delete('cayleydock');
@@ -31724,7 +31817,7 @@ function stateQuery(){
   if (state.rot) q.set('rot', String(state.rot));
   else q.delete('rot');
   if (scalarMode()){ q.set('combine', state.combineMode); q.set('combinek', String(state.combineK)); }
-  else { q.delete('combine'); q.delete('combinek'); }
+  else { if (state.combineMode === 'times') q.set('combine', 'times'); else q.delete('combine'); q.delete('combinek'); }
   if (state.combineSqm) q.set('combinesqm', '1');
   else q.delete('combinesqm');
   if (state.combineSqmWay === 'rtl') q.set('combinesqmway', 'rtl');
@@ -34030,7 +34123,7 @@ if (isoCombineEl) isoCombineEl.addEventListener('contextmenu', function(e){
 function syncIsoCombine(){
   if (IS_ISOPANE || !isoCombineEl) return;
   var G = drawn && drawn.G, sent = '';
-  if (G && isoLinked() && state.combineMode === 'element' && comboLive(G) && combo.b !== null && combo.k === null){
+  if (G && isoLinked() && !scalarMode() && !timesOn(G) && comboLive(G) && combo.b !== null && combo.k === null){
     var H = isoPaneGroup(), phi = isoImage(G), a = combo.a, b = combo.b, c = G.combine(a, b);
     var sides = [['a', a], ['b', b], ['c', c]].map(function(r){
       var y = phi(r[1]);
@@ -34125,26 +34218,21 @@ function keepLockClear(){
   } catch (e) { /* a pane out of reach: this ring's rows alone */ }
   var top = Math.max(mid - total / 2, rowsEnd + SHARED_BTN_GAP);
   // The combination's switch, locked, heads the column, right under the
-  // rows, k opening downwards under its two choices; the padlock and the
-  // rest keep under it.
-  if (onLine(combineModeEl)){
-    var hr = boxOf(combineModeEl.offsetParent), headH = boxOf(combineModeEl).height;
-    combineModeEl.style.left = num(p.left - hr.left) + 'px';
-    combineModeEl.style.top = num(rowsEnd + SHARED_BTN_GAP + headH / 2 - hr.top) + 'px';
-    var under = rowsEnd + SHARED_BTN_GAP + headH;
-    // The combination worked in both groups, under the switch.
-    if (onLine(combinedEl)){
-      var cr = boxOf(combinedEl.offsetParent), ch = boxOf(combinedEl).height;
-      combinedEl.style.left = num(p.left - cr.left) + 'px';
-      combinedEl.style.top = num(under + SHARED_BTN_GAP + ch / 2 - cr.top) + 'px';
-      under += SHARED_BTN_GAP + ch;
-    }
-    top = Math.max(top, under + (lockH ? LOCK_CLEAR_GAP : SHARED_BTN_GAP));
-  }
+  // rows, k opening downwards under its two choices (in hybrid mode it is
+  // in its own window); under it the combination worked in both groups;
+  // the padlock and the rest keep under them.
+  var under = rowsEnd;
+  [combineModeEl, combinedEl].filter(onLine).forEach(function(el){
+    var r = boxOf(el.offsetParent), h = boxOf(el).height;
+    el.style.left = num(p.left - r.left) + 'px';
+    el.style.top = num(under + SHARED_BTN_GAP + h / 2 - r.top) + 'px';
+    under += SHARED_BTN_GAP + h;
+  });
+  if (under > rowsEnd) top = Math.max(top, under + (lockH ? LOCK_CLEAR_GAP : SHARED_BTN_GAP));
   // The swap's arrows ring the line under the rows and the switch; the
   // padlock and the rest keep under them.
   if (!isoSwapEl.hidden){
-    var swapH = isoSwapEl.offsetHeight, swapAt = (onLine(combineModeEl) ? under : rowsEnd) + SHARED_BTN_GAP;
+    var swapH = isoSwapEl.offsetHeight, swapAt = under + SHARED_BTN_GAP;
     isoSwapEl.style.top = num(swapAt + swapH / 2 - p.top) + 'px';
     top = Math.max(top, swapAt + swapH + (lockH ? LOCK_CLEAR_GAP : SHARED_BTN_GAP));
   }
@@ -35087,7 +35175,7 @@ function loadState(query, link){
   state.prefDir = query.get('prefdir') === 'ccw' || query.get('prefdir') === 'cw' ? query.get('prefdir') : readPrefDir();
   state.enterInverse = query.get('enterinv') !== '0';
   state.subPowers = query.get('subpowers') !== '0';
-  state.combineMode = query.get('combine') === 'scalar' || query.get('combine') === 'power' ? query.get('combine') : 'element';
+  state.combineMode = ['scalar', 'times', 'power'].indexOf(query.get('combine')) !== -1 ? query.get('combine') : 'element';
   var ck = intOrNull(query.get('combinek'));
   state.combineK = ck !== null && Math.abs(ck) <= COMBO_K_MAX ? ck : 2;
   state.combineSqm = query.get('combinesqm') === '1';
@@ -35182,6 +35270,7 @@ function loadState(query, link){
   state.realPlot = query.get('realplot') === '1';
   state.plotDock = query.get('plotdock') === '1';
   state.plotHalos = query.get('plothalos') === 'ab' ? 'ab' : 'path';
+  opsWinOpen = query.get('opswin') !== '0';
   polyOpen = query.get('polygon') === '1';
   cayleyOpen = query.get('cayley') === '1';
   state.cayleyDock = query.get('cayleydock') === '1';
