@@ -5549,8 +5549,8 @@ function mPoint(P){
 // A curve's point x written Natural, its own first power as on its bead
 // (natPow), unless the exponents are turned off there.
 function natOne(G){ return state.subPad ? '1'.padStart(String(expMax(G)).length, '0') : '1'; }
-function natPointM(G, x){ return state.natExpOff ? mPoint(G.pts[x]) : mEl('msup', [mPoint(G.pts[x]), mn(natOne(G))]); }
-function natPointP(G, x){ return state.natExpOff ? elText(G, x) : elText(G, x) + superscript(natOne(G)); }
+function natPointM(G, x){ return natExpOffIn(G) ? mPoint(G.pts[x]) : mEl('msup', [mPoint(G.pts[x]), mn(natOne(G))]); }
+function natPointP(G, x){ return natExpOffIn(G) ? elText(G, x) : elText(G, x) + superscript(natOne(G)); }
 function plainPoint(P){ return P ? '(' + pointCoords(P).map(function(v){ return coordText(P.p, v); }).join(P.proj ? ' : ' : ', ') + ')' : '𝒪'; }
 // The group shown: the curve's in the elliptic curve mode, ℤ/nℤ's otherwise.
 function currentGroup(){ return state.ec ? buildCurveGroup(state.ecP, state.ecA, state.ecB) : buildGroup(state.mode, state.n); }
@@ -6001,8 +6001,11 @@ function padBase(G, g){
   if (G.pts) return elText(G, g, true);
   return padNum(balEl(G, g), elMaxBoth(G));
 }
+// A group that is not cyclic writes no exponents, so Natural's ¹ neither
+// (its ℕ¹ button is hidden there).
+function natExpOffIn(G){ return state.natExpOff || !!G && !G.cyclic; }
 function natPow(s, G){
-  if (state.natExpOff) return s;
+  if (natExpOffIn(G)) return s;
   var e = state.subPad && G ? '1'.padStart(String(expMax(G)).length, '0') : '1';
   return s + superscript(e);
 }
@@ -26620,7 +26623,10 @@ function subExpWidth(G){ return state.subPad || state.subAlign ? String(expMaxBo
 // How the rows write their numbers: as the number, padded or aligned to
 // width, or as a power of base, its exponent padded or aligned to expWidth.
 function subFormat(base, log, width, expWidth, G, natOff){
-  if (natOff === undefined) natOff = state.natExpOff;
+  // The caller's own choice kept apart for the reveal, which, left to the
+  // state, reads the On hover slider's ℕ¹ (asReveal), not the shown one.
+  var natOffGiven = natOff;
+  if (natOff === undefined) natOff = natExpOffIn(G);
   // Signed, a number's zeros pad its digits after the sign, which keeps
   // one place of the width.
   var sg = signRoomEl(G) ? 1 : 0, sgExp = signRoomExp(G) ? 1 : 0;
@@ -26661,7 +26667,7 @@ function subFormat(base, log, width, expWidth, G, natOff){
   f.r = function(x, on){
     var to = revealTo(G), from = log ? base : null;
     if (!(on === undefined ? subRevealOn() : on) || (from === to && !revealSignsDiffer(G))) return f.m(x);
-    var e = mrow(f.m(x)), n = mrow(asReveal(function(){ return subFormat(to, to === null ? null : revealLog(G, to), width, expWidth, G, natOff).m(x); })), both = mrow.apply(null, revealForms(e, n));
+    var e = mrow(f.m(x)), n = mrow(asReveal(function(){ return subFormat(to, to === null ? null : revealLog(G, to), width, expWidth, G, natOffGiven).m(x); })), both = mrow.apply(null, revealForms(e, n));
     both.setAttribute('data-g', from === null ? '' : String(from));
     both.setAttribute('data-to', to === null ? '' : String(to));
     both.setAttribute('data-el', String(x));
