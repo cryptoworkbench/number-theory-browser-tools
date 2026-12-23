@@ -800,7 +800,7 @@
      controls, moved into one body that fills the frame, with no background
      so the holding page's surface shows through. */
   :root.is-ringwin, :root.is-ringwin body{ height:100%; margin:0; overflow:hidden; min-height:0; background:transparent; }
-  :root.is-ringwin body > :not(.app, .title-tip, .id-tip, .export-win, .reduce-sure), :root.is-ringwin .app > :not(.layout), :root.is-ringwin .side,
+  :root.is-ringwin body > :not(.app, .title-tip, .id-tip, .export-win, .reduce-sure, .about-ctx), :root.is-ringwin .app > :not(.layout), :root.is-ringwin .side,
   :root.is-ringwin .stage > :not(.diagram-frame), :root.is-ringwin .diagram-frame > :not(.ringwin-body){ display:none !important; }
   /* The tip of a title (the subgroup row's ∈ and the rest) is the body's
      own child, and shows in a frame as on the page, as does E's (id-tip). */
@@ -1918,6 +1918,10 @@
   .reduce-sure-row{ display:flex; align-items:center; gap:10px; }
   /* Wide enough for its question's first line to reach "structure:". */
   .reduce-sure .reduce-ask-text{ max-width:32em; }
+  /* The right-click menu's About (openAbout), on the reels' ground. */
+  .ring-ctx.about-ctx{ min-width:140px; }
+  .about .ec-reels-card{ box-sizing:border-box; max-width:min(520px, calc(100% - 32px)); }
+  .about-text{ margin:0; font-size:1rem; line-height:1.55; color:var(--text); }
   /* Ctrl + M: a number to reduce, on the reels' ground (openReduceAsk). */
   .reduce-ask-text{ margin:0; max-width:24em; font-size:1rem; line-height:1.4; text-align:center; color:var(--text); }
   .reduce-ask-row{ display:flex; align-items:center; gap:10px; }
@@ -5170,6 +5174,99 @@ if (IS_RINGWIN) document.documentElement.classList.add('is-ringwin');
 // (colours, paths, layers), theme and language come from the ring that holds
 // it, and it shows only that group's own controls.
 var IS_ISOPANE = IS_RINGWIN && new URLSearchParams(location.search).get('isopane') === '1';
+// The browser's own right-click menu never opens anywhere on the page, the
+// second ring's included. Heard last, on the window: a menu of the page's own
+// opens first, and some of those ask whether another one already has
+// (defaultPrevented). Where none does, a menu of one entry opens, About; not
+// over a menu or a dialog, nor on a phone, where a long press holds a button.
+window.addEventListener('contextmenu', function(e){
+  if (e.defaultPrevented) return;
+  e.preventDefault();
+  if (IS_MOBILE || IS_PREVIEW || (e.target.closest && e.target.closest('[role="menu"], [role="dialog"], .ec-reels'))) return;
+  openAboutCtx(ptX(e), ptY(e));
+});
+var aboutCtxEl = null, aboutCtxReturn = null, aboutEl = null, aboutReturn = null;
+function openAboutCtx(x, y){
+  if (!aboutCtxEl){
+    aboutCtxEl = document.createElement('div');
+    aboutCtxEl.className = 'fs-menu ring-ctx about-ctx';
+    aboutCtxEl.id = 'about-ctx';
+    aboutCtxEl.setAttribute('role', 'menu');
+    aboutCtxEl.hidden = true;
+    var item = aboutCtxEl.appendChild(menuItem('menuitem'));
+    item.addEventListener('click', function(){
+      closeAboutCtx();
+      // The second ring's opens over both rings.
+      if (IS_ISOPANE) tellHost({ isopane: 'about' });
+      else openAbout();
+    });
+    aboutCtxEl.addEventListener('keydown', function(e){
+      if (e.key === 'Escape' || e.key === 'Tab'){ e.preventDefault(); e.stopPropagation(); closeAboutCtx(); }
+    });
+    document.addEventListener('pointerdown', function(e){ if (!aboutCtxEl.contains(e.target)) closeAboutCtx(); }, true);
+    window.addEventListener('blur', closeAboutCtx);
+    window.addEventListener('resize', closeAboutCtx);
+    window.addEventListener('scroll', closeAboutCtx, true);
+  }
+  aboutCtxEl.setAttribute('aria-label', translate('cyclicGroups.about'));
+  aboutCtxEl.firstChild.textContent = translate('cyclicGroups.about');
+  var host = document.fullscreenElement || document.body;
+  if (aboutCtxEl.parentNode !== host) host.appendChild(aboutCtxEl);
+  if (aboutCtxEl.hidden) aboutCtxReturn = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+  showCtxAt(aboutCtxEl, x, y);
+}
+function closeAboutCtx(){
+  if (!aboutCtxEl || aboutCtxEl.hidden) return;
+  var had = aboutCtxEl.contains(document.activeElement);
+  aboutCtxEl.hidden = true;
+  if (had && aboutCtxReturn && aboutCtxReturn.isConnected) aboutCtxReturn.focus({ preventScroll: true });
+  aboutCtxReturn = null;
+}
+// What the tool is, in short, on the reels' ground (see openEcReels).
+function openAbout(){
+  if (!aboutEl){
+    aboutEl = document.createElement('div');
+    aboutEl.className = 'ec-reels about';
+    aboutEl.hidden = true;
+    var card = aboutEl.appendChild(document.createElement('div'));
+    card.className = 'ec-reels-card';
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    card.setAttribute('aria-labelledby', 'about-title');
+    card.setAttribute('aria-describedby', 'about-text');
+    var title = card.appendChild(document.createElement('h2'));
+    title.className = 'ec-reels-title';
+    title.id = 'about-title';
+    var text = card.appendChild(document.createElement('p'));
+    text.className = 'about-text';
+    text.id = 'about-text';
+    var done = card.appendChild(document.createElement('button'));
+    done.type = 'button';
+    done.className = 'action-btn';
+    done.addEventListener('click', closeAbout);
+    aboutEl.addEventListener('pointerdown', function(e){ if (e.target === aboutEl) closeAbout(); });
+    aboutEl.addEventListener('keydown', function(e){
+      e.stopPropagation();
+      if (e.key === 'Escape'){ e.preventDefault(); closeAbout(); }
+      // The focus stays on its one button.
+      else if (e.key === 'Tab') e.preventDefault();
+    });
+  }
+  aboutEl.querySelector('.ec-reels-title').textContent = translate('cyclicGroups.heading');
+  aboutEl.querySelector('.about-text').textContent = translate('cyclicGroups.aboutText');
+  aboutEl.querySelector('button').textContent = translate('cyclicGroups.dhClose');
+  var host = document.fullscreenElement || document.body;
+  if (aboutEl.parentNode !== host) host.appendChild(aboutEl);
+  if (aboutEl.hidden) aboutReturn = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  aboutEl.hidden = false;
+  aboutEl.querySelector('button').focus({ preventScroll: true });
+}
+function closeAbout(){
+  if (!aboutEl || aboutEl.hidden) return;
+  aboutEl.hidden = true;
+  if (aboutReturn && aboutReturn.isConnected) aboutReturn.focus({ preventScroll: true });
+  aboutReturn = null;
+}
 if (IS_ISOPANE) document.documentElement.classList.add('is-isopane');
 // A phone: the head's script found a browser that reports itself mobile, or
 // ?mobile=1. The page stays the stacked page: no intro, no windows, the site
@@ -17930,7 +18027,7 @@ exprSlotEl.parentNode.addEventListener('contextmenu', function(e){
   if (IS_MOBILE || e.defaultPrevented || !band || !onEmptyRow(body, e.target)) return;
   var x = ptX(e), y = ptY(e);
   if (x < band.left || x > band.right || y < band.top || y > band.bottom) return;
-  // Nothing to offer (a theme the same hovered or not): the page's own.
+  // Nothing to offer (a theme the same hovered or not): About's alone.
   var items = keepItems(state.rowsLook, setRowsLook, closeWinCtx);
   if (!items.length) return;
   e.preventDefault();
@@ -31104,6 +31201,8 @@ window.addEventListener('message', function(e){
     if (Number.isFinite(d.line) && Array.isArray(d.rects)) liftPaneOver(d.line, d.rects);
   } else if (d.isopane === 'wins'){
     if (Array.isArray(d.rects)){ paneWins = d.rects.filter(function(r){ return Array.isArray(r) && r.length === 4 && r.every(Number.isFinite); }); paneWinsVw = Number.isFinite(d.vw) ? d.vw : 0; syncCtlUnder(); }
+  } else if (d.isopane === 'about'){
+    openAbout();
   } else if (d.isopane === 'polymin'){
     isoPanePolyMin = d.min === true;
     syncBarFormulas();

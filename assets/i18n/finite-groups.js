@@ -943,6 +943,8 @@
       combineModeTimes: 'Multiply two elements',
       combineModePower: 'Multiply one element by itself k times',
       opsWinShow: 'Show the Combine elements window',
+      about: 'About',
+      aboutText: 'Finite Groups draws a group as a ring of beads, one bead for each element. Pick an element and its path around the ring shows the subgroup it generates; when the path reaches every bead, that element generates the whole group. You can explore addition and multiplication modulo n and the points of an elliptic curve, combine elements step by step, and open an isomorphic group beside the first to compare the two.',
       combineScalarGiven: 'a = {a}, k = {k}',
       combineSqm: 'Square and multiply',
       combineCopy: 'Copy these formulas',
