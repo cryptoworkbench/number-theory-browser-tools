@@ -37,7 +37,8 @@
    first called, which throws a descriptive Error if it is missing.
 
    Consumers: Finite Groups (the Generator dropdown of the circle
-   arrangement, the identity kind, and the finite-set name pickers).
+   arrangement, the identity kind, the colour keys' pickers, and the
+   finite-set name pickers).
 
    NT.select is frozen, and its slot on NT is read-only, after construction —
    a tool must never assign to NT or to any of its members.
