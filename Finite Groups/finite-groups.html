@@ -2734,6 +2734,14 @@
   /* Opened from those buttons, the ring's menu shows its submenu alone. */
   .ring-ctx.is-row-sub{ padding:0; min-width:0; border:0; background:none; box-shadow:none; }
   .ring-ctx.is-row-sub > :not(.ring-ctx-sub){ display:none; }
+  /* It takes the settings window's Overall look and feel as the floating
+     windows do, in use for as long as it is open and so always with their
+     hovered look, its text clear of the ring from the start: frosted, or
+     solid (is-hot-solid, syncRelMenusLook), but over the circle of beads
+     (is-over-beads) frosted while windows are kept from solidifying there. */
+  .ring-ctx.is-row-sub > .ring-ctx-sub{ background:var(--frost-tint); border-color:var(--panel-border); -webkit-backdrop-filter:var(--frost-blur); backdrop-filter:var(--frost-blur); }
+  .ring-ctx.is-row-sub > .ring-ctx-sub.is-hot-solid{ background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none; }
+  :root.is-blur-beads .ring-ctx.is-row-sub > .ring-ctx-sub.is-hot-solid.is-over-beads{ background:var(--frost-tint); -webkit-backdrop-filter:var(--frost-blur); backdrop-filter:var(--frost-blur); }
   .arrange-seq:disabled{ opacity:.6; cursor:not-allowed; }
   .arrange-seq.is-out{ position:relative; --out-line:color-mix(in srgb, var(--role-warn) 75%, var(--pointer-ink)); color:color-mix(in srgb, var(--text-dim) 40%, transparent); border-color:color-mix(in srgb, var(--panel-border) 40%, transparent); cursor:not-allowed; }
   .arrange-seq.is-out:hover{ color:color-mix(in srgb, var(--text-dim) 40%, transparent); background:none; }
@@ -9295,6 +9303,7 @@ function setRingCopy(name, from, focus){
   setRingWheelSub(null);
   ringCopyEl.classList.remove('is-div-table', 'is-show', 'is-reduce');
   ringCopyEl.style.width = '';
+  freeHeight(ringCopyEl);
   if (ringCopyFrom) ringCopyFrom.setAttribute('aria-expanded', 'false');
   ringCopyFrom = name ? from : null;
   ringCopyEl.hidden = !name;
@@ -9553,6 +9562,7 @@ function fitRingDivide(){
   var from = ringDivFrom;
   if (!from || ringDivEl.hidden) return;
   ringDivEl.style.width = '';
+  freeHeight(ringDivEl);
   if (ringDivEl.classList.contains('is-div-table') && ringDivEl.scrollWidth > ringDivEl.clientWidth){
     ringDivEl.style.width = (ringDivEl.scrollWidth + ringDivEl.offsetWidth - ringDivEl.clientWidth) + 'px';
   }
@@ -9634,15 +9644,27 @@ function placeRingSub(from, focus){
   ringCopyEl.style.top = Math.max(4, Math.min(at.top - 7, vh - h - 4)) + 'px';
   if (focus) ringCopyEl.querySelector('button').focus();
 }
-// A submenu opened from a button in the Related groups row: under it, or
-// over it where the window has no room below.
+// A submenu opened from a button in the Related groups row: under the whole
+// row, a small gap between their edges, scrolling where the window has no
+// room below for all of it.
+var REL_MENU_GAP = 5;
 function placeUnder(el, from){
-  var at = boxOf(from), w = el.offsetWidth, h = el.offsetHeight;
   var vw = (document.documentElement.clientWidth / PAGE_ZOOM), vh = (document.documentElement.clientHeight / PAGE_ZOOM);
-  var y = at.bottom + 4;
-  if (y + h > vh - 4) y = Math.max(4, at.top - h - 4);
-  el.style.left = Math.max(4, Math.min(at.left, vw - w - 4)) + 'px';
+  var y = boxOf(from.closest('.fs-win-row') || from).bottom + REL_MENU_GAP, room = Math.max(80, vh - 4 - y);
+  freeHeight(el);
+  if (el.offsetHeight > room){
+    el.style.maxHeight = room + 'px';
+    el.style.overflowY = 'auto';
+    // The scrollbar takes its width from the columns: given back.
+    if (el.scrollWidth > el.clientWidth) el.style.width = (el.scrollWidth + el.offsetWidth - el.clientWidth) + 'px';
+  }
+  el.style.left = Math.max(4, Math.min(boxOf(from).left, vw - el.offsetWidth - 4)) + 'px';
   el.style.top = y + 'px';
+  syncRingOverlap();
+}
+function freeHeight(el){
+  el.style.maxHeight = '';
+  el.style.overflowY = '';
 }
 // Math sent between a ring and its pane as plain data, built back into
 // MathML on the other side (the element expressions' table).
@@ -11680,6 +11702,7 @@ function applyWinLook(rest, hot){
   syncSolidWins();
   syncRowsLook();
   syncCardLooks();
+  syncRelMenusLook();
   if (typeof FSET !== 'undefined') syncFsetTabs();
   if (drawn) syncRingOverlap();
 }
@@ -13944,7 +13967,8 @@ ringCtxEl.addEventListener('keydown', function(e){
     setRingCtx(false);
   });
 });
-window.addEventListener('scroll', function(){ setRingCtx(false); }, true);
+// Its own scrolling (a table taller than the room under its row) leaves it open.
+window.addEventListener('scroll', function(e){ if (!ringCtxEl.contains(e.target)) setRingCtx(false); }, true);
 
 /* ---------- the ring filling the screen ---------- */
 
@@ -17486,6 +17510,14 @@ function syncWinsOnRing(over){
     w.classList.toggle('is-on-ring', floating);
     w.classList.toggle('is-over-beads', floating && over(boxOf(w)));
   });
+  // So are the menus opened from the Related groups row's buttons.
+  [ringCopyEl, ringDivEl].forEach(function(m){
+    m.classList.toggle('is-over-beads', !m.hidden && ringCtxEl.classList.contains('is-row-sub') && over(boxOf(m)));
+  });
+}
+// Those menus' look, the Overall one's hovered (applyWinLook).
+function syncRelMenusLook(){
+  [ringCopyEl, ringDivEl].forEach(function(m){ m.classList.toggle('is-hot-solid', state.winHot === 'solid'); });
 }
 document.addEventListener('pointerdown', function(e){
   winHeld = (e.target.closest && ringWins().filter(function(x){ return x.contains(e.target); })[0]) || null;
@@ -32674,7 +32706,12 @@ if (IS_ISOPANE){
     document.documentElement.classList.toggle('is-pane-menu', open);
     tellHost({ isopane: 'menu', open: open });
   };
-  window.addEventListener('resize', function(){ if (!ringCtxEl.hidden) placeRingCtx(); });
+  window.addEventListener('resize', function(){
+    if (ringCtxEl.hidden) return;
+    if (!ringCtxEl.classList.contains('is-row-sub')){ placeRingCtx(); return; }
+    if (!ringDivEl.hidden) fitRingDivide();
+    else if (!ringCopyEl.hidden && ringCopyFrom) placeUnder(ringCopyEl, ringCopyFrom);
+  });
   var paneMenuWatch = new MutationObserver(tellPaneMenu);
   [ringCtxEl, subCtxEl, plotCtxEl].forEach(function(el){ paneMenuWatch.observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
 }
