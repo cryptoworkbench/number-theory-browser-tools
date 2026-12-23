@@ -135,7 +135,7 @@
    since E₊ and E× took identityAdd and identityMul), identityAdd and
    identityMul (the tooltips of the 0 and the 1 after E =, and of E₊ and
    E×; the 0 and the 1 on their unlocked button since idPickChange, its
-   Click to change), and cayleyShort, cayleyTitle, cayleyTitlePairs, cayleyShow,
+   Click to change), and cayleyShort, cayleyTitle, cayleyTitlePairs, cayleyBeadColors (its window menu's Colour the cells by the element colour key), cayleyShow,
    subMerge and subSplit (the subgroups window's Merge and Split while the
    rings are locked), cayleyTask, cayleyMerge and cayleySplit (the Cayley table's window, its
    task in the bottom bar and the switch merging two locked rings' tables
@@ -1227,6 +1227,7 @@
       cayleyShort: 'Cayley table',
       cayleyTitle: 'Cayley table of {group}',
       cayleyTitlePairs: 'Cayley table of the linked pairs x ↔ φ(x)',
+      cayleyBeadColors: 'Colour the cells by the element colour key',
       cayleyShow: 'Show the Cayley table',
       cayleyTask: 'Show the Cayley table of {group}',
       cayleyMerge: 'Merge the two tables into one table of the linked pairs',
