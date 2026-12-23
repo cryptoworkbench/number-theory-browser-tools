@@ -2489,6 +2489,17 @@
   /* Its box as tall as the table, scrolling only when the strip is shorter. */
   .ring-split > .cayley-plot.is-docked .cayley-scroll{ flex:0 1 auto; }
   :root.is-isopane .ring-split > .cayley-plot{ grid-column:4; margin:0 0 0 12px; }
+  /* Docked beside the docked list: the bar in the gap between them, which
+     slides to share the strip's width between the two (fitDockedCayley),
+     drawn as the strip's own divider is, standing up. */
+  .dock-col-grip{ display:none; }
+  .ring-split > .cayley-plot.is-docked.has-col-grip > .dock-col-grip{ display:block; position:absolute; top:0; bottom:0; right:-12px; width:12px; cursor:ew-resize; touch-action:none; z-index:4; outline:none; }
+  :root.is-isopane .ring-split > .cayley-plot.is-docked.has-col-grip > .dock-col-grip{ right:auto; left:-12px; }
+  .dock-col-grip::after{ content:""; position:absolute; top:50%; left:50%; width:3px; height:36px; margin:-18px 0 0 -1.5px; border-radius:2px; background:var(--text-dim); opacity:.5; transition:opacity .2s; }
+  .dock-col-grip:hover::after, .dock-col-grip:focus-visible::after, .dock-col-grip.is-resizing::after{ background:var(--accent); opacity:1; }
+  /* Slid wider than its table, the table's cells widen with it. */
+  .ring-split > .cayley-plot.is-docked-sized .cayley-scroll{ align-self:stretch; }
+  .ring-split > .cayley-plot.is-docked-sized .cayley-grid{ min-width:100%; }
   /* Frameless, it keeps inside the strip's side padding, as the list does. */
   .fs-win-body.is-ring.ring-body > .ring-split > .cayley-plot{ margin-left:0; }
   :root.is-isopane .fs-win-body.is-ring.ring-body > .ring-split > .cayley-plot{ margin-left:12px; }
@@ -4207,7 +4218,7 @@
         </section>
         <section class="curve-plot cayley-plot" id="cayley-plot" aria-labelledby="cayley-plot-title" hidden>
           <div class="lap-key-head"><h2 id="cayley-plot-title"></h2><button type="button" class="fs-win-btn lap-key-min" id="cayley-reveal" aria-pressed="false"></button><button type="button" class="fs-win-btn lap-key-min" id="cayley-merge" aria-pressed="false" hidden></button><button type="button" class="fs-win-btn lap-key-min curve-plot-dock" id="cayley-dock" aria-pressed="false"></button><button type="button" class="fs-win-btn lap-key-min" id="cayley-min" title="Minimize" aria-label="Minimize" data-i18n-title="cyclicGroups.lapKeyMin" data-i18n-aria-label="cyclicGroups.lapKeyMin"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="6" x2="9" y2="6"/></svg></button></div>
-          <div class="cayley-scroll" id="cayley-scroll" tabindex="0"><table class="cayley-grid" id="cayley-grid"></table></div><div class="curve-grip" id="cayley-grip" aria-hidden="true" title="Drag to resize; double-click to reset" data-i18n-title="cyclicGroups.resizeTitle"></div>
+          <div class="cayley-scroll" id="cayley-scroll" tabindex="0"><table class="cayley-grid" id="cayley-grid"></table></div><div class="curve-grip" id="cayley-grip" aria-hidden="true" title="Drag to resize; double-click to reset" data-i18n-title="cyclicGroups.resizeTitle"></div><div class="dock-col-grip" id="cayley-col-grip" role="separator" aria-orientation="vertical" tabindex="0" title="Drag to resize; double-click to reset" aria-label="Drag to resize; double-click to reset" data-i18n-title="cyclicGroups.resizeTitle" data-i18n-aria-label="cyclicGroups.resizeTitle"></div>
         </section>
         <section class="curve-plot dh-plot" id="dh-plot" aria-labelledby="dh-plot-title" hidden>
           <div class="lap-key-head"><h2 id="dh-plot-title"></h2><button type="button" class="fs-win-btn lap-key-min is-close" id="dh-close" title="Close" aria-label="Close" data-i18n-title="cyclicGroups.dhClose" data-i18n-aria-label="cyclicGroups.dhClose"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="3" x2="9" y2="9"/><line x1="9" y1="3" x2="3" y2="9"/></svg></button></div>
@@ -22404,6 +22415,14 @@ function fitDockedCayley(){
   // Its cells widen with it, so the table itself fills it, not just its frame.
   cayleyEl.classList.toggle('is-docked-alone', alone);
   var w = Math.max(160, alone ? room : Math.min(cayleyGridEl.offsetWidth + chrome + 2, room - (foot ? 0 : used) - 12));
+  // Beside the docked list in the strip, the bar between them sets its
+  // width (cayleyColShare, a share of the strip), leaving the list at
+  // least 200 pixels.
+  var grip = !foot && !alone && subListInPanel();
+  cayleyEl.classList.toggle('has-col-grip', grip);
+  var sized = grip && typeof cayleyColShare === 'number';
+  if (sized) w = Math.max(160, Math.min(dockPanel.inner() * cayleyColShare, dockPanel.inner() - used - 12 - 200));
+  cayleyEl.classList.toggle('is-docked-sized', sized);
   // Over the foot it never runs out of the pane's own half, its frame.
   if (foot) w = Math.max(120, Math.min(w, hostDock.right - used - 8));
   cayleyEl.style.width = Math.round(w) + 'px';
@@ -22422,6 +22441,50 @@ function fitDockedCayley(){
     tellHostPlotDock();
   }
 }
+// The bar between the docked table and the docked list: dragged, the
+// table's share of the strip's width (null: as wide as its table, at most
+// half); double-clicked, back to that; the arrow keys step it.
+var cayleyColShare = null, cayleyColDrag = null, cayleyColGripEl = $('cayley-col-grip');
+function setCayleyColWidth(w){
+  var inner = dockPanel.inner();
+  if (!inner) return;
+  cayleyColShare = Math.max(0, w) / inner;
+  fitDockedCayley();
+  // Held to what the strip allows, the share is what it was held to.
+  cayleyColShare = cayleyEl.offsetWidth / inner;
+}
+cayleyColGripEl.addEventListener('pointerdown', function(e){
+  if (e.button !== 0) return;
+  cayleyColDrag = { id: e.pointerId, x: ptX(e), w: cayleyEl.offsetWidth };
+  cayleyColGripEl.setPointerCapture(e.pointerId);
+  cayleyColGripEl.classList.add('is-resizing');
+  e.preventDefault();
+  e.stopPropagation();
+});
+cayleyColGripEl.addEventListener('pointermove', function(e){
+  if (!cayleyColDrag || e.pointerId !== cayleyColDrag.id) return;
+  // In a pane the table is right of the list, its bar on its left.
+  var dx = (ptX(e) - cayleyColDrag.x) * (IS_ISOPANE ? -1 : 1);
+  setCayleyColWidth(cayleyColDrag.w + dx);
+});
+function endCayleyColDrag(e){
+  if (!cayleyColDrag || e.pointerId !== cayleyColDrag.id) return;
+  cayleyColDrag = null;
+  cayleyColGripEl.classList.remove('is-resizing');
+}
+cayleyColGripEl.addEventListener('pointerup', endCayleyColDrag);
+cayleyColGripEl.addEventListener('pointercancel', endCayleyColDrag);
+cayleyColGripEl.addEventListener('dblclick', function(e){
+  e.stopPropagation();
+  cayleyColShare = null;
+  fitDockedCayley();
+});
+cayleyColGripEl.addEventListener('keydown', function(e){
+  var by = { ArrowLeft: -16, ArrowRight: 16 }[e.key];
+  if (by === undefined) return;
+  setCayleyColWidth(cayleyEl.offsetWidth + by * (IS_ISOPANE ? -1 : 1));
+  e.preventDefault();
+});
 cayleyDockBtnEl.addEventListener('click', function(){
   state.cayleyDock = !state.cayleyDock;
   // Docked, it goes into the strip under the ring, which opens for it.
@@ -27467,6 +27530,8 @@ window.addEventListener('keydown', function(e){
   // and so does the row of base boxes (its radios skip the greyed-out ones).
   // Snapped to the Cayley table (focused), the arrows move its cell.
   if (t.closest && t.closest('.cayley-scroll')) return;
+  // The bar between the docked table and list, focused, slides on them.
+  if (t.closest && t.closest('.dock-col-grip')) return;
   // The time cylinder, focused, turns on the arrows itself.
   if (t.closest && t.closest('.dhc-svg')) return;
   e.preventDefault();
