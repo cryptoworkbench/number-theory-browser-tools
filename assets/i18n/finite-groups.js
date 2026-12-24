@@ -322,6 +322,9 @@
    combineWinShowAb and combineWinShowAk (a ∗ b's and aᵏ's lines detached
    into a window and put back, the window's titles, and its task in the
    bottom bar while minimized),
+   and lookCards, lookCardLeft, lookCardRight, lookCardAttached and
+   lookCardWin (the Look and feel tab's place of those lines in each pane:
+   under the ring, or in a window),
    and akeyDock and akeyShow (the arrow colour key's window: its button
    putting the key back in its corner, and its task in the bottom bar),
    and isoCopyLatex and ctxCopyBmatrix (the copy entries of the
@@ -1540,6 +1543,11 @@
       lookHopNumsEnd: 'Yes - at the end',
       lookHopNumsTurn: 'Yes - every turn',
       lookHopNumsAlways: 'Yes - every frame',
+      lookCards: 'Element operation formulas:',
+      lookCardLeft: 'Left pane',
+      lookCardRight: 'Right pane',
+      lookCardAttached: 'Attached to background',
+      lookCardWin: 'As window',
       winKeepSolid: 'Keep solid',
       winKeepFrosted: 'Keep frosted',
       winLook1: 'No hover: see-through, hover: frosted',
