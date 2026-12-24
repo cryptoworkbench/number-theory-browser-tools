@@ -88,7 +88,7 @@
   /* Math inside running text and panels, typeset as MathML. */
   math.m-inline{ font-family:var(--font-math); font-size:1.12em; font-weight:400; direction:ltr; }
   .subgroup-row math.m-inline{ font-size:1.08em; }
-  :is(.subgroup-row, .coset-row, .ops-path-set, #gen-super, .genexp-table) math.m-inline:not(.is-revealed) .sub-nat, :is(.subgroup-row, .coset-row, .ops-path-set, #gen-super, .genexp-table) math.m-inline.is-revealed .sub-ex{ display:none; }
+  :is(.subgroup-row, .coset-row, .ops-path-list, #gen-super, .genexp-table) math.m-inline:not(.is-revealed) .sub-nat, :is(.subgroup-row, .coset-row, .ops-path-list, #gen-super, .genexp-table) math.m-inline.is-revealed .sub-ex{ display:none; }
   mrow.sub-reveal:not(.is-revealed) > .sub-nat, mrow.sub-reveal.is-revealed > .sub-ex{ display:none; }
   .ring-hover-formula mrow.sub-reveal{ pointer-events:auto; }
 
@@ -1903,21 +1903,20 @@
   .ops-win .combine-stop{ order:1; }
   .ops-win .combine-k-mod.is-idle{ display:none; }
   /* Under them the path aᵏ walks on the ring (syncOpsPath): the beads it
-     lands on, each in its lap's colour, and its steps counted. The window
+     lands on, coloured as they are, and its steps counted. The window
      grows with it, as wide as --ops-w and then in height (fitOpsPath). */
   .ops-path{ margin-top:8px; overflow:hidden auto; overscroll-behavior:contain; font-size:.84rem; line-height:1.45; color:var(--text-dim); }
   .ops-path[hidden], .ops-path [hidden]{ display:none; }
   .ops-path > p{ margin:0; }
   .ops-path-group{ font-size:.78rem; }
   .ops-path-walk{ font-family:var(--font-math); font-size:1rem; }
-  .ops-path-walk > .is-hop{ color:var(--walk); }
-  /* A lap the path completed, as the subgroups window writes a set: what
-     wraps starts under its first member, past the { (--set-hang, measured
-     by fitOpsPath). */
-  .ops-path-walk.is-set{ padding-left:var(--set-hang, 0px); }
-  .is-set > .ops-path-set > :first-child{ margin-left:calc(-1 * var(--set-hang, 0px)); }
-  .ops-path-set{ font-family:var(--font-mono); font-size:.88rem; line-height:1.5; color:var(--text); }
-  .ops-path-set math.m-inline{ font-size:1.08em; }
+  /* Its sequences and sets, written as the subgroups window writes a set:
+     what wraps starts under the first member, past the [ or { it opens
+     with (--path-hang, measured by fitOpsPath). */
+  .ops-path-walk{ padding-left:var(--path-hang, 0px); }
+  .ops-path-list.is-first > :first-child{ margin-left:calc(-1 * var(--path-hang, 0px)); }
+  .ops-path-list{ font-family:var(--font-mono); font-size:.88rem; line-height:1.5; color:var(--text); }
+  .ops-path-list math.m-inline{ font-size:1.08em; }
   .ops-win .combine-seg > button{ min-width:72px; min-height:36px; }
   /* With Follow element clicks on, a click picks G instead of combining:
      the a ∗ b / aᵏ choice greys out under a thin dark-red cross, and is locked,
@@ -19992,71 +19991,61 @@ $('lap-key-min').addEventListener('click', function(){
   if (task) task.focus();
 });
 // The path scalarWalk draws, summed up in the Combine elements window: the
-// beads it lands on from the identity to the result, each in the colour its
-// hop has on the ring, and its steps and laps counted. Every lap it
-// completes is written once, as the subgroups window writes a set
-// (opsPathSet), and the steps after it follow the set. Locked, with the
-// other ring walking the image of a, that ring's path stands under this
-// one's, each named by its group. The hops are one run of text, and while
-// slow arrows run it is written into, not made again (see syncCombineKMod).
-// quiet (a redraw of the subgroups window) fits the window again only when a
-// set was written anew.
+// beads it lands on from the identity to the result, and its steps and laps
+// counted. A stretch it goes through once is a sequence, [x, y, …], a cycle
+// it completes a set, {x, y, …}, written once however often it goes round,
+// and a + joins them: [1, 2] + {4, 8, 16, …} + [8, 16]. Both are written as
+// the subgroups window writes a row's members (opsPathList). Locked, with
+// the other ring walking the image of a, that ring's path stands under this
+// one's, each named by its group. quiet (a redraw of the subgroups window)
+// fits the window again only when something was written anew.
 function syncOpsPath(G, quiet){
   var box = $('ops-path'), sw = IS_PREVIEW || !ringDrawn(G) ? null : scalarWalk(G);
   box.hidden = !sw;
   if (!sw) return;
-  var P = kGroup(G), K = Math.abs(combo.k), a = combo.a, m0 = sw.walk.length, fresh = false;
+  var P = kGroup(G), K = Math.abs(combo.k), a = combo.a, m0 = sw.walk.length, fresh = false, by = combo.k < 0 ? P.inv[a] : a;
   // The cycle begins at step tail and is per steps long; around, how often
   // the path has gone round it.
   var tail = sw.tail || 0, per = tail ? sw.per : P.orders[a], around = Math.max(0, Math.floor((K - tail) / per));
-  var lapOf = function(i){ return tail ? (per === 1 ? Math.max(0, i - tail - 1) : 0) : Math.floor((i - 1) / per); };
+  var hops = function(from, to){
+    var x = scalarOf(P, a, combo.k < 0 ? -from : from), list = [];
+    for (var i = from; i <= to; i++){ list.push(x); x = P.combine(x, by); }
+    return list;
+  };
+  // A subgroup's members in the order its row has them there; a cycle that
+  // is no subgroup of G, in the order the path goes through it.
+  var cycle = !around ? [] : P === G ? rowMembers(G, a, state.autoShift ? turned(arrangement(G)) : arrangement(G)) : lap(P, a, tail + per).slice(tail);
+  var rest = around ? (K - tail) % per : 0;
+  var lists = [hops(0, around ? tail - 1 : K), cycle, rest ? hops(K - rest + 1, K) : []];
   var part = function(at, cls){
     var el = box.children[at] || box.appendChild(document.createElement('p'));
     el.className = cls;
     return el;
   };
-  var write = function(at, group, gen, members, H){
-    var head = part(at, 'ops-path-group'), walk = part(at + 1, 'ops-path-walk' + (around && !tail ? ' is-set' : ''));
+  var write = function(at, group, H){
+    // The other ring's side reveals into its own reference table, as it
+    // does in the merged subgroups window.
+    var head = part(at, 'ops-path-group'), walk = part(at + 1, 'ops-path-walk' + (H ? ' sub-row-r' : '')), first = true;
     head.hidden = !paired;
     walk.hidden = false;
     walk.dir = 'ltr';
     if (paired) setTextData(head, group.label);
-    var W = group === G ? P : group, by = combo.k < 0 ? W.inv[gen] : gen;
-    var run = function(n, cls, text){
-      var el = walk.children[n] || walk.appendChild(document.createElement('span'));
-      el.hidden = !text;
-      el.className = cls;
-      setTextData(el, text);
-    };
-    // An element never breaks across two lines, nor from its arrow.
-    var hops = function(from, to){
-      var x = scalarOf(W, gen, combo.k < 0 ? 1 - from : from - 1), text = '';
-      for (var i = from; i <= to; i++){
-        x = W.combine(x, by);
-        text += '→\u00a0' + elText(group, x).replace(/ /g, '\u00a0') + ' ';
-      }
-      return text;
-    };
-    // Up to the set, whose arrow is the hop into it, or all of a path
-    // that has not gone round yet.
-    var lead = around ? tail - 1 : K;
-    run(0, '', lead >= 0 ? elText(group, W.identity).replace(/ /g, '\u00a0') + ' ' : '');
-    run(1, 'is-hop ' + lapClass(0), (lead > 0 ? hops(1, lead) : '') + (around && tail ? '→\u00a0' : ''));
-    var set = walk.children[2] || walk.appendChild(document.createElement('span'));
-    // The other ring's side reveals into its own reference table, as it
-    // does in the merged subgroups window.
-    set.className = 'ops-path-set' + (H ? ' sub-row-r' : '');
-    set.hidden = !around;
-    if (around && opsPathSet(set, G, members, H)) fresh = true;
-    var rest = around ? (K - tail) % per : 0;
-    run(3, 'is-hop ' + lapClass(lapOf(K)), rest ? hops(K - rest + 1, K) : '');
+    // Each list, and before it the + that joins it to the one it follows.
+    lists.forEach(function(list, n){
+      var plus = walk.children[2 * n] || walk.appendChild(document.createElement('span'));
+      var el = walk.children[2 * n + 1] || walk.appendChild(document.createElement('span'));
+      el.hidden = !list.length;
+      plus.hidden = el.hidden || first;
+      setTextData(plus, ' +\u00a0');
+      el.className = 'ops-path-list' + (first && !el.hidden ? ' is-first' : '');
+      if (el.hidden) return;
+      first = false;
+      if (opsPathList(el, G, list, H, n === 1 ? '{}' : '[]')) fresh = true;
+    });
   };
-  // A subgroup's members in the order its row has them there; a cycle that
-  // is no subgroup of G, in the order the path goes through it.
-  var members = P === G ? rowMembers(G, a, state.autoShift ? turned(arrangement(G)) : arrangement(G)) : lap(P, a, tail + per).slice(tail);
   var pane = !IS_ISOPANE && lapKeyShared() ? isoPaneGroup() : null, image = pane ? isoImage(G)(a) : undefined, paired = image !== undefined;
-  write(0, G, a, members, null);
-  if (paired) write(2, pane, image, members, pane);
+  write(0, G, null);
+  if (paired) write(2, pane, pane);
   else [2, 3].forEach(function(c){ part(c, c === 2 ? 'ops-path-group' : 'ops-path-walk').hidden = true; });
   var laps = Math.floor(K / m0), text;
   if (sw.loops) text = translate('cyclicGroups.opsPathStays', { count: sw.loops, k: K, el: elText(G, sw.walk[m0 - 1]) });
@@ -20066,11 +20055,12 @@ function syncOpsPath(G, quiet){
   setTextData(part(4, 'ops-path-sum'), text);
   if (!quiet || fresh) fitOpsPath();
 }
-// {x, y, …} as the subgroups window writes a row's members: its Subgroup
-// expression, padding, reveal and bead-coloured chips; with H, the other
-// ring's group, their images in it as its right side writes them. True when
-// it was written anew, which it is only when something in it changed.
-function opsPathSet(el, G, members, H){
+// {x, y, …} or [x, y, …] (ends) as the subgroups window writes a row's
+// members: its Subgroup expression, padding, reveal and bead-coloured chips;
+// with H, the other ring's group, their images in it as its right side
+// writes them. Only the members that changed are made again, so a path slow
+// arrows are walking grows by one; true when any was.
+function opsPathList(el, G, members, H, ends){
   var rg = subExprGen(G, state.subRight, state.expr), hr = null, natOff, phi = null;
   var expWidth = H ? Math.max(subExpWidth(G), subExpWidth(H)) : subExpWidth(G);
   if (H){
@@ -20079,16 +20069,23 @@ function opsPathSet(el, G, members, H){
     natOff = new URLSearchParams(isoPane.q || '').get('natexp') !== '1' || !H.cyclic;
   }
   var X = H || G, g = H ? hr : rg, width = subWidth(X);
-  var sig = [getLang(), G.key, X.key, g, natOff, width, expWidth, state.subPad, state.natExpOff, state.signed, state.signedExp, state.revealSigned, state.revealSignedExp, state.revealNatExpOff, state.ecMult, !!H && isoPane.ecMult === true, subRevealOn(), state.revealOff, revealTo(X), memberPaintKey(G), members.map(function(x){ return H ? phi(x) : x; }).join(',')].join(' ');
-  if (el.opsSig === sig) return false;
+  var sig = [ends, getLang(), G.key, X.key, g, natOff, width, expWidth, state.subPad, state.natExpOff, state.signed, state.signedExp, state.revealSigned, state.revealSignedExp, state.revealNatExpOff, state.ecMult, !!H && isoPane.ecMult === true, subRevealOn(), state.revealOff, revealTo(X), memberPaintKey(G)].join(' ');
+  var last = members.length - 1, were = el.opsSig === sig ? el.opsKeys : null;
+  var keys = members.map(function(x, i){ return x + ' ' + (H ? phi(x) : x) + (i === last ? ' end' : ''); });
+  if (were && were.join() === keys.join()) return false;
   el.opsSig = sig;
+  el.opsKeys = keys;
   var f = subFormat(g, g === null ? null : exprLog(X, g), width, expWidth, X, natOff);
-  el.replaceChildren(mInline(mo('{', true), '{'));
+  if (!were) el.replaceChildren(mInline(mo(ends.charAt(0), true), ends.charAt(0)));
+  while (el.children.length > keys.length + 1) el.lastChild.remove();
   members.forEach(function(x, i){
-    var y = H ? phi(x) : x, end = i === members.length - 1;
-    el.appendChild(mInline(mrow(memberMath(x, f.r(y)), end ? mo('}', true) : comma()), end ? f.p(y) + '}' : f.p(y) + ', '));
+    var old = el.children[i + 1];
+    if (old && were[i] === keys[i]) return;
+    var y = H ? phi(x) : x, end = ends.charAt(1);
+    var m = mInline(mrow(memberMath(x, f.r(y)), i === last ? mo(end, true) : comma()), f.p(y) + (i === last ? end : ', '));
+    if (old) old.replaceWith(m);
+    else el.appendChild(m);
   });
-  el.appendChild(document.createTextNode(' '));
   return true;
 }
 // The window as large as the path needs: up to its usual width, then
@@ -20097,8 +20094,8 @@ function opsPathSet(el, G, members, H){
 // and only a path too long for the whole room scrolls, showing its end.
 function fitOpsPath(){
   if (!opsWin || opsWinEl.hidden || opsPathEl.hidden) return;
-  var brace = opsPathEl.querySelector('.is-set:not([hidden]) > .ops-path-set > :first-child');
-  if (brace) opsPathEl.style.setProperty('--set-hang', num(boxOf(brace).width) + 'px');
+  var brace = opsPathEl.querySelector('.ops-path-walk:not([hidden]) > .is-first > :first-child');
+  if (brace) opsPathEl.style.setProperty('--path-hang', num(boxOf(brace).width) + 'px');
   var body = opsWinEl.closest('.fs-win-body');
   opsWinEl.style.removeProperty('--ops-w');
   opsWinEl.style.removeProperty('--ops-room');
