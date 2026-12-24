@@ -1902,6 +1902,16 @@
   .ops-win .combine-mode-name{ display:none; }
   .ops-win .combine-stop{ order:1; }
   .ops-win .combine-k-mod.is-idle{ display:none; }
+  /* Under them the path aᵏ walks on the ring (syncOpsPath): the beads it
+     lands on, each in its lap's colour, and its steps counted. It takes the
+     width the row above gives the window, never widening it. */
+  .ops-path{ width:0; min-width:100%; margin-top:8px; font-size:.84rem; line-height:1.45; color:var(--text-dim); }
+  .ops-path[hidden], .ops-path [hidden]{ display:none; }
+  .ops-path > p{ margin:0; }
+  .ops-path-group{ font-size:.78rem; }
+  .ops-path-walk{ font-family:var(--font-math); font-size:1rem; }
+  .ops-path-walk > span{ display:inline-block; white-space:nowrap; margin-inline-end:.3em; }
+  .ops-path-walk > .is-hop{ color:var(--walk); }
   .ops-win .combine-seg > button{ min-width:72px; min-height:36px; }
   /* With Follow element clicks on, a click picks G instead of combining:
      the a ∗ b / aᵏ choice greys out under a thin dark-red cross, and is locked,
@@ -4391,6 +4401,7 @@
         </section>
         <section class="curve-plot ops-win" id="ops-win" aria-labelledby="ops-win-title" hidden>
           <div class="lap-key-head"><h2 id="ops-win-title" data-i18n="cyclicGroups.combineModeLabel">Combine elements</h2><button type="button" class="fs-win-btn lap-key-min" id="ops-win-min" title="Minimize" aria-label="Minimize" data-i18n-title="cyclicGroups.lapKeyMin" data-i18n-aria-label="cyclicGroups.lapKeyMin"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="6" x2="9" y2="6"/></svg></button></div>
+          <div class="ops-path" id="ops-path" hidden></div>
         </section>
         <section class="curve-plot combine-win" id="combine-win" aria-labelledby="combine-win-title" hidden>
           <div class="lap-key-head"><h2 id="combine-win-title"></h2><button type="button" class="fs-win-btn lap-key-min" id="combine-win-dock" title="Put it back in its place under the ring" aria-label="Put it back in its place under the ring" data-i18n-title="cyclicGroups.combineCardDock" data-i18n-aria-label="cyclicGroups.combineCardDock"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M10.5 1.5 6 6"/><path d="M6 2.5V6h3.5"/><path d="M4.5 2.5H2v7.5h7.5V7.5"/></svg></button><button type="button" class="fs-win-btn lap-key-min" id="combine-win-min" title="Minimize" aria-label="Minimize" data-i18n-title="cyclicGroups.lapKeyMin" data-i18n-aria-label="cyclicGroups.lapKeyMin"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="6" x2="9" y2="6"/></svg></button></div>
@@ -15400,6 +15411,7 @@ function drawNecklace(G, paint){
   syncRingBodyHas();
   syncHopNums();
   syncLapKey(G);
+  syncOpsPath(G);
   syncOpsWin();
   syncFlogWin(G);
   drawCurvePlot(G);
@@ -19927,7 +19939,7 @@ function lapKeyShared(){ return paneHasPick && twoRings() && !!isoOrder(); }
 function setPaneHasPick(on){
   if (IS_ISOPANE || on === paneHasPick) return;
   paneHasPick = on;
-  if (drawn) syncLapKey(drawn.G);
+  if (drawn){ syncLapKey(drawn.G); syncOpsPath(drawn.G); }
 }
 function syncLapKey(G){
   var sw = IS_ISOPANE ? null : scalarWalk(G);
@@ -19973,6 +19985,55 @@ $('lap-key-min').addEventListener('click', function(){
   var task = ownBarTask('lap');
   if (task) task.focus();
 });
+// The path scalarWalk draws, summed up in the Combine elements window: the
+// beads it lands on from the identity to the result, the middle ones of a
+// long path left out, each in the colour its hop has on the ring, and its
+// steps and laps counted. Locked, with the other ring walking the image of
+// a, that ring's path stands under this one's, each named by its group.
+// While slow arrows run it follows them step by step, so its elements are
+// written into, not made again (see syncCombineKMod).
+var OPS_PATH_HEAD = 4, OPS_PATH_TAIL = 2;
+function syncOpsPath(G){
+  var box = $('ops-path'), sw = IS_PREVIEW || !ringDrawn(G) ? null : scalarWalk(G);
+  box.hidden = !sw;
+  if (!sw) return;
+  var P = kGroup(G), K = Math.abs(combo.k), sign = combo.k < 0 ? -1 : 1, m0 = sw.walk.length;
+  var steps = [];
+  for (var i = 0; i <= K; i++){
+    if (K >= OPS_PATH_HEAD + OPS_PATH_TAIL + 1 && i === OPS_PATH_HEAD){ steps.push(null); i = K - OPS_PATH_TAIL + 1; }
+    steps.push(i);
+  }
+  var lapOf = function(i){ return sw.tail ? (sw.per === 1 ? Math.max(0, i - sw.tail - 1) : 0) : Math.floor((i - 1) / m0); };
+  var part = function(at, tag, cls){
+    var el = box.children[at] || box.appendChild(document.createElement(tag));
+    el.className = cls;
+    return el;
+  };
+  var write = function(at, group, a, name){
+    var head = part(at, 'p', 'ops-path-group'), walk = part(at + 1, 'p', 'ops-path-walk');
+    head.hidden = !name;
+    walk.hidden = false;
+    walk.dir = 'ltr';
+    if (name) setTextData(head, group.label);
+    steps.forEach(function(i, n){
+      var el = walk.children[n] || walk.appendChild(document.createElement('span'));
+      el.hidden = false;
+      el.className = i ? 'is-hop ' + lapClass(lapOf(i)) : '';
+      setTextData(el, (n ? '→ ' : '') + (i === null ? '…' : elText(group, scalarOf(group === G ? P : group, a, sign * i))));
+    });
+    for (var n = steps.length; n < walk.children.length; n++) walk.children[n].hidden = true;
+  };
+  var H = !IS_ISOPANE && lapKeyShared() ? isoPaneGroup() : null, image = H ? isoImage(G)(combo.a) : undefined;
+  write(0, G, combo.a, image !== undefined);
+  if (image !== undefined) write(2, H, image, true);
+  else [2, 3].forEach(function(c){ part(c, 'p', c === 2 ? 'ops-path-group' : 'ops-path-walk').hidden = true; });
+  var laps = Math.floor(K / m0), text;
+  if (sw.loops) text = translate('cyclicGroups.opsPathStays', { count: sw.loops, k: K, el: elText(G, sw.walk[m0 - 1]) });
+  else if (sw.tail) text = K >= sw.tail + sw.per ? translate('cyclicGroups.opsPathCycle', { k: K, tail: sw.tail, per: sw.per }) : translate('cyclicGroups.opsPathSteps', { count: K });
+  else if (!laps) text = translate('cyclicGroups.opsPathSteps', { count: K });
+  else text = translate(K % m0 ? 'cyclicGroups.opsPathLapsMore' : 'cyclicGroups.opsPathLaps', { k: K, laps: laps, lap: m0, more: K % m0 });
+  setTextData(part(4, 'p', 'ops-path-sum'), text);
+}
 function openLapKey(){
   lapKeyOpen = true;
   if (drawn) syncLapKey(drawn.G);
@@ -24249,20 +24310,21 @@ curveWin.maxable = true;
 // Laps of the path, the one ring's key to both while they are locked, can
 // be dragged over the pane as well.
 var lapKeyWin = plotWindow(lapKeyEl, null, true);
-// The Combine elements choice in a window of its own: a ∗ b and aᵏ, or in
+// The Combine elements choice in a window of its own, over a summary of the
+// path aᵏ walks (syncOpsPath): a ∗ b and aᵏ, or in
 // hybrid mode a + b, ∑, a × b and ∏, with k and its buttons beside them. It
 // cannot be closed, only minimized into the bottom bar; locked, the one
 // ring's choice for both, it can be dragged over the pane as well. On a
 // phone the choice is in the Arrangement row.
 var opsWinEl = $('ops-win'), opsWin = plotWindow(opsWinEl, null, true);
-var opsWinOpen = true, opsTaskShown = false;
+var opsWinOpen = true, opsTaskShown = false, opsPathEl = $('ops-path');
 function syncOpsWin(){
   // Called before the lines above have run, it waits for the first render.
   if (!opsWin) return;
   var inWin = !IS_MOBILE && !IS_PREVIEW, box = $('combine-mode');
   if (inWin !== opsWinEl.contains(box)){
     box.style.left = box.style.top = '';
-    if (inWin) opsWinEl.appendChild(box);
+    if (inWin) opsWinEl.insertBefore(box, opsPathEl);
     else document.querySelector('#arrange-field .arrange-controls').prepend(box);
   }
   var on = inWin && !box.hidden, spawned = opsWinEl.hidden && on && opsWinOpen;

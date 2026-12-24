@@ -336,7 +336,10 @@
    heading in the aᵏ and a ∗ b buttons' right-click menus and its two
    choices: the arrows drawn at once, or each growing along its path),
    and zoomFit (the switch beside the zoom pill keeping every arrow, the
-   raw results' included, in sight), and combineStop (the stop button
+   raw results' included, in sight), and the opsPath* keys (the Combine
+   elements window's count of the steps and laps of the path aᵏ walks:
+   opsPathStays and opsPathCycle for hybrid mode's powers of a non-unit,
+   coming to rest on one element or in a cycle), and combineStop (the stop button
    beside the a ∗ b / aᵏ choice stopping slow arrows), and dhCylKeepBeads
    (the time cylinder menu's switch keeping every bead on every layer in
    polygon mode, off showing only the polygons' corners), and dhCylMax and
@@ -952,6 +955,11 @@
       combineModeTimes: 'Multiply two elements',
       combineModePower: 'Multiply one element by itself k times',
       opsWinShow: 'Show the Combine elements window',
+      opsPathSteps: { one: '{count} step', other: '{count} steps' },
+      opsPathLaps: '{k} steps: {laps} × the full lap of {lap}',
+      opsPathLapsMore: '{k} steps: {laps} × the full lap of {lap}, then {more} more',
+      opsPathStays: { one: '{k} steps, the last one staying at {el}', other: '{k} steps, the last {count} staying at {el}' },
+      opsPathCycle: '{k} steps: after step {tail} it goes round a cycle of {per}',
       about: 'About',
       aboutText: 'Finite Groups draws a group as a ring of beads, one bead for each element. Pick an element and its path around the ring shows the subgroup it generates; when the path reaches every bead, that element generates the whole group. You can explore addition and multiplication modulo n and the points of an elliptic curve, combine elements step by step, and open an isomorphic group beside the first to compare the two.',
       combineScalarGiven: 'a = {a}, k = {k}',
