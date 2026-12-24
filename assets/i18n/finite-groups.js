@@ -1505,7 +1505,7 @@
       fsetTabLook: 'Look and feel',
       fsetTabFormula: 'Formulas',
       fsetCatSub: 'Subgroup formulas',
-      fsetCatScale: 'Element scaling formulas',
+      fsetCatScale: 'Element scaling formulas (when the element expression slider ISN\'T set to \'Natural\')',
       scaleForm: 'Notation:',
       scaleFormSum: 'Operation specific: Σ',
       scaleFormProd: 'Operation specific: ∏',
