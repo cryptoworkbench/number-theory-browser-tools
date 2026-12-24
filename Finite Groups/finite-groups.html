@@ -25725,7 +25725,7 @@ function elementTap(x){
 // own, 'additive' or 'multiplicative'; '' for the general a ∗ b and aᵏ, a
 // curve's only ones. Locked, the one choice stands for both rings, so it
 // stays general unless both groups have the one operation.
-var combineOwnShown;
+var combineOwnShown, combineTipN;
 function combineOwnOp(){
   if (state.combineGen || state.ec) return '';
   if (!IS_ISOPANE && drawn && isoPane && isoLinked()){
@@ -25770,14 +25770,18 @@ function syncCombineMode(){
     tk(el, 'cyclicGroups.combineModeElement');
     tk(sc, 'cyclicGroups.combineModeScalar');
   }
-  // Hybrid mode's tips name a, b and k in italics, as the buttons write them.
+  // Hybrid mode's tips name a, b and k in italics, as the buttons write them,
+  // and ∑'s and ∏'s the group a is scaled within, of the modulus on show.
+  combineTipN = state.n;
   if (hybrid) [[el, 'cyclicGroups.combineModeAdd'], [sc, 'cyclicGroups.combineModeSum'], [tm, 'cyclicGroups.combineModeTimes'], [pw, 'cyclicGroups.combineModePower']].forEach(function(p){
-    var plain = translate(p[1], { a: 'a', b: 'b', k: 'k' }), its = {};
+    var mode = p[0] === pw ? 'multiplicative' : 'additive', label = '⟨ℤ/' + state.n + 'ℤ, ' + (p[0] === pw ? '×' : '+') + '⟩';
+    var plain = translate(p[1], { a: 'a', b: 'b', k: 'k', group: label }), its = {};
     if (p[0].titleMath && p[0].title === plain) return;
     // The key goes, as the page's own pass over the keys would drop the italics.
     p[0].removeAttribute('data-i18n-title');
     p[0].removeAttribute('data-i18n-aria-label');
     ['a', 'b', 'k'].forEach(function(x){ (its[x] = document.createElement('i')).textContent = x; });
+    its.group = mInline(mGroupOf(mode, state.n), label);
     setTitleMath(p[0], plain, tNode(p[1], its));
     p[0].setAttribute('aria-label', plain);
   });
@@ -33067,8 +33071,8 @@ function render(){
   var shown = ringDynamicEl.querySelector('.ring');
   syncEcControls();
   // In and out of hybrid mode the Element operations choice changes buttons,
-  // and with the operation its signs.
-  if (combineModeEl.classList.contains('is-hybrid') !== hybridState() || combineOwnShown !== combineOwnOp()) syncCombineMode();
+  // and with the operation its signs; within it, its tips name the modulus.
+  if (combineModeEl.classList.contains('is-hybrid') !== hybridState() || combineOwnShown !== combineOwnOp() || (hybridState() && combineTipN !== state.n)) syncCombineMode();
   var G = currentGroup();
   document.documentElement.classList.toggle('is-ring-undrawn', !ringDrawn(G));
   if (revealKey !== null && revealKey !== G.key) state.revealAs = null;
