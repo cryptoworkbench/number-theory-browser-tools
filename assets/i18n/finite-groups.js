@@ -347,7 +347,9 @@
    raw results' included, in sight), and the opsPath* keys (the Combine
    elements window's count of the steps and laps of the path aᵏ walks:
    opsPathStays and opsPathCycle for hybrid mode's powers of a non-unit,
-   coming to rest on one element or in a cycle), and lapKeyOne and lapKeyMany
+   coming to rest on one element or in a cycle, opsPathWriteOut and
+   opsPathSumUp for what a click on its cycle does, and opsPathMoreLaps over
+   the ellipsis between the laps written out), and lapKeyOne and lapKeyMany
    (the tip over a cycle in that path: a lap colour's laps and the k they
    stand for), and combineKName (the name before k's field in that window),
    and combineStop (the stop button
@@ -969,6 +971,9 @@
       opsPathLapsMore: '{k} steps: {laps} × the full lap of {lap}, then {more} more',
       opsPathStays: { one: '{k} steps, the last one staying at {el}', other: '{k} steps, the last {count} staying at {el}' },
       opsPathCycle: '{k} steps: after step {tail} it goes round a cycle of {per}',
+      opsPathWriteOut: 'Click to write out every lap',
+      opsPathSumUp: 'Click to sum the laps up',
+      opsPathMoreLaps: { one: '{count} more lap', other: '{count} more laps' },
       about: 'About',
       aboutText: 'Finite Groups draws a group as a ring of beads, one bead for each element. Pick an element and its path around the ring shows the subgroup it generates; when the path reaches every bead, that element generates the whole group. You can explore addition and multiplication modulo n and the points of an elliptic curve, combine elements step by step, and open an isomorphic group beside the first to compare the two.',
       combineScalarGiven: 'a = {a}, k = {k}',

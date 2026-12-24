@@ -1936,6 +1936,9 @@
   .ops-path-list.is-first .ops-open{ margin-left:calc(-1 * var(--path-hang, 0px)); }
   .ops-path-list{ font-family:var(--font-mono); font-size:.88rem; line-height:1.5; color:var(--text); }
   .ops-path-list math.m-inline{ font-size:1.08em; }
+  /* A line breaks after a comma only: no bracket or comma stands alone. */
+  .ops-path-list{ white-space:nowrap; }
+  .ops-path-list wbr{ white-space:normal; }
   /* Each stands on its lap's colour, light enough for a bead of that same
      colour to stand out. */
   .ops-path-list{ padding:.16em 0; border-radius:.4em; background:color-mix(in srgb, var(--walk) 48%, transparent); -webkit-box-decoration-break:clone; box-decoration-break:clone; }
@@ -1949,6 +1952,10 @@
   .ops-run{ border-radius:.4em; }
   .ops-run:not(:first-child){ border-start-start-radius:0; border-end-start-radius:0; }
   .ops-run-end{ border-start-start-radius:.4em; border-end-start-radius:.4em; }
+  /* A cycle, summed up or written out: a click turns it into the other. */
+  .ops-path-list.is-cycle{ cursor:pointer; }
+  .ops-path-list.is-cycle:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; }
+  .lap-tip-hint{ margin:6px 0 0; color:var(--text-dim); }
   .ops-win .combine-seg > button{ min-width:72px; min-height:36px; }
   /* With Follow element clicks on, a click picks G instead of combining:
      the a ∗ b / aᵏ choice greys out under a thin dark-red cross, and is locked,
@@ -20071,17 +20078,19 @@ function setPaneHasPick(on){
 // What hovering a cycle in the Element operations window shows: the laps that
 // went all round it, laps of them, listed by colour, each with the k it
 // stands for: up to three laps per colour, then an ellipsis; k signed as
-// entered. The rows, and the same in plain text.
-function cycleTip(sw, laps){
-  var sign = combo.k < 0 ? -1 : 1, tail = sw.tail || 0, list = document.createElement('ul'), plain = [];
+// entered. Written out lap by lap, hovering a lap shows that one's (only).
+// Below them, what a click does. The rows, and the same in plain text.
+function cycleTip(sw, laps, only){
+  var sign = combo.k < 0 ? -1 : 1, tail = sw.tail || 0, node = document.createElement('div'), list = node.appendChild(document.createElement('ul')), plain = [];
   list.className = 'lap-list';
   var range = function(L){
-    var from = L ? tail + L * sw.per + 1 : 1, to = tail + (L + 1) * sw.per;
+    var from = L ? tail + L * sw.per + 1 : 1, to = Math.min(Math.abs(combo.k), tail + (L + 1) * sw.per);
     return from === to ? signed(sign * from) : signed(sign * from) + (sign < 0 ? ' – ' : '–') + signed(sign * to);
   };
-  for (var c = 0; c < Math.min(LAP_COLORS, laps); c++){
-    var ls = [];
-    for (var L = c; L < laps && ls.length < 4; L += LAP_COLORS) ls.push(L);
+  var one = only !== undefined;
+  for (var c = one ? only : 0; c < (one ? only + 1 : Math.min(LAP_COLORS, laps)); c++){
+    var ls = one ? [only] : [];
+    for (var L = c; !one && L < laps && ls.length < 4; L += LAP_COLORS) ls.push(L);
     var more = ls.length > 3;
     if (more) ls.pop();
     var lapNos = ls.map(function(L){ return L + 1; }).join(', ') + (more ? ', …' : '');
@@ -20092,7 +20101,19 @@ function cycleTip(sw, laps){
     li.appendChild(document.createElement('span')).textContent = text;
     plain.push(text);
   }
-  return { node: list, plain: plain.join('\n') };
+  var hint = node.appendChild(document.createElement('p'));
+  hint.className = 'lap-tip-hint';
+  hint.textContent = translate(one ? 'cyclicGroups.opsPathSumUp' : 'cyclicGroups.opsPathWriteOut');
+  return { node: node, plain: plain.join('\n') + '\n\n' + hint.textContent };
+}
+// Whether the path's cycle is written out, a sequence for each lap in that
+// lap's colour, instead of summed up as a set: a click on it turns the one
+// into the other. Written out, at most about OPS_LAPS_MAX members stand
+// there: past that the laps in the middle make way for an ellipsis.
+var opsLapsOut = false, OPS_LAPS_MAX = 300;
+function turnOpsLaps(){
+  opsLapsOut = !opsLapsOut;
+  if (drawn) syncOpsPath(drawn.G);
 }
 // The path scalarWalk draws, summed up in the Element operations window: the
 // beads it lands on from the identity to the result, and its steps and laps
@@ -20121,17 +20142,31 @@ function syncOpsPath(G, quiet){
     for (var i = from; i <= to; i++){ list.push(x); x = P.combine(x, by); }
     return list;
   };
-  // A subgroup's members in the order its row has them there; a cycle that
-  // is no subgroup of G, in the order the path goes through it.
-  var cycle = !around ? [] : P === G ? rowMembers(G, a, state.autoShift ? turned(arrangement(G)) : arrangement(G)) : lap(P, a, tail + per).slice(tail);
+  // Summed up, a subgroup's members in the order its row has them there; a
+  // cycle that is no subgroup of G, in the order the path goes through it.
+  var cycle = !around || opsLapsOut ? [] : P === G ? rowMembers(G, a, state.autoShift ? turned(arrangement(G)) : arrangement(G)) : lap(P, a, tail + per).slice(tail);
   var rest = around ? (K - tail) % per : 0;
-  var lists = [hops(0, around ? tail - 1 : K), cycle], again = rest ? new Set(hops(K - rest, K)) : null;
+  // Each list in the colour its hops have on the ring: the first stretch the
+  // first lap's; a cycle that of the last lap that went all round it, and
+  // what the lap under way has reached of it again (again) that lap's;
+  // written out, each lap its own (lap), from the bead it leaves.
+  var lists = [{ els: hops(0, around ? tail - 1 : K), color: 0 }];
+  if (around && !opsLapsOut) lists.push({ els: cycle, color: walkLap(sw, tail + around * per), again: rest ? new Set(hops(K - rest, K)) : null, tip: cycleTip(sw, around) });
+  else if (around){
+    var round = hops(tail, tail + per - 1), count = around + (rest ? 1 : 0), most = Math.max(3, Math.floor(OPS_LAPS_MAX / per)), cut = count > most ? count - most : 0;
+    for (var L = 0; L < count; L++){
+      if (cut && L === most - 2){
+        lists.push({ gap: cut, els: [] });
+        L += cut;
+      }
+      lists.push({ els: L < around ? round : round.slice(0, rest + 1), color: L, lap: true, tip: cycleTip(sw, around, L) });
+    }
+  }
   var part = function(at, cls){
     var el = box.children[at] || box.appendChild(document.createElement('p'));
     el.className = cls;
     return el;
   };
-  var tip = around ? cycleTip(sw, around) : null;
   var write = function(at, group, H){
     // The other ring's side reveals into its own reference table, as it
     // does in the merged subgroups window.
@@ -20141,21 +20176,32 @@ function syncOpsPath(G, quiet){
     walk.dir = 'ltr';
     if (paired) setTextData(head, group.label);
     // Each list, and before it the + that joins it to the one it follows.
+    while (walk.children.length > 2 * lists.length){ walk.lastChild.remove(); fresh = true; }
     lists.forEach(function(list, n){
       var plus = walk.children[2 * n] || walk.appendChild(document.createElement('span'));
       var el = walk.children[2 * n + 1] || walk.appendChild(document.createElement('span'));
-      el.hidden = !list.length;
+      el.hidden = !list.els.length && !list.gap;
       plus.hidden = el.hidden || first;
       setTextData(plus, ' +\u00a0');
-      // Each in the colour its hops have on the ring: the first stretch the
-      // first lap's, a cycle that of the last lap that went all round it,
-      // what the lap under way has reached of it again that lap's.
-      el.className = 'ops-path-list ' + lapClass(n ? walkLap(sw, tail + around * per) : 0) + (first && !el.hidden ? ' is-first' : '');
+      if (list.gap){
+        el.className = 'ops-path-gap';
+        if (el.opsSig !== 'gap'){ el.textContent = '…'; el.opsSig = 'gap'; fresh = true; }
+        var more = translate('cyclicGroups.opsPathMoreLaps', { count: list.gap });
+        if (el.title !== more || el.titleMath) setTitleMath(el, more, null);
+        return;
+      }
+      el.className = 'ops-path-list ' + lapClass(list.color) + (first && !el.hidden ? ' is-first' : '') + (list.tip ? ' is-cycle' : '');
+      // One stop for the Tab key, however many laps are written out.
+      if (n === 1){
+        el.setAttribute('role', 'button');
+        el.tabIndex = 0;
+        el.setAttribute('aria-expanded', String(opsLapsOut));
+      }
       if (el.hidden) return;
       first = false;
-      if (opsPathList(el, G, list, H, n ? '{}' : '[]', n ? again : null, lapClass(walkLap(sw, K)))) fresh = true;
+      if (opsPathList(el, G, list.els, H, n && !list.lap ? '{}' : '[]', list.again, lapClass(walkLap(sw, K)))) fresh = true;
       // Hovered, a cycle shows the colours of the laps round it so far.
-      if (n === 1 && el.title !== tip.plain){ setTitleMath(el, tip.plain, tip.node); syncTitleTip(); }
+      if (list.tip && el.title !== list.tip.plain){ setTitleMath(el, list.tip.plain, H ? list.tip.node.cloneNode(true) : list.tip.node); syncTitleTip(); }
     });
   };
   var pane = !IS_ISOPANE && (still ? twoRings() && !!isoOrder() : pathShared()) ? isoPaneGroup() : null, image = pane ? isoImage(G)(a) : undefined, paired = image !== undefined;
@@ -20204,18 +20250,19 @@ function opsPathList(el, G, members, H, ends, again, cls){
     el.opsOpen.classList.add('ops-open');
   }
   // Each member's nodes: one with its comma or closing brace, or, where a
-  // run ends, the two apart, held on one line by a word joiner.
+  // run ends, the two apart; and after a comma, where the line may break.
   var nodes = members.map(function(x, i){
     if (were && were[i] === keys[i]) return old[i];
     var y = H ? phi(x) : x, end = ends.charAt(1), tail = i === last ? end : ', ';
     var chip = memberMath(x, f.r(y)), sign = i === last ? mo(end, true) : comma();
-    if (!cut[i]) return [mInline(mrow(chip, sign), f.p(y) + tail)];
+    var stop = i === last ? [] : [document.createElement('wbr')];
+    if (!cut[i]) return [mInline(mrow(chip, sign), f.p(y) + tail)].concat(stop);
     // The brace stays as tall as beside its member.
     if (i === last) sign = mrow(sign, mEl('mpadded', [mEl('mphantom', [chip.cloneNode(true)])], { width: '0' }));
     var held = document.createElement('span');
     held.className = 'ops-run-end';
     held.appendChild(mInline(chip, f.p(y)));
-    return [held, document.createTextNode('\u2060'), mInline(sign, tail)];
+    return [held, mInline(sign, tail)].concat(stop);
   });
   old.forEach(function(ns, i){ if (ns !== nodes[i]) ns.forEach(function(node){ node.remove(); }); });
   el.opsNodes = nodes;
@@ -24618,6 +24665,25 @@ function setOpsWin(open){
 }
 $('ops-win-min').addEventListener('click', function(){ setOpsWin(false); });
 // A path that scrolls keeps the mouse wheel to itself.
+// A press on the path's cycle that lets go where it began is a click on it
+// (see turnOpsLaps); one that moves drags the window, which takes the
+// pointer, so the click itself never reaches the cycle.
+var opsPress = null;
+opsPathEl.addEventListener('pointerdown', function(e){
+  opsPress = e.button === 0 && e.target.closest('.is-cycle') ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
+});
+opsWinEl.addEventListener('pointerdown', function(e){ if (!opsPathEl.contains(e.target)) opsPress = null; });
+opsWinEl.addEventListener('pointerup', function(e){
+  if (opsPress && opsPress.id === e.pointerId && Math.abs(e.clientX - opsPress.x) + Math.abs(e.clientY - opsPress.y) < 5) turnOpsLaps();
+});
+// Nor is a double click there one on the window, which puts that back.
+opsWinEl.addEventListener('dblclick', function(e){ if (opsPress) e.stopImmediatePropagation(); }, true);
+opsPathEl.addEventListener('keydown', function(e){
+  if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.closest('.is-cycle')) return;
+  e.preventDefault();
+  e.stopPropagation();
+  turnOpsLaps();
+});
 function opsPathScrolls(t){ return opsPathEl.contains(t) && opsPathEl.scrollHeight > opsPathEl.clientHeight + 1; }
 // Larger with k beside the choice, or a longer path: at an edge it moves
 // back inside.
