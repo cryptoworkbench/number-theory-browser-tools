@@ -957,6 +957,8 @@
       lapKeyMany: 'Laps {laps}: k = {k}',
       combineModeElement: 'Combine two elements',
       combineModeScalar: 'Combine one element with itself k times',
+      combineModeElementOp: 'Combine \'{a}\' and \'{b}\' using the group operation',
+      combineModeScalarOp: 'Combine \'{a}\' with itself {k} times, using the group operation',
       combineModeAdd: 'Combine {a} and {b} through addition',
       combineModeSum: 'Combine {a} with itself {k} times, through addition. This scales {a} within {group}',
       combineModeTimes: 'Combine {a} and {b} through multiplication',
