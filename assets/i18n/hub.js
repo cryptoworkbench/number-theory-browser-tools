@@ -93,6 +93,7 @@
       'card.wheel.title': 'Equivalence Wheel',
       'card.wheel.titleCongruency': 'Congruency Wheel',
       'card.wheel.titleResidue': 'Residue Wheel',
+      'card.wheel.titleResidueClass': 'Residue Class Wheel',
       'card.wheel.desc': 'Every natural number belongs to exactly one equivalence class modulo N — arranged here as concentric rings and wedges, one wedge per class.',
       'card.totient.title': "Euler's Totient Function",
       'card.totient.desc': 'Count how many numbers below n share no factor with n — not with a formula, but by running the Euclidean algorithm against every single one of them and tallying who survives.',

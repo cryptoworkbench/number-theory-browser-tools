@@ -13,7 +13,7 @@
 
    NT.choice.wheelName is one such channel shared by the pages: the name
    chosen in Finite Groups' settings window for its wheel ('congruency',
-   'residue' or 'equivalence'), which names the Equivalence Wheel tool too
+   'residue', 'equivalence' or 'residueclass'), which names the Equivalence Wheel tool too
    (see assets/site-header.js). Read with explicit(): null until chosen.
 
    Classic script, IIFE, "use strict". It is loaded in <head>, before
@@ -99,7 +99,7 @@
   }
 
   var NT = (typeof window !== 'undefined') ? (window.NT = window.NT || {}) : {};
-  var WHEEL_NAMES = ['congruency', 'residue', 'equivalence'];
+  var WHEEL_NAMES = ['congruency', 'residue', 'equivalence', 'residueclass'];
   var wheelName = channel({ param: 'wheelname', key: 'cyclic-groups-wheel-name', valid: function (v) { return WHEEL_NAMES.indexOf(v) !== -1 ? v : null; } });
   NT.choice = Object.freeze({ channel: channel, wheelName: wheelName });
 })();

@@ -317,12 +317,13 @@
    wheel submenu: the switch showing the wheel, the switch turning its
    numbers upright again after every turn of the ring, and the rings' cell
    height with its two buttons and its reset button),
-   and wheelNameLabel, wheelNameCongruency, wheelNameResidue and
-   wheelNameEquivalence (the Congruency wheel tab's Preferred name for this
-   feature) with the Res and Eqv twins of the strings naming the wheel
+   and wheelNameLabel, wheelNameCongruency, wheelNameResidue,
+   wheelNameEquivalence and wheelNameResidueClass (the Congruency wheel
+   tab's Preferred name for this
+   feature) with the Res, Eqv and Cls twins of the strings naming the wheel
    (fsetTabWheel, wheelEnable, ringWheel, ringWheelShow, reduceAskCoprime,
-   reduceAskPast, dhCylWheel, dhCylWheelRawNo, dhCylRingsTip, each with Res
-   or Eqv after it), which it swaps in,
+   reduceAskPast, dhCylWheel, dhCylWheelRawNo, dhCylRingsTip, each with Res,
+   Eqv or Cls after it), which it swaps in,
    and combineCardDetach, combineCardDock, combineWinAb, combineWinAk,
    combineWinShowAb and combineWinShowAk (a ∗ b's and aᵏ's lines detached
    into a window and put back, the window's titles, and its task in the
@@ -1540,6 +1541,16 @@
       dhCylWheelEqv: 'Equivalence wheel floor',
       dhCylWheelRawNoEqv: 'Only with the equivalence wheel floor',
       dhCylRingsTipEqv: 'How many rings the equivalence wheel floor has',
+      wheelNameResidueClass: 'Residue class wheel',
+      fsetTabWheelCls: 'Residue class wheel',
+      wheelEnableCls: 'Enable Residue class wheel:',
+      ringWheelCls: 'Residue class wheel',
+      ringWheelShowCls: 'Show the residue class wheel',
+      reduceAskCoprimeCls: 'Only numbers coprime to the modulus \'%\' (currently {n}) exist on this residue class wheel!',
+      reduceAskPastCls: '{v} lies on ring {ring} of the residue class wheel, past the {depth} rings it shows here',
+      dhCylWheelCls: 'Residue class wheel floor',
+      dhCylWheelRawNoCls: 'Only with the residue class wheel floor',
+      dhCylRingsTipCls: 'How many rings the residue class wheel floor has',
       wheelRawMode: 'Show raw results before reduction:',
       wheelUprightTab: 'Keep the numbers readable at every turn:',
       wheelThickTab: 'Cell height:',

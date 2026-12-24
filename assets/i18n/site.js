@@ -57,6 +57,7 @@
       'nav.wheel': 'Equivalence Wheel',
       'nav.wheelCongruency': 'Congruency Wheel',
       'nav.wheelResidue': 'Residue Wheel',
+      'nav.wheelResidueClass': 'Residue Class Wheel',
       'nav.totient': "Euler's Totient",
       'nav.cayley': 'Cayley Table',
       'nav.cyclicGroups': 'Finite Groups',

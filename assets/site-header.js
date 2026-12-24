@@ -18,8 +18,8 @@
    The Equivalence Wheel tool is named as the visitor named the wheel in
    Finite Groups' settings window (NT.choice.wheelName), wherever its name
    shows: its nav link, its hub card and its own title and heading, each
-   key in WHEEL_NAME_KEYS swapped for its Congruency or Residue twin (the
-   key with that word after it). Unchosen, or chosen Equivalence, it keeps
+   key in WHEEL_NAME_KEYS swapped for its Congruency, Residue or
+   ResidueClass twin (the key with that word after it). Unchosen, or chosen Equivalence, it keeps
    its own name. It follows a choice made in another tab, and in the same
    page on the 'nt-wheelname' event Finite Groups sends, whose detail is
    the new name. */
@@ -136,13 +136,13 @@
   header.appendChild(h('div', { 'class': 'site-header-inner' }, [brand, menu, nav, lang, theme]));
 
   var WHEEL_NAME_KEYS = ['site.nav.wheel', 'hub.card.wheel.title', 'wheel.title', 'wheel.heading'];
-  var WHEEL_NAME_TWINS = { congruency: 'Congruency', residue: 'Residue' };
+  var WHEEL_NAME_TWINS = { congruency: 'Congruency', residue: 'Residue', residueclass: 'ResidueClass' };
   function nameWheelTool(name) {
     var twin = WHEEL_NAME_TWINS[name] || '';
     var nodes = document.querySelectorAll('[data-i18n]');
     for (var i = 0; i < nodes.length; i++) {
       var key = nodes[i].getAttribute('data-i18n');
-      var base = WHEEL_NAME_KEYS.filter(function (k) { return key === k || key === k + 'Congruency' || key === k + 'Residue'; })[0];
+      var base = WHEEL_NAME_KEYS.filter(function (k) { return key === k || key === k + 'Congruency' || key === k + 'Residue' || key === k + 'ResidueClass'; })[0];
       if (!base || key === base + twin) continue;
       nodes[i].setAttribute('data-i18n', base + twin);
       nodes[i].textContent = I.translate(base + twin);
