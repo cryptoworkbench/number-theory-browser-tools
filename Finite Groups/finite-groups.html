@@ -18329,11 +18329,17 @@ function syncBarKey(){
   ringKeyH = h;
   if (h) body.style.setProperty('--ring-key-h', h + 'px');
   else body.style.removeProperty('--ring-key-h');
+  // Windows at the bar move up with it, the pane's too.
+  replaceWinsSoon();
+  if (drawn) postIsoShared(false);
 }
 if (!IS_ISOPANE && typeof ResizeObserver === 'function'){
   var barKeyRo = new ResizeObserver(function(){ syncBarKey(); });
   [legendPanelEl, $('legend-panel-pane'), $('ring-bar').parentNode].forEach(function(el){ if (el) barKeyRo.observe(el); });
 }
+// The pane's own colour key, shown on the bar while unlocked, lifts its windows
+// likewise (see plotFloor).
+if (IS_ISOPANE && typeof ResizeObserver === 'function') new ResizeObserver(function(){ replaceWinsSoon(); }).observe(legendPanelEl);
 // The bottom bar's right click, on its empty spots (its buttons and the
 // zoom slider keep their own): Keep solid, then Keep frosted, one at most.
 document.addEventListener('contextmenu', function(e){
@@ -23567,12 +23573,19 @@ function openCurvePlot(){
   curveWin.place(curveWin.at.x, curveWin.at.y);
 }
 // How low a plot's window may go: down onto the bottom bar. The pane's
-// frame reaches down to the bar behind the rows under both rings (its
-// foot, kept empty), so there it may hang over those rows too. With no
-// bar, above the window's padding.
+// frame reaches on down behind the rows under both rings and the holder's
+// bar (its foot, kept empty), so there it may hang over those rows too, but
+// stops at the bar as this ring's does: hostBarH, the bar's height as the
+// holder tells it, and unlocked at the pane's own colour key, which stands
+// on the bar as part of it. With no bar, above the window's padding.
+var hostBarH = 0;
 function plotFloor(body){
   var b = boxOf(body), bar = !IS_ISOPANE && body.querySelector(':scope > .ring-bar');
-  if (IS_ISOPANE) return b.bottom;
+  if (IS_ISOPANE){
+    var floor = b.bottom - hostBarH;
+    if (document.documentElement.classList.contains('is-iso-unlinked') && legendPanelEl.offsetParent && legendPanelEl.offsetHeight) floor = Math.min(floor, boxOf(legendPanelEl).top);
+    return floor;
+  }
   if (bar && bar.offsetParent) return boxOf(bar).top;
   return b.bottom - (parseFloat(getComputedStyle(body).paddingBottom) || 0);
 }
@@ -23798,8 +23811,10 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
   // expression reference table) takes every tile of the room under them
   // instead, and maximized the room under them too, never lying over the rows.
   var tileRoom = function(body, t){ return maxRoom(body, !t[4] && !win.underRows, true); };
+  // In the pane one maximized stops at the bottom bar too, which lies over
+  // the pane's frame and would hide its foot.
   var maxRoom = function(body, maxed, tiled){
-    var b = boxOf(body), top = maxed ? b.top : topRowsBottom(body), bottom = maxed && !tiled ? b.bottom : plotFloor(body);
+    var b = boxOf(body), top = maxed ? b.top : topRowsBottom(body), bottom = maxed && !tiled && !IS_ISOPANE ? b.bottom : plotFloor(body);
     var panel = bottomPanelTop(body);
     if (panel !== null) bottom = Math.min(bottom, panel);
     return { top: top, bottom: Math.max(top, bottom) };
@@ -30326,7 +30341,7 @@ function isoSharedPayload(){
   return p;
 }
 function isoSharedAll(){
-  return { ringhost: 'shared', cayleyUndock: cayleyUndockNow, cayleyMerged: cayleyMerged(), linked: isoLinked(), isogen: isoPane ? isoPane.h : null, isosub: !!(isoPane && isoPane.hsub === true), lock: !!(isoPane && isoPane.lockNow), gen: isoPane && isoPane.lockNow ? isoLockGen() : null, expr: isoPane && isoPane.lockNow && Number.isInteger(isoPane.lockExpr) ? isoPane.lockExpr : null, colors: state.colors, colorBy: state.colorBy, picks: state.picks, legend: legendShown, elSide: state.elSide, dir: state.dir, backward: state.backward, swapColors: state.swapColors, oneLine: state.oneLine, oneLinePair: state.oneLinePair, oneLineSquare: state.oneLineSquare, oneLineCube: state.oneLineCube, oneLineFourth: state.oneLineFourth, oneLineFifth: state.oneLineFifth, oneLineSixth: state.oneLineSixth, powerSides: state.powerSides, powerExps: state.powerExps, powerLayers: state.powerLayers, customColors: state.customColors, inColor: state.inColor, outColor: state.outColor, akey: state.akey, rowsLook: state.rowsLook, cardLooks: state.cardLooks, winRest: state.winRest, winHot: state.winHot, blurBeads: state.blurBeads, menusSolid: state.menusSolid, centreMod: state.centreMod, centreModOn: state.centreModOn, hopNums: state.hopNums, hopNumsOn: state.hopNumsOn, wheelName: state.wheelName, cord: state.cord, guide: state.guide, genexp: genExpShown(), split: splitOn && subgroupsPanelEl.parentNode === ringSplitEl, dock: paneDockRect(), splitShare: splitShare, zoomwheel: zoomWheelOn, formulaRow: state.subFormulaRowR, formulaRing: state.subFormulaRingR, fswap: state.fSwapR, fmap: fmapPair(state.fmapR), chosenBase: state.chosenBaseR, logBaseLock: state.logBaseLockR, simplify: state.subSimplify, bare: state.subBare, idxGeneral: state.idxGeneral, sizeName: state.sizeName, lagrangeOff: state.lagrangeOff, combineMode: state.combineMode, combineK: state.combineK, combineSqm: state.combineSqm, combineSqmWay: state.combineSqmWay, combineSlow: state.combineSlow, combineSlowAb: state.combineSlowAb, zoom: twoRings() && isoTurnsTogether() ? ringZoom : null, foot: paneFoot, footKey: paneFootKey, sel: isoSelNow(), pref: state.prefDir, swaps: paneSwapList(), others: paneOtherList() };
+  return { ringhost: 'shared', cayleyUndock: cayleyUndockNow, cayleyMerged: cayleyMerged(), linked: isoLinked(), isogen: isoPane ? isoPane.h : null, isosub: !!(isoPane && isoPane.hsub === true), lock: !!(isoPane && isoPane.lockNow), gen: isoPane && isoPane.lockNow ? isoLockGen() : null, expr: isoPane && isoPane.lockNow && Number.isInteger(isoPane.lockExpr) ? isoPane.lockExpr : null, colors: state.colors, colorBy: state.colorBy, picks: state.picks, legend: legendShown, elSide: state.elSide, dir: state.dir, backward: state.backward, swapColors: state.swapColors, oneLine: state.oneLine, oneLinePair: state.oneLinePair, oneLineSquare: state.oneLineSquare, oneLineCube: state.oneLineCube, oneLineFourth: state.oneLineFourth, oneLineFifth: state.oneLineFifth, oneLineSixth: state.oneLineSixth, powerSides: state.powerSides, powerExps: state.powerExps, powerLayers: state.powerLayers, customColors: state.customColors, inColor: state.inColor, outColor: state.outColor, akey: state.akey, rowsLook: state.rowsLook, cardLooks: state.cardLooks, winRest: state.winRest, winHot: state.winHot, blurBeads: state.blurBeads, menusSolid: state.menusSolid, centreMod: state.centreMod, centreModOn: state.centreModOn, hopNums: state.hopNums, hopNumsOn: state.hopNumsOn, wheelName: state.wheelName, cord: state.cord, guide: state.guide, genexp: genExpShown(), split: splitOn && subgroupsPanelEl.parentNode === ringSplitEl, dock: paneDockRect(), splitShare: splitShare, zoomwheel: zoomWheelOn, formulaRow: state.subFormulaRowR, formulaRing: state.subFormulaRingR, fswap: state.fSwapR, fmap: fmapPair(state.fmapR), chosenBase: state.chosenBaseR, logBaseLock: state.logBaseLockR, simplify: state.subSimplify, bare: state.subBare, idxGeneral: state.idxGeneral, sizeName: state.sizeName, lagrangeOff: state.lagrangeOff, combineMode: state.combineMode, combineK: state.combineK, combineSqm: state.combineSqm, combineSqmWay: state.combineSqmWay, combineSlow: state.combineSlow, combineSlowAb: state.combineSlowAb, zoom: twoRings() && isoTurnsTogether() ? ringZoom : null, foot: paneFoot, footKey: paneFootKey, bar: paneBarH(), sel: isoSelNow(), pref: state.prefDir, swaps: paneSwapList(), others: paneOtherList() };
 }
 // The subgroup chosen, as the select message gives it ({ k, follow, beads }), for
 // a flip to carry over to the pane with it; null while not interlocked.
@@ -30364,6 +30379,14 @@ if (!IS_ISOPANE && window.ResizeObserver){
   paneFootRo.observe(isoPaneEl);
   paneFootRo.observe(isoPaneEl.parentNode);
 }
+// The bottom bar's height over the pane: unlocked, without the room it
+// takes up behind this ring's colour key, which is cut away there.
+function paneBarH(){
+  var bar = $('ring-bar');
+  if (!bar || !bar.offsetParent) return 0;
+  if (document.documentElement.classList.contains('is-iso-unlinked')) return parseFloat(getComputedStyle(bar.parentNode).getPropertyValue('--ring-bar-h')) || 0;
+  return Math.round(boxOf(bar).height * 100) / 100;
+}
 function postIsoShared(force){
   syncPaneFoot();
   if (IS_ISOPANE || !isoPaneFrame) return;
@@ -30395,6 +30418,10 @@ function applyIsoShared(d){
   if (Number.isInteger(d.zoom)) applyZoom(d.zoom);
   if (Number.isFinite(d.foot) && d.foot >= 0 && d.foot < 4000) document.documentElement.style.setProperty('--pane-foot', Math.round(d.foot) + 'px');
   if (Number.isFinite(d.footKey) && d.footKey >= 0 && d.footKey < 4000) document.documentElement.style.setProperty('--pane-foot-key', Math.round(d.footKey) + 'px');
+  if (Number.isFinite(d.bar) && d.bar >= 0 && d.bar < 4000 && d.bar !== hostBarH){
+    hostBarH = d.bar;
+    replaceWinsSoon();
+  }
   if (flag(d.colors)) state.colors = d.colors;
   if (flag(d.backward)) state.backward = d.backward;
   if (flag(d.swapColors)) state.swapColors = d.swapColors;
