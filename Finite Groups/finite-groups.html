@@ -20090,18 +20090,19 @@ function cycleTip(sw, laps){
 // it completes a set, {x, y, …}, written once however often it goes round,
 // and a + joins them: [1, 2] + {4, 8, 16, …}. The steps after the cycle's
 // last whole lap colour the members they reach again. With k = 0 it has not
-// left the identity: [E], in hybrid mode its operation's. Both are written as
+// left the identity, whatever a is, so [0] (for ℤ/nℤ under addition) stands
+// there before an a is picked too. Both are written as
 // the subgroups window writes a row's members (opsPathList). Locked, with
 // the other ring walking the image of a, that ring's path stands under this
 // one's, each named by its group. quiet (a redraw of the subgroups window)
 // fits the window again only when something was written anew.
 function syncOpsPath(G, quiet){
-  var box = $('ops-path'), off = IS_PREVIEW || !ringDrawn(G), still = !off && combo.k === 0 && comboLive(G);
-  var P = kGroup(G), sw = off ? null : still ? { walk: [P.identity], per: P.orders[combo.a] } : scalarWalk(G);
+  var box = $('ops-path'), off = IS_PREVIEW || !ringDrawn(G), live = comboLive(G);
+  var still = !off && (live ? combo.k === 0 : scalarMode() && state.combineK === 0 && !combineModeEl.classList.contains('is-out'));
+  var P = kGroup(G), sw = off ? null : still ? { walk: [P.identity], per: 1 } : scalarWalk(G);
   box.hidden = !sw;
   if (!sw) return;
-  var named = !still ? null : !hybridOn(G) ? 'E' : P === G ? 'E₊' : 'E×';
-  var K = Math.abs(combo.k), a = combo.a, m0 = sw.walk.length, fresh = false, by = combo.k < 0 ? P.inv[a] : a;
+  var K = still ? 0 : Math.abs(combo.k), a = still ? P.identity : combo.a, m0 = sw.walk.length, fresh = false, by = combo.k < 0 ? P.inv[a] : a;
   // The cycle begins at step tail and is per steps long; around, how often
   // the path has gone round it.
   var tail = sw.tail || 0, per = tail ? sw.per : P.orders[a], around = Math.max(0, Math.floor((K - tail) / per));
@@ -20142,12 +20143,12 @@ function syncOpsPath(G, quiet){
       el.className = 'ops-path-list ' + lapClass(n ? walkLap(sw, tail + around * per) : 0) + (first && !el.hidden ? ' is-first' : '');
       if (el.hidden) return;
       first = false;
-      if (opsPathList(el, G, list, H, n ? '{}' : '[]', n ? again : null, lapClass(walkLap(sw, K)), named)) fresh = true;
+      if (opsPathList(el, G, list, H, n ? '{}' : '[]', n ? again : null, lapClass(walkLap(sw, K)))) fresh = true;
       // Hovered, a cycle shows the colours of the laps round it so far.
       if (n === 1 && el.title !== tip.plain){ setTitleMath(el, tip.plain, tip.node); syncTitleTip(); }
     });
   };
-  var pane = !IS_ISOPANE && pathShared() ? isoPaneGroup() : null, image = pane ? isoImage(G)(a) : undefined, paired = image !== undefined;
+  var pane = !IS_ISOPANE && (still ? twoRings() && !!isoOrder() : pathShared()) ? isoPaneGroup() : null, image = pane ? isoImage(G)(a) : undefined, paired = image !== undefined;
   write(0, G, null);
   if (paired) write(2, pane, pane);
   else [2, 3].forEach(function(c){ part(c, c === 2 ? 'ops-path-group' : 'ops-path-walk').hidden = true; });
@@ -20165,10 +20166,9 @@ function syncOpsPath(G, quiet){
 // writes them. The members in again, if given, stand on the colour of cls,
 // in runs (.ops-run) that end right after a member: its comma, and the
 // closing brace while that lap is not round, keep the list's own colour.
-// named, if given, is written for its one member, the identity: E, E₊ or E×.
 // Only the members that changed are made again, so a path slow arrows are
 // walking grows by one; true when any was.
-function opsPathList(el, G, members, H, ends, again, cls, named){
+function opsPathList(el, G, members, H, ends, again, cls){
   var rg = subExprGen(G, state.subRight, state.expr), hr = null, natOff, phi = null;
   var expWidth = H ? Math.max(subExpWidth(G), subExpWidth(H)) : subExpWidth(G);
   if (H){
@@ -20177,7 +20177,7 @@ function opsPathList(el, G, members, H, ends, again, cls, named){
     natOff = new URLSearchParams(isoPane.q || '').get('natexp') !== '1' || !H.cyclic;
   }
   var X = H || G, g = H ? hr : rg, width = subWidth(X);
-  var sig = [ends, named, getLang(), G.key, X.key, g, natOff, width, expWidth, state.subPad, state.natExpOff, state.signed, state.signedExp, state.revealSigned, state.revealSignedExp, state.revealNatExpOff, state.ecMult, !!H && isoPane.ecMult === true, subRevealOn(), state.revealOff, revealTo(X), memberPaintKey(G)].join(' ');
+  var sig = [ends, getLang(), G.key, X.key, g, natOff, width, expWidth, state.subPad, state.natExpOff, state.signed, state.signedExp, state.revealSigned, state.revealSignedExp, state.revealNatExpOff, state.ecMult, !!H && isoPane.ecMult === true, subRevealOn(), state.revealOff, revealTo(X), memberPaintKey(G)].join(' ');
   var last = members.length - 1, were = el.opsSig === sig ? el.opsKeys : null, old = were ? el.opsNodes : [];
   var hit = members.map(function(x){ return !!again && again.has(x); });
   var cut = hit.map(function(h, i){ return h && !hit[i + 1]; });
@@ -20198,9 +20198,8 @@ function opsPathList(el, G, members, H, ends, again, cls, named){
   var nodes = members.map(function(x, i){
     if (were && were[i] === keys[i]) return old[i];
     var y = H ? phi(x) : x, end = ends.charAt(1), tail = i === last ? end : ', ';
-    var E = named && (named.length > 1 ? mEl('msub', [mi('E'), mo(named.charAt(1), true)]) : mi('E'));
-    var chip = memberMath(x, E || f.r(y)), sign = i === last ? mo(end, true) : comma();
-    if (!cut[i]) return [mInline(mrow(chip, sign), (named || f.p(y)) + tail)];
+    var chip = memberMath(x, f.r(y)), sign = i === last ? mo(end, true) : comma();
+    if (!cut[i]) return [mInline(mrow(chip, sign), f.p(y) + tail)];
     // The brace stays as tall as beside its member.
     if (i === last) sign = mrow(sign, mEl('mpadded', [mEl('mphantom', [chip.cloneNode(true)])], { width: '0' }));
     var held = document.createElement('span');
@@ -25839,6 +25838,8 @@ function syncCombineMode(){
   // With slow arrows a typed k waits for Enter, so the field keeps it.
   if (document.activeElement !== k || (!state.combineSlow && parseInt(k.value.trim(), 10) !== state.combineK)) k.value = String(state.combineK);
   syncCombineKMod(drawn && drawn.G);
+  // Before an a is picked, the path summary depends on k alone.
+  if (drawn && !comboLive(drawn.G)) syncOpsPath(drawn.G);
   syncOpsWin();
 }
 // k at or past the group's cardinality |G| combines like k mod |G| (every
