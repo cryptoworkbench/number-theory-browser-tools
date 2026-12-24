@@ -1895,7 +1895,7 @@
   /* The window for that choice (see syncOpsWin): k and its own buttons to the
      right of the choice, the stop button last. A phone keeps it in the row. */
   :root.is-mobile .ops-win{ display:none !important; }
-  .fs-win-body.is-ring > .ops-win{ justify-self:start; width:max-content; max-width:calc(100% - 16px); max-height:none; }
+  .fs-win-body.is-ring > .ops-win{ justify-self:start; width:max-content; max-width:min(var(--ops-w, 460px), var(--ops-room, calc(100% - 16px))); max-height:none; }
   .ops-win .lap-key-head{ gap:6px; }
   .ops-win .lap-key-head > h2{ flex:1 1 auto; min-width:0; }
   .ops-win .combine-mode{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 2px; }
@@ -1903,14 +1903,13 @@
   .ops-win .combine-stop{ order:1; }
   .ops-win .combine-k-mod.is-idle{ display:none; }
   /* Under them the path aᵏ walks on the ring (syncOpsPath): the beads it
-     lands on, each in its lap's colour, and its steps counted. It takes the
-     width the row above gives the window, never widening it. */
-  .ops-path{ width:0; min-width:100%; margin-top:8px; font-size:.84rem; line-height:1.45; color:var(--text-dim); }
+     lands on, each in its lap's colour, and its steps counted. The window
+     grows with it, as wide as --ops-w and then in height (fitOpsPath). */
+  .ops-path{ margin-top:8px; overflow-y:auto; overscroll-behavior:contain; font-size:.84rem; line-height:1.45; color:var(--text-dim); }
   .ops-path[hidden], .ops-path [hidden]{ display:none; }
   .ops-path > p{ margin:0; }
   .ops-path-group{ font-size:.78rem; }
   .ops-path-walk{ font-family:var(--font-math); font-size:1rem; }
-  .ops-path-walk > span{ display:inline-block; white-space:nowrap; margin-inline-end:.3em; }
   .ops-path-walk > .is-hop{ color:var(--walk); }
   .ops-win .combine-seg > button{ min-width:72px; min-height:36px; }
   /* With Follow element clicks on, a click picks G instead of combining:
@@ -19986,53 +19985,95 @@ $('lap-key-min').addEventListener('click', function(){
   if (task) task.focus();
 });
 // The path scalarWalk draws, summed up in the Combine elements window: the
-// beads it lands on from the identity to the result, the middle ones of a
-// long path left out, each in the colour its hop has on the ring, and its
-// steps and laps counted. Locked, with the other ring walking the image of
-// a, that ring's path stands under this one's, each named by its group.
-// While slow arrows run it follows them step by step, so its elements are
-// written into, not made again (see syncCombineKMod).
-var OPS_PATH_HEAD = 4, OPS_PATH_TAIL = 2;
+// beads it lands on from the identity to the result, all of them up to
+// OPS_PATH_MAX steps (past that the middle ones left out), each in the
+// colour its hop has on the ring, and its steps and laps counted. Locked,
+// with the other ring walking the image of a, that ring's path stands under
+// this one's, each named by its group. The hops of a lap are one run of
+// text, and while slow arrows run it is written into, not made again (see
+// syncCombineKMod).
+var OPS_PATH_MAX = 1000;
 function syncOpsPath(G){
   var box = $('ops-path'), sw = IS_PREVIEW || !ringDrawn(G) ? null : scalarWalk(G);
   box.hidden = !sw;
   if (!sw) return;
-  var P = kGroup(G), K = Math.abs(combo.k), sign = combo.k < 0 ? -1 : 1, m0 = sw.walk.length;
-  var steps = [];
-  for (var i = 0; i <= K; i++){
-    if (K >= OPS_PATH_HEAD + OPS_PATH_TAIL + 1 && i === OPS_PATH_HEAD){ steps.push(null); i = K - OPS_PATH_TAIL + 1; }
-    steps.push(i);
-  }
+  var P = kGroup(G), K = Math.abs(combo.k), m0 = sw.walk.length;
   var lapOf = function(i){ return sw.tail ? (sw.per === 1 ? Math.max(0, i - sw.tail - 1) : 0) : Math.floor((i - 1) / m0); };
-  var part = function(at, tag, cls){
-    var el = box.children[at] || box.appendChild(document.createElement(tag));
+  var part = function(at, cls){
+    var el = box.children[at] || box.appendChild(document.createElement('p'));
     el.className = cls;
     return el;
   };
   var write = function(at, group, a, name){
-    var head = part(at, 'p', 'ops-path-group'), walk = part(at + 1, 'p', 'ops-path-walk');
+    var head = part(at, 'ops-path-group'), walk = part(at + 1, 'ops-path-walk');
     head.hidden = !name;
     walk.hidden = false;
     walk.dir = 'ltr';
     if (name) setTextData(head, group.label);
-    steps.forEach(function(i, n){
+    var W = group === G ? P : group, by = combo.k < 0 ? W.inv[a] : a, runs = [];
+    // An element never breaks across two lines, nor from its arrow.
+    var add = function(cls, text){
+      var last = runs[runs.length - 1];
+      if (!last || last.cls !== cls) runs.push(last = { cls: cls, text: '' });
+      last.text += text.replace(/ /g, '\u00a0') + ' ';
+    };
+    var x = W.identity, half = K > OPS_PATH_MAX ? OPS_PATH_MAX / 2 : K;
+    add('', elText(group, x));
+    for (var i = 1; i <= K; i++){
+      if (i === half + 1){
+        add('', '→ …');
+        i = K - half + 1;
+        x = scalarOf(W, a, combo.k < 0 ? 1 - i : i - 1);
+      }
+      x = W.combine(x, by);
+      add('is-hop ' + lapClass(lapOf(i)), '→ ' + elText(group, x));
+    }
+    runs.forEach(function(run, n){
       var el = walk.children[n] || walk.appendChild(document.createElement('span'));
       el.hidden = false;
-      el.className = i ? 'is-hop ' + lapClass(lapOf(i)) : '';
-      setTextData(el, (n ? '→ ' : '') + (i === null ? '…' : elText(group, scalarOf(group === G ? P : group, a, sign * i))));
+      el.className = run.cls;
+      setTextData(el, run.text);
     });
-    for (var n = steps.length; n < walk.children.length; n++) walk.children[n].hidden = true;
+    for (var n = runs.length; n < walk.children.length; n++) walk.children[n].hidden = true;
   };
   var H = !IS_ISOPANE && lapKeyShared() ? isoPaneGroup() : null, image = H ? isoImage(G)(combo.a) : undefined;
   write(0, G, combo.a, image !== undefined);
   if (image !== undefined) write(2, H, image, true);
-  else [2, 3].forEach(function(c){ part(c, 'p', c === 2 ? 'ops-path-group' : 'ops-path-walk').hidden = true; });
+  else [2, 3].forEach(function(c){ part(c, c === 2 ? 'ops-path-group' : 'ops-path-walk').hidden = true; });
   var laps = Math.floor(K / m0), text;
   if (sw.loops) text = translate('cyclicGroups.opsPathStays', { count: sw.loops, k: K, el: elText(G, sw.walk[m0 - 1]) });
   else if (sw.tail) text = K >= sw.tail + sw.per ? translate('cyclicGroups.opsPathCycle', { k: K, tail: sw.tail, per: sw.per }) : translate('cyclicGroups.opsPathSteps', { count: K });
   else if (!laps) text = translate('cyclicGroups.opsPathSteps', { count: K });
   else text = translate(K % m0 ? 'cyclicGroups.opsPathLapsMore' : 'cyclicGroups.opsPathLaps', { k: K, laps: laps, lap: m0, more: K % m0 });
-  setTextData(part(4, 'p', 'ops-path-sum'), text);
+  setTextData(part(4, 'ops-path-sum'), text);
+  fitOpsPath();
+}
+// The window as large as the path needs: up to its usual width, then
+// downwards; where that is taller than the room between the rows and the
+// bottom bar, as much wider as it takes (locked, over the other ring too),
+// and only a path too long for the whole room scrolls, showing its end.
+function fitOpsPath(){
+  if (!opsWin || opsWinEl.hidden || opsPathEl.hidden) return;
+  var body = opsWinEl.closest('.fs-win-body');
+  opsWinEl.style.removeProperty('--ops-w');
+  opsWinEl.style.removeProperty('--ops-room');
+  opsPathEl.style.maxHeight = '';
+  if (!body) return;
+  var room = plotFloor(body) - topRowsBottom(body);
+  var over = function(){ return Math.ceil(boxOf(opsWinEl).height - room); };
+  var by = over();
+  if (by <= 0) return;
+  var path = boxOf(opsPathEl), left = path.height - by;
+  var wide = Math.floor((!IS_ISOPANE && isoLinked() ? boxOf(body).right : workRight(body)) - boxOf(body).left - 16) + 'px';
+  opsWinEl.style.setProperty('--ops-room', wide);
+  if (left > 0){
+    opsWinEl.style.setProperty('--ops-w', Math.ceil(path.width * path.height / left * 1.1 + 40) + 'px');
+    if ((by = over()) <= 0) return;
+  }
+  opsWinEl.style.setProperty('--ops-w', wide);
+  if ((by = over()) <= 0) return;
+  opsPathEl.style.maxHeight = Math.max(60, Math.floor(boxOf(opsPathEl).height - by)) + 'px';
+  opsPathEl.scrollTop = opsPathEl.scrollHeight;
 }
 function openLapKey(){
   lapKeyOpen = true;
@@ -24283,7 +24324,7 @@ function replaceWins(){
     else win.place(win.at.x, win.at.y);
   });
 }
-function replaceWinsSoon(){ requestAnimationFrame(function(){ requestAnimationFrame(replaceWins); }); }
+function replaceWinsSoon(){ requestAnimationFrame(function(){ requestAnimationFrame(function(){ fitOpsPath(); replaceWins(); }); }); }
 // A window that comes up over another one open on the same side moves
 // clear of it: below it, else above it, else beside it, as the room left
 // under the rows and above the bottom bar allows.
@@ -24335,6 +24376,7 @@ function syncOpsWin(){
     else syncBarFormulas();
   }
   if (!spawned) return;
+  fitOpsPath();
   opsWin.place(opsWin.at.x, opsWin.at.y);
   ringWins().forEach(function(w){ if (w !== opsWinEl) unstack(opsWinEl, opsWin, w); });
 }
@@ -24347,7 +24389,10 @@ function setOpsWin(open){
   if (task) task.focus();
 }
 $('ops-win-min').addEventListener('click', function(){ setOpsWin(false); });
-// Wider with k beside the choice: at the right edge it moves back inside.
+// A path that scrolls keeps the mouse wheel to itself.
+function opsPathScrolls(t){ return opsPathEl.contains(t) && opsPathEl.scrollHeight > opsPathEl.clientHeight + 1; }
+// Larger with k beside the choice, or a longer path: at an edge it moves
+// back inside.
 if (window.ResizeObserver) new ResizeObserver(function(){
   if (!opsWinEl.hidden && drawn) opsWin.place(opsWin.at.x, opsWin.at.y);
 }).observe(opsWinEl);
@@ -28667,6 +28712,7 @@ window.addEventListener('wheel', function(e){
   if (zoomWheelAt(t)) return;
   // The time cylinder zooms on the wheel itself.
   if (t.closest && t.closest('.dhc-svg')) return;
+  if (opsPathScrolls(t)) return;
   e.preventDefault();
   e.stopImmediatePropagation();
   arrangeScrollSum += e.deltaMode ? e.deltaY * 40 : e.deltaY;
@@ -28689,6 +28735,7 @@ window.addEventListener('wheel', function(e){
   if (zoomWheelAt(t)) return;
   // The time cylinder zooms on the wheel itself.
   if (t.closest && t.closest('.dhc-svg')) return;
+  if (opsPathScrolls(t)) return;
   // With k·a drawn, the wheel over the ring or the k field steps k instead.
   if (comboKOn() && t.closest && t.closest('svg.ring-svg, #combine-k')){
     e.preventDefault();
