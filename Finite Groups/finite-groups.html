@@ -4075,6 +4075,9 @@
   @media (prefers-reduced-motion: reduce){ .genexp-arrow-line{ animation:none; } }
   .genexp-none{ max-width:32em; margin:0; font-size:.9rem; color:var(--text-dim); text-align:center; }
   .ring-ctx-formula math{ color:var(--text); font-family:var(--font-math); font-size:1.05rem; white-space:nowrap; }
+  /* Generator count's, for a group with no generator: only the words why. */
+  .ring-ctx-formula.is-not-cyclic{ padding-bottom:6px; font-size:.88rem; white-space:nowrap; cursor:default; user-select:none; -webkit-user-select:none; }
+  .ring-ctx-formula.is-not-cyclic, .ring-ctx-formula.is-not-cyclic math{ color:var(--role-warn); }
   /* Its copy submenu opens beside it. */
   .ring-ctx .ring-ctx-sub{ position:fixed; left:0; top:0; bottom:auto; z-index:1; min-width:200px; }
   .ring-ctx #ring-ctx-div{ z-index:2; width:300px; }
@@ -9701,6 +9704,18 @@ function setRingCopy(name, from, focus){
     sep.setAttribute('role', 'separator');
     top = [view, sep];
   }
+  // A group that is not cyclic has no generators to count: the submenu only
+  // says so, with nothing to press, and the focus stays on its item.
+  if (name === 'gens' && !shown && drawn){
+    var none = document.createElement('div');
+    none.className = 'ring-ctx-formula is-not-cyclic';
+    none.setAttribute('role', 'presentation');
+    translateInto(none, 'cyclicGroups.ctxNotCyclic', { name: mInline(mGroupFull(drawn.G), curveName(drawn.G)) });
+    none.addEventListener('mousedown', function(e){ e.preventDefault(); });
+    ringCopyEl.replaceChildren(none);
+    placeRingSub(from, false);
+    return;
+  }
   // Right under the group's name, on a curve: the name kept general, by its
   // coefficients, ⟨E₂,₂(𝔽₁₇), +_EC⟩ (ticked, the default), or by its equation,
   // E(𝔽₁₇): y² = x³ + 2x + 2.
@@ -13442,7 +13457,10 @@ function syncExprCtx(key){
   // with the subgroup off, its row only names the group, and the menu
   // offers the formulas there are, the subgroup's gone.
   var forms = menuFormulas(drawn.G), have = forms.map(function(f){ return f.key; });
-  var has = function(k){ return have.indexOf(k) !== -1; };
+  // Units that are not cyclic keep the generator count's place, its submenu
+  // saying why there is none (see setRingCopy).
+  var noGens = !drawn.G.pts && !drawn.G.cyclic;
+  var has = function(k){ return have.indexOf(k) !== -1 || (k === 'gens' && noGens); };
   // The formulas, each copied in the format picked, under headings of
   // their own after the Swap section: on the subgroup row, the group's
   // (G FORMULAS: its name, cardinality, generator count and structure)
@@ -13470,6 +13488,10 @@ function syncExprCtx(key){
       it.item.addEventListener('pointerenter', function(){ setRingCopy(k, it.item, false); });
       it.item.addEventListener('click', function(){ setRingCopy(k, it.item, true); });
       it.item.classList.add('ring-ctx-expr');
+      if (k === 'gens' && noGens){
+        it.item.setAttribute('aria-description', translate('cyclicGroups.ctxNotCyclic', { name: curveName(drawn.G) }));
+        it.item.addEventListener('blur', function(){ if (ringCopyFrom === it.item) setRingCopy(null); });
+      }
       ringCtxEl.appendChild(it.item);
     });
   });

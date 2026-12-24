@@ -280,7 +280,8 @@
    ctxItemName, ctxItemCardinality, ctxItemOrder, ctxItemGens, ctxItemStructure, ctxItemSize,
    ctxItemIndex and ctxItemIndexEc (the group's Name, Cardinality, Generator
    count and Structure and the subgroup's Name, Size, Index or Cofactor and
-   Structure, under their headings in that menu)
+   Structure, under their headings in that menu), ctxNotCyclic (all that
+   Generator count's submenu says for a group that is not cyclic)
    and ctxFormulasHead (the Formulas heading over the copied formulas in the
    Subgroup row's menu), cardDivideRow and cardDivideCurves (Divide's table:
    a row's ÷ d, and the curves column's heading beside the shared Additive
@@ -1340,6 +1341,7 @@
       ctxItemCardinality: 'Cardinality',
       ctxItemOrder: 'Order',
       ctxItemGens: 'Generator count',
+      ctxNotCyclic: '{name} is not cyclic!',
       ctxItemStructure: 'Structure',
       ctxItemSize: 'Size',
       ctxItemIndex: 'Index',
