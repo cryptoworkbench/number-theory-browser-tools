@@ -1874,7 +1874,7 @@
   .curve-plot.is-picks-g .curve-o{ cursor:pointer; }
   .curve-plot-svg .curve-o{ fill:var(--text-dim); font-family:var(--font-math); font-size:13px; }
   :root.is-ec #facts{ display:none !important; }
-  /* Which combination a click on a bead makes, in the Arrangement row:
+  /* Which combination a click on a bead makes, in its window (.ops-win):
      a ∗ b (two elements) or aᵏ (one element k times, k in its field, written so in either group). */
   .combine-mode{ display:inline-flex; align-items:center; gap:8px; margin-inline-end:18px; }
   .combine-mode-name{ font-size:.85rem; color:var(--text-dim); }
@@ -1892,8 +1892,8 @@
   .combine-mode.is-hybrid .combine-seg > button{ display:grid; place-items:center; }
   .combine-mode.is-hybrid .combine-seg > button:nth-child(odd){ border-inline-start:0; }
   .combine-mode.is-hybrid .combine-seg > button:nth-child(n+3){ border-top:1px solid var(--panel-border); }
-  /* Hybrid mode's window for that choice (see syncOpsWin): the grid as wide
-     as the window, k and its buttons under it. A phone keeps it in the row. */
+  /* The window for that choice (see syncOpsWin): the buttons as wide as the
+     window, k and its own buttons under them. A phone keeps it in the row. */
   :root.is-mobile .ops-win{ display:none !important; }
   .fs-win-body.is-ring > .ops-win{ justify-self:start; width:max-content; max-width:calc(100% - 16px); max-height:none; }
   .ops-win .lap-key-head{ gap:6px; }
@@ -1901,7 +1901,7 @@
   .ops-win .combine-mode{ display:grid; grid-template-columns:repeat(4, max-content); align-items:center; gap:8px; margin:0 0 2px; }
   .ops-win .combine-mode-name{ display:none; }
   .ops-win .combine-seg{ grid-column:1 / -1; }
-  .ops-win .combine-seg > button{ min-width:72px; min-height:36px; }
+  .ops-win .combine-seg > button{ flex:1 1 0; min-width:72px; min-height:36px; }
   /* With Follow element clicks on, a click picks G instead of combining:
      the a ∗ b / aᵏ choice greys out under a thin dark-red cross, and is locked,
      while it holds. */
@@ -8049,8 +8049,8 @@ function barSharedOn(){
 }
 // The minimized windows of both groups alike: the settings window (beside
 // a pane or not), in locked iso mode the merged Cayley table and the merged
-// subgroups window and the one arrow colour key (akeyTaskShown 'both'), and
-// the laps of a path both rings walk (lapKeyShared).
+// subgroups window, the one arrow colour key (akeyTaskShown 'both') and the
+// one Combine elements window, and the laps of a path both rings walk (lapKeyShared).
 function cayleyShared(){ return barSharedOn() && cayleyMerged(); }
 function subShared(){ return barSharedOn() && rowsMerged(); }
 function barSharedTasks(G){
@@ -8070,9 +8070,13 @@ function barSharedTasks(G){
   if (genExpShown() && genExpMin){
     tasks.push(barTask(translate('cyclicGroups.genExpMenu'), translate('cyclicGroups.genExpMenu'), 'genexp', function(){ setGenExpMin(false); }));
   }
+  if (opsTaskShown && barSharedOn()) tasks.push(opsTask());
   if (akeyTaskShown === 'both') tasks.push(akeyTask());
   if (lapKeyOn && !lapKeyOpen && lapKeyShared()) tasks.push(lapKeyTask());
   return tasks;
+}
+function opsTask(){
+  return barTask(translate('cyclicGroups.opsWinShow'), translate('cyclicGroups.opsWinShow'), 'ops', function(){ setOpsWin(true); });
 }
 function akeyTask(){
   return barTask(translate('cyclicGroups.akeyShow'), translate('cyclicGroups.akeyShow'), 'akey', openAkey);
@@ -8116,11 +8120,9 @@ function barPlotTasks(i, G){
       tellPane({ ringhost: 'flogopen' });
     }));
   }
-  if (i === 0 ? opsTaskShown : isoPaneOpsMin){
-    tasks.push(barTask(translate('cyclicGroups.opsWinShow'), translate('cyclicGroups.opsWinShow'), 'ops', function(){
-      if (i === 0){ setOpsWin(true); return; }
-      tellPane({ ringhost: 'opsopen' });
-    }));
+  if (i === 0 && opsTaskShown && !barSharedOn()) tasks.push(opsTask());
+  if (i !== 0 && isoPaneOpsMin){
+    tasks.push(barTask(translate('cyclicGroups.opsWinShow'), translate('cyclicGroups.opsWinShow'), 'ops', function(){ tellPane({ ringhost: 'opsopen' }); }));
   }
   var cardMin = i === 0 ? combineTaskShown : isoPaneCombineMin;
   if (cardMin){
@@ -24296,17 +24298,17 @@ curveWin.maxable = true;
 // Laps of the path, the one ring's key to both while they are locked, can
 // be dragged over the pane as well.
 var lapKeyWin = plotWindow(lapKeyEl, null, true);
-// Hybrid mode's Combine elements choice in a window of its own: a + b, ∑,
-// a × b and ∏, with k and its buttons under them. It cannot be closed, only
-// minimized into the bottom bar; locked, the one ring's choice for both, it
-// can be dragged over the pane as well. Out of hybrid mode, and on a phone,
-// the choice is in the Arrangement row.
+// The Combine elements choice in a window of its own: a ∗ b and aᵏ, or in
+// hybrid mode a + b, ∑, a × b and ∏, with k and its buttons under them. It
+// cannot be closed, only minimized into the bottom bar; locked, the one
+// ring's choice for both, it can be dragged over the pane as well. On a
+// phone the choice is in the Arrangement row.
 var opsWinEl = $('ops-win'), opsWin = plotWindow(opsWinEl, null, true);
 var opsWinOpen = true, opsTaskShown = false;
 function syncOpsWin(){
   // Called before the lines above have run, it waits for the first render.
   if (!opsWin) return;
-  var inWin = hybridState() && !IS_MOBILE && !IS_PREVIEW, box = $('combine-mode');
+  var inWin = !IS_MOBILE && !IS_PREVIEW, box = $('combine-mode');
   if (inWin !== opsWinEl.contains(box)){
     box.style.left = box.style.top = '';
     if (inWin) opsWinEl.appendChild(box);
@@ -24328,7 +24330,7 @@ function setOpsWin(open){
   syncOpsWin();
   if (drawn) mirrorToUrl(drawn.G);
   if (open){ blinkLinked(opsWinEl); return; }
-  var task = $('bar-formulas-l').querySelector('.bar-task.is-ops');
+  var task = ownBarTask('ops');
   if (task) task.focus();
 }
 $('ops-win-min').addEventListener('click', function(){ setOpsWin(false); });
@@ -25455,8 +25457,8 @@ document.addEventListener('keydown', function(e){
 });
 
 // Which combination a click on a bead makes is a mode, switched in the
-// Arrangement row: two elements (a, then b), or one element with itself k
-// times, drawn at once with the k in the field beside the switch. The
+// Combine elements window (syncOpsWin): two elements (a, then b), or one
+// element with itself k times, drawn at once with the k in the field beside the switch. The
 // wheel over the ring steps k while one is drawn. A pane follows the
 // holding ring's mode, which shows the switch for both.
 var combineKEl = $('combine-k');
@@ -25490,8 +25492,8 @@ function syncCombineMode(){
   var scalar = scalarMode(), el = $('combine-mode-element'), sc = $('combine-mode-scalar'), tm = $('combine-mode-times'), pw = $('combine-mode-power'), k = $('combine-k');
   var hybrid = hybridState(), power = hybrid && state.combineMode === 'power', times = hybrid && state.combineMode === 'times';
   var box = $('combine-mode'), name = box.querySelector('.combine-mode-name'), key = 'cyclicGroups.' + (scalar ? 'combineModeLabelScalar' : 'combineModeLabel');
-  // Locked, the pane combines as the ring holding it does, the switch on
-  // the line between them; let go, each ring has its own.
+  // Locked, the pane combines as the ring holding it does, whose window has
+  // the one switch; let go, each ring has its own.
   box.hidden = IS_ISOPANE && !paneUnlinked();
   // The data-i18n keys follow the mode, so a language change keeps the right name.
   name.setAttribute('data-i18n', key);
@@ -35001,10 +35003,10 @@ function keepLockClear(){
     if (prb && prb.height) rowsEnd = Math.max(rowsEnd, boxOf(isoPaneFrame).top + prb.bottom);
   } catch (e) { /* a pane out of reach: this ring's rows alone */ }
   var top = Math.max(mid - total / 2, rowsEnd + SHARED_BTN_GAP);
-  // The combination's switch, locked, heads the column, right under the
-  // rows, k opening downwards under its two choices (in hybrid mode it is
-  // in its own window); under it the combination worked in both groups;
-  // the padlock and the rest keep under them.
+  // The combination's switch is in its own window (syncOpsWin); wherever it
+  // is not, locked, it heads the column, right under the rows; under it the
+  // combination worked in both groups; the padlock and the rest keep under
+  // them.
   var under = rowsEnd;
   [combineModeEl, combinedEl].filter(onLine).forEach(function(el){
     var r = boxOf(el.offsetParent), h = boxOf(el).height;
