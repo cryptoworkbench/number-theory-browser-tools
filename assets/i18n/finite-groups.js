@@ -962,7 +962,7 @@
       combineModeAdd: 'Combine \'{a}\' and \'{b}\' using addition',
       combineModeSum: 'Combine \'{a}\' with itself {k} times, using addition.\n\nThis scales \'{a}\' within {group}.',
       combineModeTimes: 'Combine \'{a}\' and \'{b}\' using multiplication',
-      combineModePower: 'Combine \'{a}\' with itself {k} times, using multiplication.\n\nWhen {a} is an element of {group}, then this is "scaling the element \'{a}\' within {group}".',
+      combineModePower: 'Combine \'{a}\' with itself {k} times, using multiplication.\n\nWhen \'{a}\' is an element of {group}, then this is called "scaling the element \'{a}\' within {group}".',
       opsWinShow: 'Show the Element operations window',
       opsPathSteps: { one: '{count} step', other: '{count} steps' },
       opsPathLaps: '{k} steps: {laps} × the full lap of {lap}',
