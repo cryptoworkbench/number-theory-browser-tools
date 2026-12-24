@@ -1964,7 +1964,7 @@
   .bezout-ask-btns{ display:flex; justify-content:center; gap:10px; }
   .bezout-ask-btns .action-btn{ min-width:4.5em; }
   /* Its up and down buttons are the modulus field's. */
-  .reduce-ask-row .n-spin > input{ width:9em; padding:6px 24px 6px 10px; font:inherit; font-family:var(--font-mono); color:var(--text); background:var(--bg-1); border:1px solid var(--panel-border-strong); border-radius:var(--radius-ctl); -moz-appearance:textfield; appearance:textfield; }
+  .reduce-ask-row .n-spin > input{ width:9em; padding:6px 24px 6px 10px; font:inherit; font-family:var(--font-mono); color:var(--text); background:var(--bg-1); border:1px solid var(--panel-border-strong); border-radius:var(--radius-ctl); }
   .reduce-ask-row .n-spin > input:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; }
   .reduce-ask-hint{ margin:-6px 0 0; max-width:24em; font-size:.85rem; line-height:1.35; text-align:center; color:var(--text-dim); }
   .reduce-ask-hint[hidden]{ display:none; }
@@ -17056,7 +17056,8 @@ function bezoutZoomOut(){
 // Reduce lights its cell of the congruence wheel and walks it down to its
 // bead, as a tap on that cell does, turning the wheel on if it is off. A
 // number whose residue is not in the group, or whose cell lies past the
-// rings the wheel shows, is told under the field instead.
+// rings the wheel shows, is told under the field instead. The field also
+// takes a gcd, as in gcd(24, 36), and then reduces what it comes to.
 var reduceAskEl = null, reduceAsk = null, reduceAskReturn = null;
 function openReduceAsk(){
   if (!reduceAskEl){
@@ -17074,9 +17075,10 @@ function openReduceAsk(){
     var row = document.createElement('div');
     row.className = 'reduce-ask-row';
     var input = document.createElement('input');
-    input.type = 'number';
-    input.min = '0';
-    input.step = '1';
+    input.type = 'text';
+    input.dir = 'ltr';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
     var go = document.createElement('button');
     go.type = 'button';
     go.className = 'action-btn';
@@ -17091,7 +17093,7 @@ function openReduceAsk(){
     var box = document.createElement('span');
     box.className = 'n-spin';
     box.appendChild(input);
-    addSpin(box, function(by){ stepInput(input, by); });
+    addSpin(box, stepReduceAsk);
     row.append(box, go);
     card.append(text, row, hint, note);
     reduceAskEl.appendChild(card);
@@ -17103,6 +17105,7 @@ function openReduceAsk(){
       else if (e.key === 'Enter'){ e.preventDefault(); e.stopPropagation(); runReduceAsk(); }
       // The focus stays between the field and the button.
       else if (e.key === 'Tab'){ e.preventDefault(); (document.activeElement === input ? go : input).focus(); }
+      else if (e.target === input && (e.key === 'ArrowUp' || e.key === 'ArrowDown')){ e.preventDefault(); stepReduceAsk(e.key === 'ArrowUp' ? 1 : -1); }
     });
   }
   reduceAsk.text.textContent = translate('cyclicGroups.reduceAsk');
@@ -17130,12 +17133,42 @@ function setReduceNote(n){
   if (n) reduceAsk.note.textContent = translate(n.key, n.params);
   else reduceAsk.note.textContent = '';
 }
+// The number the field's text stands for: a whole number, or the gcd of two
+// or more of them, each itself a number or a gcd, as in gcd(gcd(24, 36), 9).
+// null for anything else.
+function reduceAskValue(text){
+  var toks = text.match(/\d+|gcd|\S/gi) || [], at = 0;
+  function term(){
+    var t = toks[at++];
+    if (t === undefined) return null;
+    if (/^\d+$/.test(t)) return Number.isSafeInteger(+t) ? +t : null;
+    if (t.toLowerCase() !== 'gcd' || toks[at++] !== '(') return null;
+    var d = term(), count = 1;
+    while (d !== null && toks[at] === ','){
+      at++;
+      var q = term();
+      d = q === null ? null : gcd(d, q);
+      count++;
+    }
+    return d !== null && count > 1 && toks[at++] === ')' ? d : null;
+  }
+  var v = term();
+  return at === toks.length ? v : null;
+}
+// The field's up and down buttons and arrow keys: one more or one less than
+// what it holds, never below 0. An empty field counts as 0.
+function stepReduceAsk(by){
+  var input = reduceAsk.input, v = input.value.trim() ? reduceAskValue(input.value) : 0;
+  if (v === null || v + by < 0 || !Number.isSafeInteger(v + by)) return;
+  input.value = String(v + by);
+  setReduceNote(null);
+}
 function runReduceAsk(){
-  var G = drawn && drawn.G, raw = reduceAsk.input.value.trim();
+  var G = drawn && drawn.G, v = reduceAskValue(reduceAsk.input.value);
   if (!G) return;
   if (!dhcWheelFits(G)){ setReduceNote({ key: 'cyclicGroups.ringWheelNoCurve' }); return; }
-  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(+raw)){ setReduceNote({ key: 'cyclicGroups.reduceAskWhole' }); return; }
-  var v = +raw, r = v % G.n, j = (v - r) / G.n;
+  if (v === null){ setReduceNote({ key: 'cyclicGroups.reduceAskWhole' }); return; }
+  var r = v % G.n, j = (v - r) / G.n;
   if (G.els.indexOf(r) === -1){ setReduceNote({ key: 'cyclicGroups.reduceAskOut', params: { v: v, r: r, n: G.n } }); return; }
   if (!ringWheelOn) toggleRingWheel();
   if (!ringWheelShown(G)) return;
