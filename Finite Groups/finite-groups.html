@@ -1898,14 +1898,14 @@
   .combine-seg > button[aria-pressed="true"]{ color:var(--text); background:color-mix(in srgb, var(--accent) 24%, transparent); }
   .combine-seg > button:focus-visible{ outline:2px solid var(--accent); outline-offset:-2px; }
   .combine-seg > button[hidden]{ display:none; }
-  /* Hybrid mode's ∑ and ∏ (see sumPowIcon): drawn, the height of a ∗ b's text. */
+  /* The ∑ and ∏ buttons (see sumPowIcon): drawn, the height of a ∗ b's text. */
   .combine-seg > button > svg.combine-op-icon{ display:block; width:2.6em; height:1.2em; overflow:visible; fill:none; stroke:currentColor; stroke-width:1.3; stroke-linecap:round; stroke-linejoin:round; }
   .combine-op-icon > text{ font-size:7px; fill:currentColor; stroke:none; }
   .combine-op-icon > text.is-term{ font-size:10px; }
   .combine-op-icon .is-upright{ font-style:normal; }
   /* Hybrid mode's four as a grid: a + b and ∑, under them a × b and ∏. */
   .combine-mode.is-hybrid .combine-seg{ display:inline-grid; grid-template-columns:1fr 1fr; }
-  .combine-mode.is-hybrid .combine-seg > button{ display:grid; place-items:center; }
+  .combine-mode.is-hybrid .combine-seg > button, .combine-seg > button:not([hidden]):has(> .combine-op-icon){ display:grid; place-items:center; }
   .combine-mode.is-hybrid .combine-seg > button:nth-child(odd){ border-inline-start:0; }
   .combine-mode.is-hybrid .combine-seg > button:nth-child(n+3){ border-top:1px solid var(--panel-border); }
   /* The window for that choice (see syncOpsWin): k and its own buttons to the
@@ -25689,11 +25689,12 @@ document.addEventListener('keydown', function(e){
 var combineKEl = $('combine-k');
 var combineModeEl = $('combine-mode');
 var combineModeBtns = { element: $('combine-mode-element'), scalar: $('combine-mode-scalar'), times: $('combine-mode-times'), power: $('combine-mode-power') };
-// Hybrid mode's ∑ and ∏ buttons: the whole operation, a taken k times: the
+// The ∑ and ∏ buttons (hybrid mode's, and the one k-fold button's in the
+// group's own operation): the whole operation, a taken k times: the
 // big operator, drawn, its limits k and i=1 at its upper and lower right, as
 // the formulas write them, and a after it.
 function sumPowIcon(prod){
-  var icon = svgEl('svg', { 'class': 'combine-op-icon', viewBox: '1.5 0 26 12', 'aria-hidden': 'true', focusable: 'false' });
+  var icon = svgEl('svg', { 'class': 'combine-op-icon', 'data-op': prod ? 'prod' : 'sum', viewBox: '1.5 0 26 12', 'aria-hidden': 'true', focusable: 'false' });
   icon.appendChild(svgEl('path', { d: prod ? 'M2 1.8H10M3.6 1.8V10.4M8.4 1.8V10.4M2.4 10.4H4.8M7.2 10.4H9.6' : 'M9.6 2.6V1.8H2.4L6.4 6 2.4 10.2H9.6V9.4' }));
   icon.appendChild(svgEl('text', { x: 11.2, y: 3.8 })).textContent = 'k';
   var low = icon.appendChild(svgEl('text', { x: 11.2, y: 12.4 }));
@@ -25748,11 +25749,12 @@ function syncCombineMode(){
   box.setAttribute('aria-label', translate(key));
   // In hybrid mode a + b, ∑, a × b and ∏; otherwise a ∗ b and aᵏ (a × b
   // waiting as a ∗ b, ∏ as aᵏ), or in the group's own operation
-  // (combineOwnOp) a + b and a × k, or a × b and aᵏ.
+  // (combineOwnOp) a + b and ∑, or a × b and ∏.
   var own = combineOwnShown = combineOwnOp();
   setTextData(el, hybrid || own === 'additive' ? 'a + b' : own === 'multiplicative' ? 'a × b' : 'a ∗ b');
-  if (hybrid && !sc.querySelector('svg')) sc.replaceChildren(sumPowIcon(false));
-  if (!hybrid) setTextData(sc, own === 'additive' ? 'a × k' : 'aᵏ');
+  var big = hybrid || own === 'additive' ? 'sum' : own ? 'prod' : '';
+  if (!big) setTextData(sc, 'aᵏ');
+  else if (!sc.querySelector('svg[data-op="' + big + '"]')) sc.replaceChildren(sumPowIcon(big === 'prod'));
   if (!pw.firstChild) pw.appendChild(sumPowIcon(true));
   setTextData(tm, 'a × b');
   tm.hidden = pw.hidden = !hybrid;
