@@ -5295,8 +5295,10 @@ function openAboutCtx(x, y){
     });
     document.addEventListener('pointerdown', function(e){ if (!aboutCtxEl.contains(e.target)) closeAboutCtx(); }, true);
     window.addEventListener('blur', closeAboutCtx);
-    window.addEventListener('resize', closeAboutCtx);
+    // The pane's window grows to give its open menu room: that leaves it open.
+    window.addEventListener('resize', function(){ if (!(IS_ISOPANE && paneMenuOpen)) closeAboutCtx(); });
     window.addEventListener('scroll', closeAboutCtx, true);
+    if (IS_ISOPANE) paneMenuWatch.observe(aboutCtxEl, { attributes: true, attributeFilter: ['hidden'] });
   }
   aboutCtxEl.setAttribute('aria-label', translate('cyclicGroups.about'));
   aboutCtxEl.firstChild.textContent = translate('cyclicGroups.about');
@@ -33974,9 +33976,12 @@ function pinPaneBody(on){
   body.style.bottom = on ? 'auto' : '';
 }
 if (IS_ISOPANE){
+  // Every right-click menu the pane has; About's and Reduce to structure's
+  // question are watched from when they are first made.
+  var paneMenus = [ringCtxEl, subCtxEl, plotCtxEl, fsetCtxEl, winCtxEl, dhcCtxEl];
   var tellPaneMenu = function(){
     // Reduce to structure's question is lifted over them too.
-    var open = !ringCtxEl.hidden || !subCtxEl.hidden || (!!reduceSureEl && !reduceSureEl.hidden);
+    var open = paneMenus.concat([aboutCtxEl, reduceSureEl]).some(function(el){ return !!el && !el.hidden; });
     if (open === paneMenuOpen) return;
     paneMenuOpen = open;
     if (open) pinPaneBody(true);
@@ -33997,7 +34002,7 @@ if (IS_ISOPANE){
     else if (!ringCopyEl.hidden && ringCopyFrom) placeUnder(ringCopyEl, ringCopyFrom);
   });
   var paneMenuWatch = new MutationObserver(tellPaneMenu);
-  [ringCtxEl, subCtxEl, plotCtxEl].forEach(function(el){ paneMenuWatch.observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
+  paneMenus.forEach(function(el){ paneMenuWatch.observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
 }
 subCtxEl.addEventListener('keydown', function(e){
   // In the submenu: back to its item with the left arrow, round its own two with the others.
