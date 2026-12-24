@@ -6699,6 +6699,10 @@ function humpSteps(walk, place, m, scale, sense){
 // halfway to between INNER_LONG_MIN and INNER_LONG_MAX of the way out, the
 // longer the step the shallower, which keeps its arrowheads apart; a
 // negative scale keeps it shallower still.
+// The there and back of a cycle of two (h.lens, the preferred way round: 1
+// clockwise, -1 not) bow to either side of their chord, a lens gone round
+// that way. The one away from the center stays inside the beads; what that
+// takes off its bow, the other one gets.
 var INNER_BULGE = 0.14;
 var INNER_MIN = 24;
 var INNER_LONG_MIN = 0.3, INNER_LONG_MAX = 0.7;
@@ -6722,6 +6726,11 @@ function humpPoint(box, foot, side, h, f){
   var bulge = Math.abs(h.scale) * Math.min(INNER_BULGE * len, Math.max(INNER_MIN, 0.35 * mid));
   if (h.scale < 0) bulge = -Math.min(bulge, 0.8 * (foot - mid));
   var turn = (h.d > 0 ? 1 : -1) * (Math.abs(Math.abs(h.d) - 180) < 1e-6 ? -1 : 1);
+  if (h.lens){
+    turn = -h.lens;
+    var outer = Math.min(bulge, 0.8 * (foot - mid));
+    bulge = turn * h.d < 0 ? outer : 2 * bulge - outer;
+  }
   var b = bulge / len * Math.sin(Math.PI * f);
   return [p0[0] + dx * f - turn * dy * b, p0[1] + dy * f + turn * dx * b];
 }
@@ -7468,6 +7477,7 @@ function drawRingCombo(ring, G, beads, place, box, beadR, m, at){
     var swFoot = box.R - beadR;
     var swSteps = humpSteps(sw.walk, place, m, 1, sw.sense);
     if (!sw.lap) swSteps.pop();
+    if (sw.per === 2) swSteps.forEach(function(h, s){ if (s >= (sw.tail || 0)) h.lens = prefSign(); });
     // A walk at rest on one bead (∏ of a non-unit, see scalarWalk) loops
     // there, one more hop, its number and lap colour stepping with k; big
     // enough for the number (20px) not to hide it, however small the beads.
