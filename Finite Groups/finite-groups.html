@@ -165,7 +165,11 @@
   /* The necklace turns under a drag, one bead at a time. */
   svg.ring-svg{ cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
   /* The position mode (Change position): a drag over the ring moves its centre anywhere. */
-  :root.is-lift-mode svg.ring-svg, :root.is-lift-mode svg.ring-svg *{ cursor:move; }
+  :root.is-lift-mode:not(.is-lift-card) svg.ring-svg, :root.is-lift-mode:not(.is-lift-card) svg.ring-svg *{ cursor:move; }
+  /* The formulas' own: only their card is dragged, the whole of it. */
+  :root.is-lift-card svg.ring-svg, :root.is-lift-card svg.ring-svg *{ cursor:default; }
+  :root.is-lift-card svg.ring-svg .ring-combine-area{ pointer-events:all; cursor:move; }
+  :root.is-lift-card .ring-combine-copy{ visibility:hidden; }
   /* While it is on, a dotted '+' marks the centre and dotted lines the
      place Reset brings it back to, and a bar over the ring names the mode,
      with its Reset. */
@@ -4316,7 +4320,7 @@
           <g id="flog-layer"></g>
           <g class="lift-lines" id="lift-lines"><line/><line/><line/><line/><line/><line/><line/><line/></g>
         </svg>
-        <div class="lift-bar" id="lift-bar" role="status"><span data-i18n="cyclicGroups.liftModeHint">Position mode: drag the ring to move it</span><button type="button" class="lift-reset" id="lift-reset" data-i18n="cyclicGroups.liftReset">Reset</button><button type="button" class="lift-reset" id="lift-done" data-i18n="cyclicGroups.liftDone">Done</button></div>
+        <div class="lift-bar" id="lift-bar" role="status"><span id="lift-hint" data-i18n="cyclicGroups.liftModeHint">Position mode: drag the ring to move it</span><button type="button" class="lift-reset" id="lift-reset" data-i18n="cyclicGroups.liftReset">Reset</button><button type="button" class="lift-reset" id="lift-done" data-i18n="cyclicGroups.liftDone">Done</button></div>
         <section class="lap-key" id="lap-key" aria-labelledby="lap-key-title" hidden>
           <div class="lap-key-head"><h2 id="lap-key-title" data-i18n="cyclicGroups.lapKeyTitle">Laps of the path</h2><button type="button" class="fs-win-btn lap-key-min" id="lap-key-min" title="Minimize" aria-label="Minimize" data-i18n-title="cyclicGroups.lapKeyMin" data-i18n-aria-label="cyclicGroups.lapKeyMin"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="6" x2="9" y2="6"/></svg></button></div>
           <ul class="lap-key-list" id="lap-key-list"></ul>
@@ -9438,7 +9442,7 @@ var RING_CTX_ITEMS = [
   // is on (open, or minimized to the taskbar).
   { key: 'cyclicGroups.flogMenu', icon: '\u33d2', keys: 'cyclicGroups.flogKeys', on: function(){ return flogOn; }, run: function(){ openFlog(); } },
   // The position mode (see setLiftMode), ticked while it is on.
-  { key: 'cyclicGroups.liftMenu', icon: '\u2725', keys: 'cyclicGroups.liftKeys', on: function(){ return liftMode; }, run: function(){ setLiftMode(!liftMode); } },
+  { key: 'cyclicGroups.liftMenu', icon: '\u2725', keys: 'cyclicGroups.liftKeys', on: function(){ return liftMode && liftOf === 'ring'; }, run: function(){ setLiftMode(!(liftMode && liftOf === 'ring'), 'ring'); } },
   // Show, just above the Swap section (Diffie–Hellman is put in above it,
   // see syncDhCtx): a submenu of the windows and keys there are to show,
   // SHOW_ITEMS (see openRingShow). Its icon: the eye the element expression
@@ -15453,7 +15457,7 @@ function drawNecklace(G, paint){
   var linesMin = !big && combineCardAvail() && combineCardMin[combineCardKind()];
   if (!big){
     if (kept && kept.lines) kept.lines.forEach(function(el){ ringDynamicEl.appendChild(el); });
-    else if (!linesMin){ drawCombineLine(G, SIZE - 16); combineCopies(); }
+    else if (!linesMin){ drawCombineLine(G, SIZE - 16); placeCardLines(); combineCopies(); }
     cardCombineLines(G);
   }
   placeCombineCard(G, linesMin && combineRoles(G).size > 0 && comboLive(G));
@@ -15521,6 +15525,7 @@ function syncWheelLayer(){
   frostLayerEl.style.transformOrigin = ss.transformOrigin;
   placeFrostWindow();
   [wheelLayerEl, litLayerEl, modLayerEl, frostLayerEl, pathsLayerEl, comboLayerEl].forEach(function(el){ if (el.getAttribute('viewBox') !== vbText) el.setAttribute('viewBox', vbText); });
+  fitCard();
 }
 // The wheel turned with the ring, by the compositor alone.
 function turnWheelLayer(angle){
@@ -16185,19 +16190,8 @@ function cardCombineLines(G){
   }
   frostCard = card;
   if (keptFrost){
-    // Its two rects take the new plate, as new ones would have it, and its
-    // copy of the wheel the numbers under it.
-    keptFrost.querySelectorAll('.ring-card-turn').forEach(function(rect){
-      rect.removeAttribute('transform');
-      Object.keys(card).forEach(function(k){ rect.setAttribute(k, card[k]); });
-    });
-    // Copied again only once it reaches other rings.
-    keptFrost.card = card;
-    if (String(frostRings(wheel, card)) !== String(frostRings(wheel, keptFrost.copiedFor))){
-      keptFrost.copiedFor = card;
-      var was = keptFrost.querySelector(':scope > .ring-frost-wheel');
-      if (was) was.replaceWith(frostWheelCopy(wheel, card));
-    }
+    keptFrost.querySelectorAll('.ring-card-turn').forEach(function(rect){ rect.removeAttribute('transform'); });
+    moveCardFrost(keptFrost, wheel, card);
   } else {
     var frost = svgEl('g', { 'class': 'ring-combine-frost', 'clip-path': 'url(#ring-combine-clip)' });
     var clip = frost.appendChild(svgEl('clipPath', { id: 'ring-combine-clip' }));
@@ -16215,6 +16209,20 @@ function cardCombineLines(G){
   if (turnedBy) turnRingWheelClip(ring, +turnedBy[1], ringBox());
   placeFrostWindow();
   syncCombineCardHot(combineCardPointer);
+}
+// A blur drawn before takes a new plate: its two rects, as new ones would
+// have it, and its copy of the wheel the numbers under it.
+function moveCardFrost(frost, wheel, card){
+  frost.querySelectorAll('.ring-card-turn').forEach(function(rect){
+    Object.keys(card).forEach(function(k){ rect.setAttribute(k, card[k]); });
+  });
+  // Copied again only once it reaches other rings.
+  frost.card = card;
+  if (String(frostRings(wheel, card)) !== String(frostRings(wheel, frost.copiedFor))){
+    frost.copiedFor = card;
+    var was = frost.querySelector(':scope > .ring-frost-wheel');
+    if (was) was.replaceWith(frostWheelCopy(wheel, card));
+  }
 }
 // The wheel the card blurs: a copy of it as drawn, its lit cells and its
 // clip's own element left out (the copy takes the wheel's clip), made with
@@ -17202,7 +17210,11 @@ window.addEventListener('keydown', function(e){
 // again, turns it off. The height (ringLift, in the drawing's units, up
 // positive) and the shift (ringShift, right positive) move the view, so
 // they hold through every redraw.
-var liftMode = false, liftDrag = null;
+// The formulas under the ring have the same mode, from their own menu
+// (liftOf: which of the two it moves): their card is dragged, or moved with
+// the arrow keys, away from its place, and stays that far from it
+// (see setCardPos).
+var liftMode = false, liftOf = 'ring', liftDrag = null;
 var RING_LIFT_MAX = SIZE / 2, RING_LIFT_STEP = 10;
 // Within this many screen pixels of Reset's place, along either axis, a
 // drag snaps the centre onto that axis's line, and holds it there until
@@ -17225,12 +17237,108 @@ function setRingPos(h, v){
   if (g && g.cells) refitRingWheel(ringBox(), g.cells.m);
   else syncWheelLayer();
   syncLiftUi();
-  tellLift();
+  tellLift('ring');
   // The address takes the place once a drag or the keys rest a moment.
   clearTimeout(liftUrlWait);
   liftUrlWait = setTimeout(function(){ if (drawn) mirrorToUrl(drawn.G); }, 250);
 }
 var liftUrlWait = null;
+// How far the formulas' card is moved from its place under the ring, in the
+// drawing's units: right positive, up positive, for a ∗ b and aᵏ alike. It
+// is kept with the card's place (saveCombineCard). cardNow is where it is
+// drawn: as near that as leaves the card in sight, in the room the windows
+// have (cardRange), so it comes back whatever becomes of the window.
+var cardShift = 0, cardLift = 0, cardNow = { h: 0, v: 0 }, cardSaveWait = null;
+function cardLineEls(){
+  return Array.prototype.filter.call(ringDynamicEl.children, function(el){ return el.matches('.ring-combine-box, text.ring-combine'); });
+}
+// The card where it is drawn: its lines and their buttons with the plate's
+// margin, or null with no lines under the ring.
+function cardExtent(){
+  var els = cardLineEls();
+  if (!els.length) return null;
+  var e = combineExtent(els.concat(Array.prototype.slice.call(ringDynamicEl.querySelectorAll('.ring-combine-copy'))));
+  return e && { x0: e.x0 - COMBINE_CARD_PAD, y0: e.y0 - COMBINE_CARD_PAD / 2, x1: e.x1 + COMBINE_CARD_PAD, y1: e.y1 + COMBINE_CARD_PAD / 2 };
+}
+// How far it may be moved each way: to the edges of the windows' room, and
+// always back to its place.
+function cardRange(ext){
+  var body = ringSvgEl.closest('.fs-win-body'), m = ringLayerMap;
+  if (!body || !m || !(m.k > 0)) return { h0: -SIZE, h1: SIZE, v0: -SIZE, v1: SIZE };
+  var r = restBoxOf(ringSvgEl), panel = bottomPanelTop(body);
+  var top = topRowsBottom(body), bottom = panel === null ? plotFloor(body) : Math.min(panel, plotFloor(body));
+  var X = function(x){ return (x - r.left - m.ox) / m.k; }, Y = function(y){ return (y - r.top - m.oy) / m.k; };
+  return {
+    h0: Math.min(0, X(boxOf(body).left) - ext.x0 + cardNow.h), h1: Math.max(0, X(workRight(body)) - ext.x1 + cardNow.h),
+    v0: Math.min(0, ext.y1 + cardNow.v - Y(bottom)), v1: Math.max(0, ext.y0 + cardNow.v - Y(top))
+  };
+}
+// The lines just drawn in their place, moved to where the card is.
+function placeCardLines(){
+  cardLineEls().forEach(function(el){
+    el.cardBase = el.getAttribute('transform') || '';
+    if (cardNow.h || cardNow.v) shiftCardLine(el);
+  });
+}
+function shiftCardLine(el){
+  var tf = (cardNow.h || cardNow.v ? 'translate(' + num(cardNow.h) + ' ' + num(-cardNow.v) + ') ' : '') + (el.cardBase || '');
+  if (tf) el.setAttribute('transform', tf.trim()); else el.removeAttribute('transform');
+}
+// The card as drawn, its lines, buttons, plate and blur, moved to h, v.
+function moveCard(h, v){
+  var dx = h - cardNow.h, dy = cardNow.v - v;
+  cardNow = { h: h, v: v };
+  cardLineEls().forEach(shiftCardLine);
+  ringDynamicEl.querySelectorAll('.ring-combine-copies > rect, .ring-combine-copy > rect').forEach(function(el){
+    el.setAttribute('x', num(+el.getAttribute('x') + dx));
+    el.setAttribute('y', num(+el.getAttribute('y') + dy));
+  });
+  ringDynamicEl.querySelectorAll('.ring-combine-copy > g').forEach(function(el){
+    var at = /^translate\((-?[\d.]+) (-?[\d.]+)\)(.*)$/.exec(el.getAttribute('transform') || '');
+    if (at) el.setAttribute('transform', 'translate(' + num(+at[1] + dx) + ' ' + num(+at[2] + dy) + ')' + at[3]);
+  });
+  // What was measured of it moved along.
+  [cardExtKept, combineHug].forEach(function(k){
+    if (k) k.ext = { x0: k.ext.x0 + dx, y0: k.ext.y0 + dy, x1: k.ext.x1 + dx, y1: k.ext.y1 + dy };
+  });
+  var plate = ringDynamicEl.querySelector('.ring-combine-plate');
+  if (!plate || !frostCard) return;
+  frostCard = Object.assign({}, frostCard, { x: num(+frostCard.x + dx), y: num(+frostCard.y + dy) });
+  plate.setAttribute('x', frostCard.x);
+  plate.setAttribute('y', frostCard.y);
+  var frost = frostTurnEl.querySelector('.ring-combine-frost') || ringDynamicEl.querySelector('.ring-combine-frost');
+  if (frost) moveCardFrost(frost, frost.wheel, frostCard);
+  placeFrostWindow();
+}
+// The card to where it is kept, as near as the room allows.
+function fitCard(){
+  if (!cardShift && !cardLift && !cardNow.h && !cardNow.v) return;
+  var ext = cardExtent();
+  if (!ext){ cardNow = { h: cardShift, v: cardLift }; return; }
+  var c = cardRange(ext), h = clamp(cardShift, c.h0, c.h1), v = clamp(cardLift, c.v0, c.v1);
+  if (h !== cardNow.h || v !== cardNow.v) moveCard(h, v);
+}
+function keepCardPos(h, v){
+  cardShift = clamp(h, -3 * SIZE, 3 * SIZE);
+  cardLift = clamp(v, -3 * SIZE, 3 * SIZE);
+  fitCard();
+  syncLiftUi();
+  clearTimeout(cardSaveWait);
+  cardSaveWait = setTimeout(saveCombineCard, 250);
+}
+function setCardPos(h, v){
+  var ext = cardExtent();
+  if (!ext) return;
+  var c = cardRange(ext);
+  h = clamp(h, c.h0, c.h1);
+  v = clamp(v, c.v0, c.v1);
+  if (h === cardShift && v === cardLift) return;
+  keepCardPos(h, v);
+  tellLift('card');
+}
+// The mode's own: where what it moves is, and moving it.
+function liftAt(){ return liftOf === 'card' ? cardNow : { h: ringShift, v: ringLift }; }
+function setLiftAt(h, v){ if (liftOf === 'card') setCardPos(h, v); else setRingPos(h, v); }
 // Dotted lines: a '+' at the ring's centre, which moves with the ring; and
 // the reference lines through the place Reset brings the centre back to,
 // one from the window's one side to the other, the other past its top and
@@ -17239,18 +17347,30 @@ var liftUrlWait = null;
 // Reset's place they read as one cross. Each is drawn outward from the
 // centre or the break, its dots spaced in screen pixels, so a dot falls on
 // the centre and on the end of each arm. The bar sits over Reset's place,
-// at the top of the drawing.
+// at the top of the drawing. The formulas' '+' has their card for its
+// centre: its arms start at the card's edges, so no dot lies over a line.
 var LIFT_DOT = 2, LIFT_DOT_EVERY = 8, LIFT_ARM_DOTS = 6;
 var liftLineEls = $('lift-lines').children, liftBarEl = $('lift-bar'), liftResetEl = $('lift-reset');
 function syncLiftUi(){
   if (!liftMode) return;
-  // At the ring's own place there is nothing to reset.
-  liftResetEl.disabled = ringLift === 0 && ringShift === 0;
+  var of = liftAt(), ofCard = liftOf === 'card', ext = ofCard ? cardExtent() : null;
+  // Told by the other locked ring, a ring without formulas shows no lines.
+  $('lift-lines').style.display = ofCard && !ext ? 'none' : '';
+  // At its own place there is nothing to reset.
+  liftResetEl.disabled = of.v === 0 && of.h === 0;
+  if (ofCard && !ext) return;
   var ctm = ringSvgEl.getScreenCTM();
   if (!ctm || !ctm.d) return;
   // The drawing's matrix is in screen pixels, as getBoundingClientRect is;
   // the bar's place is set in the zoomed page's own (PAGE_ZOOM).
   var r = ringSvgEl.getBoundingClientRect(), body = liftBarEl.offsetParent, box = ringBox(), x = box.cx, y = box.cy;
+  // How far the arms start from the centre, each way.
+  var gap = { l: 0, r: 0, t: 0, b: 0 };
+  if (ofCard){
+    x = SIZE / 2 + of.h;
+    y = (ext.y0 + ext.y1) / 2;
+    gap = { l: x - ext.x0, r: ext.x1 - x, t: y - ext.y0, b: ext.y1 - y };
+  }
   var side = body ? body.getBoundingClientRect() : r;
   // One CSS pixel in the drawing's units, the page's zoom taken out.
   var px = PAGE_ZOOM / ctm.a, every = LIFT_DOT_EVERY * px, arm = LIFT_ARM_DOTS * every;
@@ -17261,9 +17381,10 @@ function syncLiftUi(){
   // the ring is, so its ends are never seen.
   var up = Math.ceil((y - (side.top - ctm.f) / ctm.d) / every + 1) * every;
   var down = Math.ceil(((side.bottom - ctm.f) / ctm.d - y) / every + 1) * every;
-  // The lift and shift move the view, so the home place is ringLift further
-  // down and ringShift further left in the drawing.
-  var home = y + ringLift, homeX = x - ringShift, left = (side.left - ctm.e) / ctm.a, right = (side.right - ctm.e) / ctm.a;
+  // The ring's lift and shift move the view, so its home place is ringLift
+  // further down and ringShift further left in the drawing; the card itself
+  // moves in it, by as much the other way.
+  var home = y + of.v, homeX = x - of.h, left = (side.left - ctm.e) / ctm.a, right = (side.right - ctm.e) / ctm.a;
   // Beside a pane the reference line stops at the pane's edge, so it never
   // runs over the pane's own, broken where the pane's arm lies.
   if (twoRings()){
@@ -17271,19 +17392,26 @@ function syncLiftUi(){
     if (pr.left >= cx) right = Math.min(right, (pr.left - ctm.e) / ctm.a);
     else if (pr.right <= cx) left = Math.max(left, (pr.right - ctm.e) / ctm.a);
   }
-  [[x, y, x, y - arm], [x, y, x, y + arm], [x, y, x - arm, y], [x, y, x + arm, y],
-   [x - arm, home, left, home], [x + arm, home, right, home],
-   [homeX, y - arm, homeX, y - up], [homeX, y + arm, homeX, y + down]].forEach(function(c, i){
+  var xl = x - gap.l, xr = x + gap.r, yt = y - gap.t, yb = y + gap.b;
+  [[x, yt, x, yt - arm], [x, yb, x, yb + arm], [xl, y, xl - arm, y], [xr, y, xr + arm, y],
+   [xl - arm, home, Math.min(left, xl - arm), home], [xr + arm, home, Math.max(right, xr + arm), home],
+   [homeX, yt - arm, homeX, yt - up], [homeX, yb + arm, homeX, yb + down]].forEach(function(c, i){
     var el = liftLineEls[i];
     el.setAttribute('x1', num(c[0]));
     el.setAttribute('y1', num(c[1]));
     el.setAttribute('x2', num(c[2]));
     el.setAttribute('y2', num(c[3]));
-    if (i >= 4) el.classList.toggle('is-left', i < 6 ? ringLift !== 0 : ringShift !== 0);
+    if (i >= 4) el.classList.toggle('is-left', i < 6 ? of.v !== 0 : of.h !== 0);
   });
   if (!body) return;
   liftBarEl.style.left = num((ctm.e + ctm.a * homeX - side.left) / PAGE_ZOOM + body.scrollLeft) + 'px';
-  liftBarEl.style.top = num((r.top - side.top) / PAGE_ZOOM + body.scrollTop + 8) + 'px';
+  var barTop = r.top + 8 * PAGE_ZOOM, b = liftBarEl.getBoundingClientRect();
+  // The formulas moved up under the bar: it stands below them instead.
+  if (ofCard && b.width){
+    var cl = ctm.e + ctm.a * ext.x0, cr = ctm.e + ctm.a * ext.x1, ct = ctm.f + ctm.d * ext.y0, cb = ctm.f + ctm.d * ext.y1, mid = ctm.e + ctm.a * homeX;
+    if (cl < mid + b.width / 2 && cr > mid - b.width / 2 && ct < barTop + b.height + 4 && cb > barTop - 4) barTop = cb + (LIFT_ARM_DOTS + 1) * LIFT_DOT_EVERY * PAGE_ZOOM;
+  }
+  liftBarEl.style.top = num((barTop - side.top) / PAGE_ZOOM + body.scrollTop) + 'px';
 }
 // Ctrl + P turns the mode on and off, once the ring is up, in place of the
 // browser's Print.
@@ -17291,7 +17419,7 @@ window.addEventListener('keydown', function(e){
   if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.code !== 'KeyP') return;
   if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
   e.preventDefault();
-  setLiftMode(!liftMode);
+  setLiftMode(!(liftMode && liftOf === 'ring'), 'ring');
 });
 // Ctrl + S opens and closes the formula settings window (the pane's in the
 // ring holding it), and Ctrl + L the fixed logarithm's (a minimized one
@@ -17347,40 +17475,57 @@ window.addEventListener('keydown', function(e){
   setRingCtx(false);
   openDh(drawn.G, g);
 });
-function setLiftMode(on){
+// of: 'ring' or 'card', what the mode moves; opened for the one, it ends for
+// the other.
+function setLiftMode(on, of){
   liftMode = on;
+  if (of) liftOf = of;
   liftDrag = null;
   document.documentElement.classList.toggle('is-lift-mode', on);
+  document.documentElement.classList.toggle('is-lift-card', on && liftOf === 'card');
+  var hint = liftOf === 'card' ? 'cyclicGroups.liftModeHintCard' : 'cyclicGroups.liftModeHint';
+  $('lift-hint').setAttribute('data-i18n', hint);
+  $('lift-hint').textContent = translate(hint);
   document.documentElement.classList.toggle('is-lift-told', on && liftHeard);
   syncLiftUi();
-  tellLift();
+  tellLift(liftOf);
+}
+// The formulas' mode ends with them: cleared, minimized or in their window.
+// A ring only told of the mode leaves that to the other.
+function endCardLift(){
+  if (liftMode && liftOf === 'card' && !document.documentElement.classList.contains('is-lift-told')) setLiftMode(false);
 }
 // Beside a pane, while the rings turn together, the mode opens and closes
 // on both at once, the one ring's height is the other's, and the pane's
 // shift mirrors the left ring's (the two move apart or together): each
 // tells the other its mode, height and shift as the left ring's (ringhost
 // and isopane 'lift'), and does as told without telling back (liftHeard).
+// The formulas' place (of: 'card') goes the same way; locking the rings, the
+// pane takes this ring's (isoSharedAll's cardPos).
 var liftHeard = false;
 function liftLinked(){ return (IS_ISOPANE || twoRings()) && isoTurnsTogether(); }
-function tellLift(){
+function tellLift(of){
   if (liftHeard || !liftLinked()) return;
-  if (IS_ISOPANE) tellHost({ isopane: 'lift', on: liftMode, v: ringLift, h: -ringShift });
-  else tellPane({ ringhost: 'lift', on: liftMode, v: ringLift, h: ringShift });
+  var on = liftMode && liftOf === of, v = of === 'card' ? cardLift : ringLift, h = of === 'card' ? cardShift : ringShift;
+  if (IS_ISOPANE) tellHost({ isopane: 'lift', of: of, on: on, v: v, h: -h });
+  else tellPane({ ringhost: 'lift', of: of, on: on, v: v, h: h });
 }
 function heardLift(d){
   if (!liftLinked() || typeof d.on !== 'boolean' || !Number.isFinite(d.v)) return;
   liftHeard = true;
   try {
-    if (d.on !== liftMode) setLiftMode(d.on);
+    var of = d.of === 'card' ? 'card' : 'ring';
+    if (d.on !== (liftMode && liftOf === of)) setLiftMode(d.on, of);
     var h = Number.isFinite(d.h) ? d.h : 0;
-    setRingPos(IS_ISOPANE ? -h : h, d.v);
+    if (of === 'card') keepCardPos(IS_ISOPANE ? -h : h, d.v);
+    else setRingPos(IS_ISOPANE ? -h : h, d.v);
   } finally { liftHeard = false; }
 }
-liftResetEl.addEventListener('click', function(){ setRingPos(0, 0); });
+liftResetEl.addEventListener('click', function(){ setLiftAt(0, 0); });
 // Done turns the mode off, as Esc does where Esc is the browser's own (it
 // leaves full screen first).
 $('lift-done').addEventListener('click', function(){ setLiftMode(false); });
-window.addEventListener('resize', syncLiftUi);
+window.addEventListener('resize', function(){ fitCard(); syncLiftUi(); });
 // Registered before the window's other key handlers (the arrows' pick of
 // the subgroup row among them), it keeps the keys from them all.
 window.addEventListener('keydown', function(e){
@@ -17397,21 +17542,24 @@ window.addEventListener('keydown', function(e){
         if (at !== 0 && (Math.sign(next) !== Math.sign(at) || Math.abs(next) < RING_LIFT_STEP / 2)) next = 0;
         return next;
       };
-      if (up) setRingPos(ringShift, step(ringLift, up));
-      else setRingPos(step(ringShift, across), ringLift);
+      var at = liftAt();
+      if (up) setLiftAt(at.h, step(at.v, up));
+      else setLiftAt(step(at.h, across), at.v);
       return;
     }
   }
 }, true);
 // In the mode a drag over the ring moves it instead of turning it, and a
 // click there picks nothing; a right-click still opens the ring's menu,
-// whose Change position turns the mode off.
+// whose Change position turns the mode off. The formulas move by a drag on
+// their card alone.
 window.addEventListener('pointerdown', function(e){
   if (!liftMode || e.button !== 0 || !ringSvgEl.contains(e.target)) return;
   e.preventDefault();
   e.stopPropagation();
-  var ctm = ringSvgEl.getScreenCTM();
-  liftDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, lift: ringLift, shift: ringShift,
+  if (liftOf === 'card' && !e.target.closest('.ring-combine-area')) return;
+  var ctm = ringSvgEl.getScreenCTM(), at = liftAt();
+  liftDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, lift: at.v, shift: at.h,
     scale: ctm && ctm.d ? ctm.d : 1, scaleX: ctm && ctm.a ? ctm.a : 1 };
 }, true);
 window.addEventListener('pointermove', function(e){
@@ -17419,7 +17567,7 @@ window.addEventListener('pointermove', function(e){
   e.preventDefault();
   var v = liftDrag.lift - (e.clientY - liftDrag.y) / liftDrag.scale;
   var h = liftDrag.shift + (e.clientX - liftDrag.x) / liftDrag.scaleX;
-  setRingPos(Math.abs(h) * liftDrag.scaleX < LIFT_SNAP_PX ? 0 : h, Math.abs(v) * liftDrag.scale < LIFT_SNAP_PX ? 0 : v);
+  setLiftAt(Math.abs(h) * liftDrag.scaleX < LIFT_SNAP_PX ? 0 : h, Math.abs(v) * liftDrag.scale < LIFT_SNAP_PX ? 0 : v);
 }, true);
 ['pointerup', 'pointercancel'].forEach(function(type){
   window.addEventListener(type, function(e){
@@ -17923,7 +18071,7 @@ function measureRingReach(){
     }
     return m;
   };
-  var paths = Array.prototype.map.call(ringDynamicEl.querySelectorAll('path'), function(p){ return [p, null]; });
+  var paths = Array.prototype.map.call(ringDynamicEl.querySelectorAll('path:not(.ring-combine-copy path)'), function(p){ return [p, null]; });
   [wheelTurnEl, pathsTurnEl, comboTurnEl].forEach(function(host){
     host.querySelectorAll('path').forEach(function(p){ paths.push([p, host]); });
   });
@@ -19896,7 +20044,14 @@ var combineCardAt = 'card', combineCardMin = { ab: false, ak: false };
   if (v.at === 'win' || (!v.at && (v.ab === 'win' || v.ak === 'win'))) combineCardAt = 'win';
   combineCardMin.ab = v.ab === 'min';
   combineCardMin.ak = v.ak === 'min';
+  if (Number.isFinite(v.h)) cardShift = clamp(v.h, -3 * SIZE, 3 * SIZE);
+  if (Number.isFinite(v.v)) cardLift = clamp(v.v, -3 * SIZE, 3 * SIZE);
+  cardNow = { h: cardShift, v: cardLift };
 })();
+// With how far the card is moved from its place under the ring (h, v).
+function saveCombineCard(){
+  try { localStorage.setItem(COMBINE_CARD_KEY, JSON.stringify({ at: combineCardAt, ab: combineCardMin.ab ? 'min' : combineCardAt, ak: combineCardMin.ak ? 'min' : combineCardAt, h: cardShift || undefined, v: cardLift || undefined })); } catch (e) { /* storage unavailable */ }
+}
 var combineWinEl = $('combine-win'), combineWinSvgEl = $('combine-win-svg');
 var combineWin = plotWindow(combineWinEl, null);
 var combineTaskShown = null, combineWinFrom = null;
@@ -19911,7 +20066,7 @@ function setCombineCard(to){
   combineWinFrom = to === 'win' ? combineLinesBox() : null;
   combineCardMin[kind] = min;
   if (!min) combineCardAt = to;
-  try { localStorage.setItem(COMBINE_CARD_KEY, JSON.stringify({ at: combineCardAt, ab: combineCardMin.ab ? 'min' : combineCardAt, ak: combineCardMin.ak ? 'min' : combineCardAt })); } catch (e) { /* storage unavailable */ }
+  saveCombineCard();
   if (drawn) redrawRing();
   syncLookCards();
 }
@@ -19933,8 +20088,9 @@ function combineLinesBox(){
   });
   return r > l ? { left: l, top: t } : null;
 }
-// The window's and the menus' entries: Detach into a window, Put it back in
-// its place under the ring, Minimize, as fits where the lines are.
+// The window's and the menus' entries: Change position (setLiftMode, ticked
+// while it is on), Detach into a window, Put it back in its place under the
+// ring, Minimize, as fits where the lines are.
 function combineCardItems(){
   if (!combineCardAvail()) return [];
   var at = combineCardMin[combineCardKind()] ? 'min' : combineCardAt, items = [];
@@ -19943,6 +20099,17 @@ function combineCardItems(){
     it.item.addEventListener('click', function(){ closeFsetCtx(); setCombineCard(to); });
     items.push(it.item);
   };
+  var moving = liftMode && liftOf === 'card';
+  if (at === 'card'){
+    // As the ring menu's own Change position: its icon, the tick at the end.
+    var it = ctxItem('menuitemcheckbox', translate('cyclicGroups.liftMenu'), false);
+    it.mark.textContent = '\u2725';
+    it.item.classList.add('is-tick-end');
+    it.item.setAttribute('aria-checked', moving ? 'true' : 'false');
+    it.item.appendChild(svgEl('svg', { viewBox: '0 0 16 16', 'class': 'sub-ctx-tick', 'aria-hidden': 'true', focusable: 'false' })).appendChild(svgEl('path', { d: 'M3 8.5 6.5 12 13 4.5' }));
+    it.item.addEventListener('click', function(){ closeFsetCtx(); setLiftMode(!moving, 'card'); });
+    items.push(it.item);
+  }
   if (at === 'card') item('cyclicGroups.combineCardDetach', 'win');
   else item('cyclicGroups.combineCardDock', 'card');
   item('cyclicGroups.lapKeyMin', 'min');
@@ -19960,6 +20127,7 @@ function placeCombineCard(G, due){
     return el.matches('.ring-combine-box, text.ring-combine, .ring-combine-copies');
   });
   var kind = combineCardKind(), at = (parts.length || due) && combineCardAvail() ? combineCardMin[kind] ? 'min' : combineCardAt : 'card';
+  if (at !== 'card' || !parts.length) endCardLift();
   if (at !== 'card'){
     ringDynamicEl.querySelectorAll('.ring-combine-plate, .ring-combine-frost, .ring-combine-copy.is-card').forEach(function(el){ el.remove(); });
     frostTurnEl.querySelectorAll('.ring-combine-frost').forEach(function(el){ el.remove(); });
@@ -30458,7 +30626,7 @@ function isoSharedPayload(){
   return p;
 }
 function isoSharedAll(){
-  return { ringhost: 'shared', cayleyUndock: cayleyUndockNow, cayleyMerged: cayleyMerged(), linked: isoLinked(), isogen: isoPane ? isoPane.h : null, isosub: !!(isoPane && isoPane.hsub === true), lock: !!(isoPane && isoPane.lockNow), gen: isoPane && isoPane.lockNow ? isoLockGen() : null, expr: isoPane && isoPane.lockNow && Number.isInteger(isoPane.lockExpr) ? isoPane.lockExpr : null, colors: state.colors, colorBy: state.colorBy, picks: state.picks, legend: legendShown, elSide: state.elSide, dir: state.dir, backward: state.backward, swapColors: state.swapColors, oneLine: state.oneLine, oneLinePair: state.oneLinePair, oneLineSquare: state.oneLineSquare, oneLineCube: state.oneLineCube, oneLineFourth: state.oneLineFourth, oneLineFifth: state.oneLineFifth, oneLineSixth: state.oneLineSixth, powerSides: state.powerSides, powerExps: state.powerExps, powerLayers: state.powerLayers, customColors: state.customColors, inColor: state.inColor, outColor: state.outColor, akey: state.akey, rowsLook: state.rowsLook, cardLooks: state.cardLooks, winRest: state.winRest, winHot: state.winHot, blurBeads: state.blurBeads, menusSolid: state.menusSolid, centreMod: state.centreMod, centreModOn: state.centreModOn, hopNums: state.hopNums, hopNumsOn: state.hopNumsOn, wheelName: state.wheelName, cord: state.cord, guide: state.guide, genexp: genExpShown(), split: splitOn && subgroupsPanelEl.parentNode === ringSplitEl, dock: paneDockRect(), splitShare: splitShare, zoomwheel: zoomWheelOn, formulaRow: state.subFormulaRowR, formulaRing: state.subFormulaRingR, fswap: state.fSwapR, fmap: fmapPair(state.fmapR), chosenBase: state.chosenBaseR, logBaseLock: state.logBaseLockR, simplify: state.subSimplify, bare: state.subBare, idxGeneral: state.idxGeneral, sizeName: state.sizeName, lagrangeOff: state.lagrangeOff, combineMode: state.combineMode, combineK: state.combineK, combineSqm: state.combineSqm, combineSqmWay: state.combineSqmWay, combineSlow: state.combineSlow, combineSlowAb: state.combineSlowAb, zoom: twoRings() && isoTurnsTogether() ? ringZoom : null, foot: paneFoot, footKey: paneFootKey, bar: paneBarH(), sel: isoSelNow(), pref: state.prefDir, swaps: paneSwapList(), others: paneOtherList() };
+  return { ringhost: 'shared', cayleyUndock: cayleyUndockNow, cayleyMerged: cayleyMerged(), linked: isoLinked(), isogen: isoPane ? isoPane.h : null, isosub: !!(isoPane && isoPane.hsub === true), lock: !!(isoPane && isoPane.lockNow), gen: isoPane && isoPane.lockNow ? isoLockGen() : null, expr: isoPane && isoPane.lockNow && Number.isInteger(isoPane.lockExpr) ? isoPane.lockExpr : null, colors: state.colors, colorBy: state.colorBy, picks: state.picks, legend: legendShown, elSide: state.elSide, dir: state.dir, backward: state.backward, swapColors: state.swapColors, oneLine: state.oneLine, oneLinePair: state.oneLinePair, oneLineSquare: state.oneLineSquare, oneLineCube: state.oneLineCube, oneLineFourth: state.oneLineFourth, oneLineFifth: state.oneLineFifth, oneLineSixth: state.oneLineSixth, powerSides: state.powerSides, powerExps: state.powerExps, powerLayers: state.powerLayers, customColors: state.customColors, inColor: state.inColor, outColor: state.outColor, akey: state.akey, rowsLook: state.rowsLook, cardLooks: state.cardLooks, winRest: state.winRest, winHot: state.winHot, blurBeads: state.blurBeads, menusSolid: state.menusSolid, centreMod: state.centreMod, centreModOn: state.centreModOn, hopNums: state.hopNums, hopNumsOn: state.hopNumsOn, wheelName: state.wheelName, cord: state.cord, guide: state.guide, genexp: genExpShown(), split: splitOn && subgroupsPanelEl.parentNode === ringSplitEl, dock: paneDockRect(), splitShare: splitShare, zoomwheel: zoomWheelOn, formulaRow: state.subFormulaRowR, formulaRing: state.subFormulaRingR, fswap: state.fSwapR, fmap: fmapPair(state.fmapR), chosenBase: state.chosenBaseR, logBaseLock: state.logBaseLockR, simplify: state.subSimplify, bare: state.subBare, idxGeneral: state.idxGeneral, sizeName: state.sizeName, lagrangeOff: state.lagrangeOff, combineMode: state.combineMode, combineK: state.combineK, combineSqm: state.combineSqm, combineSqmWay: state.combineSqmWay, combineSlow: state.combineSlow, combineSlowAb: state.combineSlowAb, zoom: twoRings() && isoTurnsTogether() ? ringZoom : null, cardPos: twoRings() && isoTurnsTogether() ? { h: cardShift, v: cardLift } : null, foot: paneFoot, footKey: paneFootKey, bar: paneBarH(), sel: isoSelNow(), pref: state.prefDir, swaps: paneSwapList(), others: paneOtherList() };
 }
 // The subgroup chosen, as the select message gives it ({ k, follow, beads }), for
 // a flip to carry over to the pane with it; null while not interlocked.
@@ -30533,6 +30701,7 @@ function applyIsoShared(d){
   if (drawn) syncRelBtns(drawn.G);
   paneOthers = readSwaps(d.others);
   if (Number.isInteger(d.zoom)) applyZoom(d.zoom);
+  if (d.cardPos && Number.isFinite(d.cardPos.h) && Number.isFinite(d.cardPos.v) && (cardShift !== -d.cardPos.h || cardLift !== d.cardPos.v)) keepCardPos(-d.cardPos.h, d.cardPos.v);
   if (Number.isFinite(d.foot) && d.foot >= 0 && d.foot < 4000) document.documentElement.style.setProperty('--pane-foot', Math.round(d.foot) + 'px');
   if (Number.isFinite(d.footKey) && d.footKey >= 0 && d.footKey < 4000) document.documentElement.style.setProperty('--pane-foot-key', Math.round(d.footKey) + 'px');
   if (Number.isFinite(d.bar) && d.bar >= 0 && d.bar < 4000 && d.bar !== hostBarH){
@@ -32815,7 +32984,8 @@ function snapshotRing(){
   clone.setAttribute('width', box.width);
   clone.setAttribute('height', box.height);
   // The fixed logarithm's typeset copy stays on the page: the image takes its plain text.
-  clone.querySelectorAll('.flog-math').forEach(function(el){ el.remove(); });
+  // So do the position mode's guide lines.
+  clone.querySelectorAll('.flog-math, .lift-lines').forEach(function(el){ el.remove(); });
   clone.removeAttribute('id');
   clone.removeAttribute('role');
   clone.removeAttribute('aria-label');
@@ -34598,6 +34768,7 @@ function setGroupLock(on){
     isoLockEl.style.setProperty('--lock-from-bg', cs.backgroundColor);
   }
   isoLockEl.classList.remove('is-locking');
+  var turned = groupControlsEl.classList.contains('is-locked') !== on;
   [groupControlsEl, isoLockEl, relCtlsEl].forEach(function(el){ el.classList.remove('is-unlocking', 'is-fading'); });
   groupControlsEl.classList.toggle('is-locked', on);
   // The padlock on the line between the rings is the holding ring's.
@@ -34622,6 +34793,8 @@ function setGroupLock(on){
   // Locked, the rings turn as one and the direction button shows one circle.
   syncDirAxis();
   if (IS_ISOPANE) syncZoomCtl(); else matchPaneZoom();
+  // Each ring's formulas are moved apart from here on, or together.
+  if (turned && liftMode && liftOf === 'card') setLiftMode(false);
   syncHeadMatch();
   keepLockClear();
   mirrorPaneToUrl();

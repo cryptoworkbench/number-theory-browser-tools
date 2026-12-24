@@ -300,7 +300,8 @@
    liftKeys, liftReset and liftDone (Change position, in the ring's right-click menu,
    with its shortcut Ctrl + p at the right,
    and the bar over the ring in the position mode it turns on, with its Reset
-   and its Done, which turns the mode off), and
+   and its Done, which turns the mode off; liftModeHintCard, the bar in the
+   formulas' own position mode, from their right-click menu), and
    relatedRowLabel, relSwap and relReduce (the Related groups row, the
    desktop's SUBGROUP row renamed for holding Divide, Multiply and Swap
    too, its Swap button and its Reduce to structure button, with
@@ -1566,6 +1567,7 @@
       elementKeyKeys: 'Ctrl + k',
       arrowKeyKeys: 'Ctrl + a',
       liftModeHint: 'Position mode: drag the ring to move it',
+      liftModeHintCard: 'Position mode: drag the formulas to move them',
       liftReset: 'Reset',
       liftDone: 'Done',
       barSwapCols: 'Swap the choices in the Size and Index columns',
