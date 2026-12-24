@@ -341,7 +341,8 @@
    opsPathStays and opsPathCycle for hybrid mode's powers of a non-unit,
    coming to rest on one element or in a cycle), and lapKeyOne and lapKeyMany
    (the tip over a cycle in that path: a lap colour's laps and the k they
-   stand for), and combineStop (the stop button
+   stand for), and combineKName (the name before k's field in that window),
+   and combineStop (the stop button
    beside the a ∗ b / aᵏ choice stopping slow arrows), and dhCylKeepBeads
    (the time cylinder menu's switch keeping every bead on every layer in
    polygon mode, off showing only the polygons' corners), and dhCylMax and
@@ -1633,6 +1634,7 @@
       dhTitle: 'Diffie–Hellman in {group}',
       dhClose: 'Close',
       pizzaTitle: 'Cosets of ⟨{h}⟩ within {g}',
+      combineKName: 'k =',
       combineTopResult: 'Keep the result on top',
       combineStop: 'Stop the arrows',
       spinHeldTip: 'Turn off Keep the result on top to use this control again.',
