@@ -4399,7 +4399,7 @@
           <div class="fset-level" id="fset-level-0"></div>
           <div class="fmap-win-body" id="fset-body-0"></div>
           <div class="fmap-win-body fset-pane-gen" id="fset-pane-0"></div>
-          <div class="fset-scale" id="fset-scale-0"><p class="fset-cat" data-i18n="cyclicGroups.fsetCatScale">Element scaling formulas (when the element expression slider ISN'T set to 'Natural')</p><div class="fset-wheel"><div class="fset-wheel-ring" id="scale-ring-0"><p class="fset-gen-group fset-wheel-name" id="scale-name-0"></p><label for="scale-form-0" id="scale-label-0" data-i18n="cyclicGroups.scaleForm">Notation:</label><select id="scale-form-0"><option value="general" data-i18n="cyclicGroups.combineGeneral">Keep general</option><option value="own" data-i18n="cyclicGroups.scaleFormSum">Operation specific: Σ</option></select></div><div class="fset-wheel-ring" id="scale-ring-1"><p class="fset-gen-group fset-wheel-name" id="scale-name-1"></p><label for="scale-form-1" id="scale-label-1" data-i18n="cyclicGroups.scaleForm">Notation:</label><select id="scale-form-1"><option value="general" data-i18n="cyclicGroups.combineGeneral">Keep general</option><option value="own" data-i18n="cyclicGroups.scaleFormSum">Operation specific: Σ</option></select></div></div></div>
+          <div class="fset-scale" id="fset-scale-0"><p class="fset-cat" data-i18n="cyclicGroups.fsetCatScale">Element scaling formulas (when the element expression slider ISN'T set to 'Natural')</p><div class="fset-wheel"><label for="scale-form" id="scale-label" data-i18n="cyclicGroups.scaleForm">Notation:</label><select id="scale-form"><option value="general" data-i18n="cyclicGroups.combineGeneral">Keep general</option><option value="own" data-i18n="cyclicGroups.scaleFormOwn">Operation specific</option></select></div></div>
         </section>
         <section class="curve-plot fmap-win" id="fset-win-1" data-side="1" aria-labelledby="fset-title-1" hidden>
           <div class="lap-key-head"><h2 id="fset-title-1"></h2><button type="button" class="fs-win-btn lap-key-min is-close" id="fset-close-1" title="Close" aria-label="Close" data-i18n-title="cyclicGroups.dhClose" data-i18n-aria-label="cyclicGroups.dhClose"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="3" x2="9" y2="9"/><line x1="9" y1="3" x2="3" y2="9"/></svg></button></div>
@@ -11897,42 +11897,24 @@ $('fset-tabs-0').addEventListener('keydown', function(e){
   var at = tabs.indexOf(state.fsetTab), step = e.key === 'ArrowRight' ? 1 : -1;
   pickFsetTab(tabs[(at + step + tabs.length) % tabs.length], true);
 });
-// The Formulas tab's Element scaling formulas: whether the powers line of a
-// ring's a ∗ b and aᵏ keeps general, in g's powers alone, or writes its
-// group's own operation, ∑ or ∏ (state.combineGen, Keep general in the
-// line's menu too). Beside a pane, each ring's own under its group's name,
-// the pane's as its last reported link says it. A curve's group has the
-// powers alone.
+// The Formulas tab's Element scaling formulas: whether the powers line of
+// a ∗ b and aᵏ keeps general, in g's powers alone, or writes its group's
+// own operation, ∑ or ∏ (state.combineGen). One setting for both rings: the
+// pane follows. A curve's group has the powers alone, so with nothing but
+// curves on show there is nothing to choose.
 function syncScaleForms(){
-  var named = fsetShared();
-  [0, 1].forEach(function(i){
-    var G = !i || named ? barGroup(i) : null, name = $('scale-name-' + i), sel = $('scale-form-' + i);
-    $('scale-ring-' + i).hidden = !G;
-    if (!G) return;
-    name.hidden = !named;
-    if (named) name.replaceChildren(groupNameNode(G));
-    var general = i ? new URLSearchParams(isoPane ? isoPane.q : '').get('combinegen') !== '0' : state.combineGen;
-    // The other choice names the group's own sign.
-    var own = sel.options[1], key = G.mode === 'multiplicative' ? 'cyclicGroups.scaleFormProd' : 'cyclicGroups.scaleFormSum';
-    if (own.getAttribute('data-i18n') !== key){
-      own.setAttribute('data-i18n', key);
-      own.textContent = translate(key);
-    }
-    sel.value = G.pts || general ? 'general' : 'own';
-    sel.disabled = !!G.pts;
-    $('scale-label-' + i).classList.toggle('is-off', !!G.pts);
-    sel.title = $('scale-label-' + i).title = translate(G.pts ? 'cyclicGroups.scaleFormCurve' : 'cyclicGroups.scaleFormTip');
-  });
+  var shown = [barGroup(0), fsetShared() ? barGroup(1) : null].filter(Boolean), sel = $('scale-form'), label = $('scale-label');
+  var curves = shown.length > 0 && shown.every(function(G){ return !!G.pts; });
+  sel.value = curves || state.combineGen ? 'general' : 'own';
+  sel.disabled = curves;
+  label.classList.toggle('is-off', curves);
+  sel.title = label.title = translate(curves ? 'cyclicGroups.scaleFormCurve' : 'cyclicGroups.scaleFormTip');
 }
-[0, 1].forEach(function(i){
-  skinSelect($('scale-form-' + i));
-  $('scale-form-' + i).addEventListener('change', function(){
-    var general = $('scale-form-' + i).value === 'general';
-    if (!i){ state.combineGen = general; render(); return; }
-    tellPane({ ringhost: 'combinegen', on: general });
-    paneWheelNote(function(p){ if (general) p.delete('combinegen'); else p.set('combinegen', '0'); });
-    syncScaleForms();
-  });
+skinSelect($('scale-form'));
+$('scale-form').addEventListener('change', function(){
+  state.combineGen = $('scale-form').value === 'general';
+  render();
+  postIsoShared();
 });
 // The Congruency wheel tab: for each ring whose group the wheel fits, the
 // wheel on or off, the raw results' mode (off, always, or only when the
@@ -14405,19 +14387,16 @@ function placeRingCtx(){
 ringSvgEl.addEventListener('contextmenu', function(e){
   e.preventDefault();
   if (IS_MOBILE) return; // a long press is no right click on a phone
-  // On the powers line with two versions, its own menu: Generalized formula;
-  // on every line, Copy.
+  // On a line of the formulas, their own menu, Copy these formulas in it.
   if (drawn){
     var onLineAt = function(el){
       var sb = boxOf(el);
       return ptX(e) >= sb.left - 4 && ptX(e) <= sb.right + 4 && ptY(e) >= sb.top - 4 && ptY(e) <= sb.bottom + 4;
     };
-    var sw = unfoldShown(drawn.G) ? ringDynamicEl.querySelector('.ring-combine.is-switch') : null;
-    var onSw = !!sw && onLineAt(sw);
     var onK = comboLive(drawn.G) && Array.prototype.some.call(ringDynamicEl.querySelectorAll('text.ring-combine'), onLineAt);
-    if (onSw || onK){
+    if (onK){
       setRingCtx(false);
-      openCombineGenCtx(drawn.G, ptX(e), ptY(e), onSw);
+      openCombineCtx(ptX(e), ptY(e));
       return;
     }
     // On the lines' card around them, its looks and its place.
@@ -15253,10 +15232,6 @@ if (IS_RINGWIN){
       if (IS_ISOPANE && (d.at === 'card' || d.at === 'win')) setCombineCard(d.at);
       return;
     }
-    if (d.ringhost === 'combinegen'){
-      if (IS_ISOPANE && typeof d.on === 'boolean'){ state.combineGen = d.on; render(); }
-      return;
-    }
     if (d.ringhost === 'flogopen'){
       if (IS_ISOPANE) openFlog();
       return;
@@ -15300,7 +15275,6 @@ if (IS_RINGWIN){
       if (!IS_ISOPANE) return;
       if (drawn && drawn.G.pts) state.ecName = 'sub';
       if (d.multOff === true) state.ecMult = false;
-      if (d.combineGen === true) state.combineGen = true;
       render();
       return;
     }
@@ -20374,7 +20348,7 @@ combineWinSvgEl.addEventListener('contextmenu', function(e){
   e.stopPropagation();
   if (!drawn) return;
   setRingCtx(false);
-  openCombineGenCtx(drawn.G, ptX(e), ptY(e), !!(e.target.closest && e.target.closest('.is-switch')) && unfoldShown(drawn.G));
+  openCombineCtx(ptX(e), ptY(e));
 });
 
 /* ---------- the arrow colour key in a window ---------- */
@@ -24880,8 +24854,8 @@ function combineViewLines(G){
 // second from the ring down) has two versions: one writing out how the
 // generic ∗ became this group's × or +, as a product ∏ or a sum ∑ of g's,
 // and the generalized one, in g's powers alone (see drawCombineLine).
-// Right-clicking the line switches them: Keep general, on until switched
-// off. A curve's group has the powers alone.
+// The settings window's Element scaling formulas choose between them, for
+// both rings (see syncScaleForms). A curve's group has the powers alone.
 function unfoldShown(G){
   return !G.pts && comboLive(G) && (combo.k !== null || combo.b !== null) && exprBy(G) !== null && !sqmOn(G) && !(combo.k !== null && powerOn(G)) && !timesOn(G);
 }
@@ -24906,18 +24880,12 @@ function tellPowersForm(){
   tellHost({ isopane: 'powersform', value: v });
 }
 function unfoldLines(G){ return foldShown(G) ? COMBINE_LIMITS / COMBINE_LINE : 0; }
-// The switchable line's menu, of one switch.
-// Keep general on the powers line; on every line, Copy these formulas.
+// The lines' menu: Copy these formulas.
 // Keep solid, for the lines' card while it shows (over the wheel).
 // The lines' card's Behaviour, as the other cards have.
 function combineLookItems(){ return cardLookItems('lines', closeFsetCtx); }
-function openCombineGenCtx(G, x, y, onSwitch){
+function openCombineCtx(x, y){
   var items = [];
-  if (onSwitch) items.push(menuTick('menuitemcheckbox', translate('cyclicGroups.combineGeneral'), combineGeneral(G), function(){
-    closeFsetCtx();
-    state.combineGen = !combineGeneral(G);
-    render();
-  }));
   var copyIt = ctxItem('menuitem', translate('cyclicGroups.combineCopy'), false), copy = copyIt.item;
   markCopy(copyIt.mark);
   copy.addEventListener('click', function(){
@@ -25328,7 +25296,7 @@ function drawCombineLine(G, y){
   var op = abGroup(G).mode === 'multiplicative' ? '×' : '+', mod = '(% ' + G.n + ')';
   // A cell is [role, text] (the role colours it; null: plain), or a list
   // of them set together.
-  var rows, tipAt = null, tipTo = null, tip = null, free = false, switchRow = -1, fold = null;
+  var rows, tipAt = null, tipTo = null, tip = null, free = false, fold = null;
   // The given line is fitted with the rest measured, after all are in
   // place, so the page is laid out once for them.
   var fitLater = null;
@@ -25475,7 +25443,6 @@ function drawCombineLine(G, y){
     }
     r.push(['c', E(c)], [null, mod]);
     rows = [fold || r];
-    switchRow = unfoldShown(G) ? 0 : -1;
   } else {
     var a = combo.a, b = combo.b, c = comboResult(G);
     var raw = abGroup(G).mode === 'multiplicative' ? V(a) * V(b) : V(a) + V(b);
@@ -25542,7 +25509,6 @@ function drawCombineLine(G, y){
       pr.push(['c', E(c)], [null, mod]);
       while (r0.length < pr.length - 2) r0.push([null, '']);
       rows.push(fold || pr);
-      switchRow = unfoldShown(G) ? 1 : -1;
       tip = translate(sum !== kc ? 'cyclicGroups.combineExpWrap' : 'cyclicGroups.combineExpNoWrap',
         { g: E(g), i: signed(i), j: R(j), sum: signed(sum), n: n, k: signed(kc), gn: pow(n), gsum: pow(sum), gk: pow(kc) });
     }
@@ -25561,7 +25527,7 @@ function drawCombineLine(G, y){
     below += COMBINE_LINE + (big ? COMBINE_LIMITS : 0);
   });
   var built = rows.map(function(row, r){
-    var t = svgEl('text', { 'class': 'ring-combine' + (r === switchRow ? ' is-switch' : ''), x: 0, y: rowY[r], direction: 'ltr', style: 'text-anchor:start' });
+    var t = svgEl('text', { 'class': 'ring-combine', x: 0, y: rowY[r], direction: 'ltr', style: 'text-anchor:start' });
     // A part's third entry sets it small: 'sup' raised, a big operator's
     // limits 'hi' over and 'lo' under it, stacked; 'bigop' sets ∑ or ∏ large.
     var SHAPE = { sup: ' is-sup', hi: ' is-sup', lo: ' is-sub', bigop: ' is-bigop' };
@@ -30878,7 +30844,7 @@ function isoSharedPayload(){
   return p;
 }
 function isoSharedAll(){
-  return { ringhost: 'shared', cayleyUndock: cayleyUndockNow, cayleyMerged: cayleyMerged(), linked: isoLinked(), isogen: isoPane ? isoPane.h : null, isosub: !!(isoPane && isoPane.hsub === true), lock: !!(isoPane && isoPane.lockNow), gen: isoPane && isoPane.lockNow ? isoLockGen() : null, expr: isoPane && isoPane.lockNow && Number.isInteger(isoPane.lockExpr) ? isoPane.lockExpr : null, colors: state.colors, colorBy: state.colorBy, picks: state.picks, legend: legendShown, elSide: state.elSide, dir: state.dir, backward: state.backward, swapColors: state.swapColors, oneLine: state.oneLine, oneLinePair: state.oneLinePair, oneLineSquare: state.oneLineSquare, oneLineCube: state.oneLineCube, oneLineFourth: state.oneLineFourth, oneLineFifth: state.oneLineFifth, oneLineSixth: state.oneLineSixth, powerSides: state.powerSides, powerExps: state.powerExps, powerLayers: state.powerLayers, customColors: state.customColors, inColor: state.inColor, outColor: state.outColor, akey: state.akey, rowsLook: state.rowsLook, cardLooks: state.cardLooks, winRest: state.winRest, winHot: state.winHot, blurBeads: state.blurBeads, menusSolid: state.menusSolid, centreMod: state.centreMod, centreModOn: state.centreModOn, hopNums: state.hopNums, hopNumsOn: state.hopNumsOn, wheelName: state.wheelName, cord: state.cord, guide: state.guide, genexp: genExpShown(), split: splitOn && subgroupsPanelEl.parentNode === ringSplitEl, dock: paneDockRect(), splitShare: splitShare, zoomwheel: zoomWheelOn, formulaRow: state.subFormulaRowR, formulaRing: state.subFormulaRingR, fswap: state.fSwapR, fmap: fmapPair(state.fmapR), chosenBase: state.chosenBaseR, logBaseLock: state.logBaseLockR, simplify: state.subSimplify, bare: state.subBare, idxGeneral: state.idxGeneral, sizeName: state.sizeName, lagrangeOff: state.lagrangeOff, combineMode: state.combineMode, combineK: state.combineK, combineSqm: state.combineSqm, combineSqmWay: state.combineSqmWay, combineSlow: state.combineSlow, combineSlowAb: state.combineSlowAb, zoom: twoRings() && isoTurnsTogether() ? ringZoom : null, cardPos: twoRings() && isoTurnsTogether() ? { h: cardShift, v: cardLift } : null, foot: paneFoot, footKey: paneFootKey, bar: paneBarH(), sel: isoSelNow(), pref: state.prefDir, swaps: paneSwapList(), others: paneOtherList() };
+  return { ringhost: 'shared', cayleyUndock: cayleyUndockNow, cayleyMerged: cayleyMerged(), linked: isoLinked(), isogen: isoPane ? isoPane.h : null, isosub: !!(isoPane && isoPane.hsub === true), lock: !!(isoPane && isoPane.lockNow), gen: isoPane && isoPane.lockNow ? isoLockGen() : null, expr: isoPane && isoPane.lockNow && Number.isInteger(isoPane.lockExpr) ? isoPane.lockExpr : null, colors: state.colors, colorBy: state.colorBy, picks: state.picks, legend: legendShown, elSide: state.elSide, dir: state.dir, backward: state.backward, swapColors: state.swapColors, oneLine: state.oneLine, oneLinePair: state.oneLinePair, oneLineSquare: state.oneLineSquare, oneLineCube: state.oneLineCube, oneLineFourth: state.oneLineFourth, oneLineFifth: state.oneLineFifth, oneLineSixth: state.oneLineSixth, powerSides: state.powerSides, powerExps: state.powerExps, powerLayers: state.powerLayers, customColors: state.customColors, inColor: state.inColor, outColor: state.outColor, akey: state.akey, rowsLook: state.rowsLook, cardLooks: state.cardLooks, winRest: state.winRest, winHot: state.winHot, blurBeads: state.blurBeads, menusSolid: state.menusSolid, combineGen: state.combineGen, centreMod: state.centreMod, centreModOn: state.centreModOn, hopNums: state.hopNums, hopNumsOn: state.hopNumsOn, wheelName: state.wheelName, cord: state.cord, guide: state.guide, genexp: genExpShown(), split: splitOn && subgroupsPanelEl.parentNode === ringSplitEl, dock: paneDockRect(), splitShare: splitShare, zoomwheel: zoomWheelOn, formulaRow: state.subFormulaRowR, formulaRing: state.subFormulaRingR, fswap: state.fSwapR, fmap: fmapPair(state.fmapR), chosenBase: state.chosenBaseR, logBaseLock: state.logBaseLockR, simplify: state.subSimplify, bare: state.subBare, idxGeneral: state.idxGeneral, sizeName: state.sizeName, lagrangeOff: state.lagrangeOff, combineMode: state.combineMode, combineK: state.combineK, combineSqm: state.combineSqm, combineSqmWay: state.combineSqmWay, combineSlow: state.combineSlow, combineSlowAb: state.combineSlowAb, zoom: twoRings() && isoTurnsTogether() ? ringZoom : null, cardPos: twoRings() && isoTurnsTogether() ? { h: cardShift, v: cardLift } : null, foot: paneFoot, footKey: paneFootKey, bar: paneBarH(), sel: isoSelNow(), pref: state.prefDir, swaps: paneSwapList(), others: paneOtherList() };
 }
 // The subgroup chosen, as the select message gives it ({ k, follow, beads }), for
 // a flip to carry over to the pane with it; null while not interlocked.
@@ -30988,6 +30954,7 @@ function applyIsoShared(d){
   if (d.winRest !== undefined) applyWinLook(d.winRest, d.winHot);
   if (d.blurBeads !== undefined) applyBlurBeads(d.blurBeads);
   if (d.menusSolid !== undefined) applyMenusSolid(d.menusSolid);
+  if (flag(d.combineGen)) state.combineGen = d.combineGen;
   if (CENTRE_MODS.indexOf(d.centreMod) !== -1) applyCentreMod(d.centreMod, d.centreModOn !== false);
   if (HOP_NUMS.indexOf(d.hopNums) !== -1) applyHopNums(d.hopNums, d.hopNumsOn !== false);
   if (WHEEL_NAMES.indexOf(d.wheelName) !== -1 && d.wheelName !== state.wheelName) applyWheelName(d.wheelName);
@@ -31339,7 +31306,7 @@ function syncIsoKeys(){
 // makes both general: each curve named by its coefficients, the cofactor
 // the index (beside a group of numbers), beside one kP off, logarithms used
 // on both sides to find the distance between E and G, and the powers line
-// generalized (Keep general) on both.
+// generalized (Keep general in the settings window) on both.
 var isoGeneralizeEl = $('iso-generalize');
 function isoNotation(){
   if (IS_ISOPANE || !isoPane || !drawn || !isoLinked()) return null;
@@ -31370,15 +31337,14 @@ function generalizeIsoNotation(){
     if (n.skips[1]) setPaneSkip(false, null);
   }
   // The powers line in its generalized version on both sides.
-  var paneFold = n.forms[1] === 'prod' || n.forms[1] === 'sum';
-  if (n.forms[0] === 'prod' || n.forms[0] === 'sum') state.combineGen = true;
+  if (n.forms.some(function(f){ return f === 'prod' || f === 'sum'; })) state.combineGen = true;
   if (n.mixed) state.idxGeneral = true;
   if (n.sides[0].ec){
     state.ecName = 'sub';
     if (n.mixed) state.ecMult = false;
   }
-  if (n.sides[1].ec || paneFold){
-    try { isoPaneFrame.contentWindow.postMessage({ ringhost: 'generalize', multOff: n.mixed, combineGen: paneFold }, '*'); } catch (err) { /* a frame that is gone needs nothing */ }
+  if (n.sides[1].ec){
+    try { isoPaneFrame.contentWindow.postMessage({ ringhost: 'generalize', multOff: n.mixed }, '*'); } catch (err) { /* a frame that is gone needs nothing */ }
   }
   render();
   postIsoShared();

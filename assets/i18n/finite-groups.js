@@ -211,7 +211,7 @@
    window's own formula complexity slider), fsetLevelLinked and fsetLevelFree (the link
    button beside the settings window's own formula complexity slider, linked
    and unlinked), and fsetWinTitleGroup, fsetMenu, fsetTabMap,
-   fsetCatSub and fsetCatScale (the headings of the Formulas tab's two categories), scaleForm, scaleFormSum, scaleFormProd, scaleFormTip and scaleFormCurve (the second one's Notation setting),
+   fsetCatSub and fsetCatScale (the headings of the Formulas tab's two categories), scaleForm, scaleFormOwn, scaleFormTip and scaleFormCurve (the second one's Notation setting),
    barSwapCols (its grid's swap of what the Size and Index columns hold), formulaGrip (the main area's drag grip beside each formula), logBaseFollow, logBaseFollowTip and logBaseFollowOff (the settings window's Follow expression slider button), flogMenu, flogTitle, flogShow, flogIntro, flogNoGen, flogWheel, flogFollowArrange, flogFollowArrangeTip and flogFollowArrangeOff (the Fixed logarithm window opened from the ring's right-click menu, its bottom-bar task, its sentence and its wheel switch), fsetDevViews, fsetViewStandard, fsetTabSliders, fsetShow and fsetHide (that window as one Formula
    settings window per group, the ring's and an open pane's, its right-click
    menu of developer views (its own, Sliders and Map),
@@ -1512,8 +1512,7 @@
       fsetCatSub: 'Subgroup formulas',
       fsetCatScale: 'Element scaling formulas (when the element expression slider ISN\'T set to \'Natural\')',
       scaleForm: 'Notation:',
-      scaleFormSum: 'Operation specific: Σ',
-      scaleFormProd: 'Operation specific: ∏',
+      scaleFormOwn: 'Operation specific',
       scaleFormTip: 'Shows while the elements are written as powers of a generator, with the element expression slider off Natural',
       scaleFormCurve: 'The points of a curve have the general notation only',
       fsetTabWheel: 'Congruency wheel',
