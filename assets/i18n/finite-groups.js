@@ -1494,7 +1494,7 @@
       fsetTabLook: 'Look and feel',
       fsetTabFormula: 'Formula settings',
       fsetTabWheel: 'Congruency wheel',
-      fsetTabOptim: 'Optimalization',
+      fsetTabOptim: 'Optimization',
       wheelEnable: 'Enable Congruency Wheel:',
       wheelNameLabel: 'Preferred name for this feature:',
       wheelNameCongruency: 'Congruency Wheel',
