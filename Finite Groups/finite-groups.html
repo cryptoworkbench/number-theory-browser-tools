@@ -7436,7 +7436,7 @@ function drawRingCombo(ring, G, beads, place, box, beadR, m, at){
     // number's lap's colour (see lapClass).
     var m0 = sw.walk.length, K = Math.abs(combo.k);
     var latest = sw.tail ? function(s){ return s < sw.tail ? s + 1 : s + 1 + sw.per * Math.floor((K - s - 1) / sw.per); } : function(s){ return s + 1 + m0 * Math.floor((K - s - 1) / m0); };
-    var hopLapNo = sw.tail ? function(s){ return swSteps[s].loop ? sw.loops - 1 : 0; } : function(s){ return Math.floor((latest(s) - 1) / m0); };
+    var hopLapNo = function(s){ return walkLap(sw, latest(s)); };
     var hopLap = function(s){ return lapClass(hopLapNo(s)); };
     // Raw results, the ring menu's choice on the congruence wheel: a hop
     // whose unreduced x+a or x·a lies on a ring of the wheel past the first
@@ -7499,7 +7499,7 @@ function drawRingCombo(ring, G, beads, place, box, beadR, m, at){
         aStops.push(1);
         aCell = { x: aH.to, j: aQ, stops: aStops };
       }
-      slowRig(aG, aPt, swSize, aN, latest(swA), sw.tail ? sw.per : m0, hopLapNo(swA), aCell);
+      slowRig(aG, aPt, swSize, aN, latest(swA), sw.per, hopLapNo(swA), aCell);
     }
     ring.appendChild(swEl);
   }
@@ -8058,7 +8058,7 @@ function syncBarFormulas(){
 }
 // A minimized plot, as a task in the bar: the curve's, named by its
 // curve, and the polygon's, named by its N; a click opens it again.
-var isoPaneCombineAt = 'card', isoPaneCombineMin = null, isoPaneAkeyAt = 'card', isoPaneAkeyMin = false, isoPaneOpsMin = false, isoPanePlotMin = false, isoPanePolyMin = false, isoPaneCayleyMin = false, isoPaneFlogMin = false, isoPaneSubMin = false;
+var isoPaneCombineAt = 'card', isoPaneCombineMin = null, isoPaneAkeyAt = 'card', isoPaneAkeyMin = false, isoPaneOpsMin = false, isoPaneLapMin = false, isoPanePlotMin = false, isoPanePolyMin = false, isoPaneCayleyMin = false, isoPaneFlogMin = false, isoPaneSubMin = false;
 // Locked iso mode, beside a pane, in the ring's own bar.
 function barSharedOn(){
   return !IS_ISOPANE && !IS_MOBILE && !!drawn && !isoPaneEl.hidden && isoLinked();
@@ -8163,6 +8163,9 @@ function barPlotTasks(i, G){
     tasks.push(barTask(translate('cyclicGroups.bezoutShow'), translate('cyclicGroups.bezoutShow'), 'bezout', function(){ setBezoutMin(false); }));
   }
   if (i === 0 && lapKeyOn && !lapKeyOpen && !lapKeyShared()) tasks.push(lapKeyTask());
+  if (i !== 0 && isoPaneLapMin){
+    tasks.push(barTask(translate('cyclicGroups.lapKeyShow'), translate('cyclicGroups.lapKeyShow'), 'lap', function(){ tellPane({ ringhost: 'lapopen' }); }));
+  }
   return tasks;
 }
 function tellPane(msg){
@@ -15150,6 +15153,10 @@ if (IS_RINGWIN){
       if (IS_ISOPANE) setOpsWin(true);
       return;
     }
+    if (d.ringhost === 'lapopen'){
+      if (IS_ISOPANE){ openLapKey(); blinkLinked(lapKeyEl); }
+      return;
+    }
     if (d.ringhost === 'akeyopen'){
       if (IS_ISOPANE) openAkey();
       return;
@@ -19924,16 +19931,21 @@ function scalarWalk(G){
   }
   var hops = Math.min(Math.abs(combo.k), ord), lapped = hops === ord;
   var s = combo.k < 0 ? P.inv[combo.a] : combo.a;
-  return { walk: lap(P, s, lapped ? ord : hops + 1), lap: lapped, sense: 0 };
+  return { walk: lap(P, s, lapped ? ord : hops + 1), lap: lapped, sense: 0, per: ord };
 }
+// Which lap of the walk its k-th hop belongs to, from 0: each round of its
+// cycle (per hops) is one, the first with the hops that lead into the cycle
+// (tail).
+function walkLap(sw, k){ return Math.max(0, Math.floor((k - (sw.tail || 0) - 1) / sw.per)); }
 // The scalar walk's laps: the first in the result's green, each later one
 // in the next of the LAP_COLORS, green among them, round and round, so no
 // two laps in a row share a colour.
 var LAP_COLORS = 5;
 function lapClass(L){ return 'lap-c' + L % LAP_COLORS; }
-// Once the walk passes a lap, the lap key pops up listing the colours, each
-// with the laps and the k it stands for; it minimizes into the ring
-// window's corner buttons, and goes away again once k fits in one lap.
+// Once the walk goes round its cycle again, the lap key pops up listing the
+// colours, each with the laps and the k it stands for; it minimizes into the
+// bottom bar, and goes away again once k fits in one lap. A pane has its own
+// while the two rings are not locked.
 var lapKeyEl = $('lap-key'), lapKeyListEl = $('lap-key-list');
 var lapKeyOpen = false, lapKeyOn = false, lapTaskShown = null;
 // Whether the laps are the other ring's too: it walks the picked element's
@@ -19947,9 +19959,8 @@ function setPaneHasPick(on){
   if (drawn){ syncLapKey(drawn.G); syncOpsPath(drawn.G); }
 }
 function syncLapKey(G){
-  var sw = IS_ISOPANE ? null : scalarWalk(G);
-  var m0 = sw ? sw.walk.length : 0, K = combo.k === null ? 0 : Math.abs(combo.k);
-  var on = !!sw && sw.lap && K > m0;
+  var sw = IS_ISOPANE && !document.documentElement.classList.contains('is-iso-unlinked') ? null : scalarWalk(G);
+  var K = combo.k === null ? 0 : Math.abs(combo.k), laps = sw ? walkLap(sw, K) + 1 : 0, on = laps > 1;
   if (on && !lapKeyOn) lapKeyOpen = true;
   lapKeyOn = on;
   var spawned = lapKeyEl.hidden && on && lapKeyOpen;
@@ -19959,13 +19970,15 @@ function syncLapKey(G){
   var task = !on || lapKeyOpen ? null : lapKeyShared() ? 'both' : 'own';
   if (task !== lapTaskShown){
     lapTaskShown = task;
-    syncBarFormulas();
+    // The pane's task is in the bar of the ring holding it.
+    if (IS_ISOPANE) tellHost({ isopane: 'lapmin', min: !!task });
+    else syncBarFormulas();
   }
   if (!on) return;
   // Up to three laps per colour, then an ellipsis; k signed as entered.
-  var laps = Math.ceil(K / m0), sign = combo.k < 0 ? -1 : 1;
+  var sign = combo.k < 0 ? -1 : 1, tail = sw.tail || 0;
   var range = function(L){
-    var from = L * m0 + 1, to = Math.min(K, (L + 1) * m0);
+    var from = L ? tail + L * sw.per + 1 : 1, to = Math.min(K, tail + (L + 1) * sw.per);
     return from === to ? signed(sign * from) : signed(sign * from) + (sign < 0 ? ' – ' : '–') + signed(sign * to);
   };
   lapKeyListEl.replaceChildren();
@@ -24619,7 +24632,7 @@ function haloClass(G, role, lap){
   var cls = 'combine-halo is-' + role;
   var sw = G && combo.k !== null && (role === 'c' || lap !== undefined) ? scalarWalk(G) : null;
   if (!sw) return cls;
-  return cls + ' ' + lapClass(role === 'c' ? (sw.tail ? Math.max(0, sw.loops - 1) : Math.floor((Math.abs(combo.k) - 1) / sw.walk.length)) : lap);
+  return cls + ' ' + lapClass(role === 'c' ? walkLap(sw, Math.abs(combo.k)) : lap);
 }
 function combineRoles(G){
   var roles = new Map();
@@ -24629,9 +24642,14 @@ function combineRoles(G){
   add(combo.a, 'a');
   if (combo.k !== null){
     var w = scalarWalk(G), c = scalarOf(kGroup(G), combo.a, combo.k);
-    var ord = kGroup(G).orders[combo.a], k = Math.abs(combo.k);
+    var k = Math.abs(combo.k), tl = w && w.tail || 0;
+    // Hop j is the first to reach x. The hop into a non-unit's cycle and
+    // the one closing its first round are the same lap's: one halo. Past
+    // HALO_MAX the last halo keeps its lap's colour.
     var laps = function(x, j){
-      var n = w && w.lap && k >= j ? Math.min(Math.floor((k - j) / ord), HALO_MAX) : 0;
+      var goes = w && k >= j && (tl ? j >= tl && j < tl + w.per : w.lap);
+      var n = goes ? Math.floor((k - j) / w.per) - (tl && j === tl ? 1 : 0) : 0;
+      if (n > HALO_MAX) n = HALO_MAX - LAP_COLORS + n % LAP_COLORS;
       for (var i = 0; i < n; i++) add(x, 'a');
     };
     if (w) laps(combo.a, w.walk.indexOf(combo.a));
@@ -29462,6 +29480,7 @@ function loadIsoFrame(){
   isoPaneAkeyAt = 'card';
   isoPaneAkeyMin = false;
   isoPaneOpsMin = false;
+  isoPaneLapMin = false;
   isoPanePlotMin = false;
   isoPanePolyMin = false;
   isoPaneCayleyMin = false;
@@ -29709,6 +29728,7 @@ function closeIsoPane(){
   isoPaneAkeyAt = 'card';
   isoPaneAkeyMin = false;
   isoPaneOpsMin = false;
+  isoPaneLapMin = false;
   isoPanePlotMin = false;
   isoPanePolyMin = false;
   isoPaneCayleyMin = false;
@@ -30882,8 +30902,11 @@ function applyIsoShared(d){
     if (drawn){ drawCayley(drawn.G); syncSubMergeBtn(); }
   }
   if (flag(d.linked)){
+    var wasUnlinked = document.documentElement.classList.contains('is-iso-unlinked');
     document.documentElement.classList.toggle('is-iso-unlinked', !d.linked);
     syncAkeyWin();
+    // Let go, this ring lists its own laps; locked, the holder's key does.
+    if (drawn && wasUnlinked === d.linked) syncLapKey(drawn.G);
     // Unlinked, the two lists are no longer merged: the holder's word that
     // they are not (sent with no link order) cannot reach this ring, so it
     // drops the merge itself and shows its own list again.
@@ -31987,6 +32010,9 @@ window.addEventListener('message', function(e){
     syncBarFormulas();
   } else if (d.isopane === 'opsmin'){
     isoPaneOpsMin = d.min === true;
+    syncBarFormulas();
+  } else if (d.isopane === 'lapmin'){
+    isoPaneLapMin = d.min === true;
     syncBarFormulas();
   } else if (d.isopane === 'akeymin'){
     isoPaneAkeyMin = d.min === true;
