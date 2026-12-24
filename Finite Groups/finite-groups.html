@@ -24769,8 +24769,11 @@ function tellPlotMin(min){
 // Each picked element with its roles, in the order a, b, result (the
 // result's halo always outermost); with k,
 // the multiples passed on the way are 'w', and each time the walk comes
-// round again each element it passes once more, the identity first, wears
-// one more 'a' halo (up to HALO_MAX in all).
+// round again each element it passes once more wears one more 'a' halo (up
+// to HALO_MAX in all). The identity, where it starts, wears one from the
+// first step on. That bead, and the one a non-unit's cycle starts at, wear
+// the next lap's halo as soon as that lap leaves them, as the Element
+// operations window colours them.
 // A halo's classes: aᵏ's result wears the colour of the lap whose last hop
 // reached it (see lapClass), as the Element operations window has it. On the ring,
 // where an element's halos stack one per visit of the walk, inside out
@@ -24806,16 +24809,17 @@ function combineRoles(G){
   if (combo.k !== null){
     var w = scalarWalk(G), c = scalarOf(kGroup(G), combo.a, combo.k);
     var k = Math.abs(combo.k), tl = w && w.tail || 0;
-    // Hop j is the first to reach x. The hop into a non-unit's cycle and
-    // the one closing its first round are the same lap's: one halo. Past
-    // HALO_MAX the last halo keeps its lap's colour.
+    // Hop j is the first to reach x. The laps start at hop tl's bead, which
+    // every lap both leaves and comes back to: one halo each. Past HALO_MAX
+    // the last halo keeps its lap's colour.
     var laps = function(x, j){
       var goes = w && k >= j && (tl ? j >= tl && j < tl + w.per : w.lap);
-      var n = goes ? Math.floor((k - j) / w.per) - (tl && j === tl ? 1 : 0) : 0;
+      var n = !goes ? 0 : j === tl ? walkLap(w, k) : Math.floor((k - j) / w.per);
       if (n > HALO_MAX) n = HALO_MAX - LAP_COLORS + n % LAP_COLORS;
       for (var i = 0; i < n; i++) add(x, 'a');
     };
     if (w) laps(combo.a, w.walk.indexOf(combo.a));
+    if (w) add(w.walk[0], 'a');
     if (w) w.walk.slice(1).forEach(function(x){ if (x !== combo.a && x !== c && !roles.has(x)) add(x, 'w'); });
     if (w) w.walk.forEach(function(x, j){ if (x !== combo.a) laps(x, j); });
     add(c, 'c');
