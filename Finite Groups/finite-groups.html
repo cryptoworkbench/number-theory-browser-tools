@@ -20060,6 +20060,9 @@ function scalarWalk(G){
 // cycle (per hops) is one, the first with the hops that lead into the cycle
 // (tail).
 function walkLap(sw, k){ return Math.max(0, Math.floor((k - (sw.tail || 0) - 1) / sw.per)); }
+// The lap the bead its k-th hop lands on counts to: that hop's, or, back
+// where the laps start, already the next.
+function beadLap(sw, k){ return Math.max(0, Math.floor((k - (sw.tail || 0)) / sw.per)); }
 // The scalar walk's laps: the first in the result's green, each later one
 // in the next of the LAP_COLORS, green among them, round and round, so no
 // two laps in a row share a colour.
@@ -20084,7 +20087,9 @@ function cycleTip(sw, laps, only){
   var sign = combo.k < 0 ? -1 : 1, tail = sw.tail || 0, node = document.createElement('div'), list = node.appendChild(document.createElement('ul')), plain = [];
   list.className = 'lap-list';
   var range = function(L){
-    var from = L ? tail + L * sw.per + 1 : 1, to = Math.min(Math.abs(combo.k), tail + (L + 1) * sw.per);
+    var from = L ? tail + L * sw.per + 1 : 1, to = tail + (L + 1) * sw.per, K = Math.abs(combo.k);
+    // A lap under way ends at k; one that has yet to begin shows it all.
+    if (K >= from) to = Math.min(K, to);
     return from === to ? signed(sign * from) : signed(sign * from) + (sign < 0 ? ' – ' : '–') + signed(sign * to);
   };
   var one = only !== undefined;
@@ -20119,8 +20124,9 @@ function turnOpsLaps(){
 // beads it lands on from the identity to the result, and its steps and laps
 // counted. A stretch it goes through once is a sequence, [x, y, …], a cycle
 // it completes a set, {x, y, …}, written once however often it goes round,
-// and a + joins them: [1, 2] + {4, 8, 16, …}. The steps after the cycle's
-// last whole lap colour the members they reach again. With k = 0 it has not
+// and a + joins them: [1, 2] + {4, 8, 16, …}. The lap after the cycle's
+// last whole one colours the members it has reached again, from the moment
+// the last is round: the bead it starts from. With k = 0 it has not
 // left the identity, whatever a is, so [0] (for ℤ/nℤ under addition) stands
 // there before an a is picked too. Both are written as
 // the subgroups window writes a row's members (opsPathList). Locked, with
@@ -20148,12 +20154,13 @@ function syncOpsPath(G, quiet){
   var rest = around ? (K - tail) % per : 0;
   // Each list in the colour its hops have on the ring: the first stretch the
   // first lap's; a cycle that of the last lap that went all round it, and
-  // what the lap under way has reached of it again (again) that lap's;
+  // what the lap under way has reached of it again (again), the bead it
+  // starts from at the least, that lap's;
   // written out, each lap its own (lap), from the bead it leaves.
   var lists = [{ els: hops(0, around ? tail - 1 : K), color: 0 }];
-  if (around && !opsLapsOut) lists.push({ els: cycle, color: walkLap(sw, tail + around * per), again: rest ? new Set(hops(K - rest, K)) : null, tip: cycleTip(sw, around) });
+  if (around && !opsLapsOut) lists.push({ els: cycle, color: walkLap(sw, tail + around * per), again: new Set(hops(K - rest, K)), tip: cycleTip(sw, around) });
   else if (around){
-    var round = hops(tail, tail + per - 1), count = around + (rest ? 1 : 0), most = Math.max(3, Math.floor(OPS_LAPS_MAX / per)), cut = count > most ? count - most : 0;
+    var round = hops(tail, tail + per - 1), count = around + 1, most = Math.max(3, Math.floor(OPS_LAPS_MAX / per)), cut = count > most ? count - most : 0;
     for (var L = 0; L < count; L++){
       if (cut && L === most - 2){
         lists.push({ gap: cut, els: [] });
@@ -20199,7 +20206,7 @@ function syncOpsPath(G, quiet){
       }
       if (el.hidden) return;
       first = false;
-      if (opsPathList(el, G, list.els, H, n && !list.lap ? '{}' : '[]', list.again, lapClass(walkLap(sw, K)))) fresh = true;
+      if (opsPathList(el, G, list.els, H, n && !list.lap ? '{}' : '[]', list.again, lapClass(beadLap(sw, K)))) fresh = true;
       // Hovered, a cycle shows the colours of the laps round it so far.
       if (list.tip && el.title !== list.tip.plain){ setTitleMath(el, list.tip.plain, H ? list.tip.node.cloneNode(true) : list.tip.node); syncTitleTip(); }
     });
@@ -24848,10 +24855,10 @@ function tellPlotMin(min){
 // round again each element it passes once more wears one more 'a' halo (up
 // to HALO_MAX in all). The identity, where it starts, wears one from the
 // first step on. That bead, and the one a non-unit's cycle starts at, wear
-// the next lap's halo as soon as that lap leaves them, as the Element
-// operations window colours them.
-// A halo's classes: aᵏ's result wears the colour of the lap whose last hop
-// reached it (see lapClass), as the Element operations window has it. On the ring,
+// the next lap's halo as soon as a lap is back at them, as the Element
+// operations window colours them (see beadLap).
+// A halo's classes: aᵏ's result wears the colour of the lap it counts to
+// (see beadLap), as the Element operations window has it. On the ring,
 // where an element's halos stack one per visit of the walk, inside out
 // (see combineRoles), the i-th (lap) wears lap i's colour.
 // The halos the polygon and the curve plot ring an element with: as on the
@@ -24874,7 +24881,7 @@ function haloClass(G, role, lap){
   var cls = 'combine-halo is-' + role;
   var sw = G && combo.k !== null && (role === 'c' || lap !== undefined) ? scalarWalk(G) : null;
   if (!sw) return cls;
-  return cls + ' ' + lapClass(role === 'c' ? walkLap(sw, Math.abs(combo.k)) : lap);
+  return cls + ' ' + lapClass(role === 'c' ? beadLap(sw, Math.abs(combo.k)) : lap);
 }
 function combineRoles(G){
   var roles = new Map();
@@ -24885,12 +24892,12 @@ function combineRoles(G){
   if (combo.k !== null){
     var w = scalarWalk(G), c = scalarOf(kGroup(G), combo.a, combo.k);
     var k = Math.abs(combo.k), tl = w && w.tail || 0;
-    // Hop j is the first to reach x. The laps start at hop tl's bead, which
-    // every lap both leaves and comes back to: one halo each. Past HALO_MAX
-    // the last halo keeps its lap's colour.
+    // Hop j is the first to reach x. The laps start at hop tl's bead, and
+    // each lap back there puts the next one's halo on it. Past HALO_MAX the
+    // last halo keeps its lap's colour.
     var laps = function(x, j){
       var goes = w && k >= j && (tl ? j >= tl && j < tl + w.per : w.lap);
-      var n = !goes ? 0 : j === tl ? walkLap(w, k) : Math.floor((k - j) / w.per);
+      var n = !goes ? 0 : j === tl ? beadLap(w, k) : Math.floor((k - j) / w.per);
       if (n > HALO_MAX) n = HALO_MAX - LAP_COLORS + n % LAP_COLORS;
       for (var i = 0; i < n; i++) add(x, 'a');
     };
