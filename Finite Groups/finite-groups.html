@@ -301,6 +301,8 @@
     color:var(--role-result); border-color:var(--role-result); background:color-mix(in srgb, var(--role-result) 10%, var(--surface)); }
   .iso-lock.is-open{ --lock-a:var(--role-warn); --lock-b:var(--role-special); --lock-c:var(--role-active);
     animation:iso-lock-hue 6s ease-in-out infinite, iso-lock-halo 2.4s ease-out infinite; }
+  /* With hybrid mode on in either ring it cannot be closed. */
+  .iso-lock.is-open.is-barred{ animation:none; color:var(--text-dim); border-color:var(--text-dim); background:var(--surface); opacity:.55; cursor:not-allowed; }
   .iso-lock[hidden]{ display:none; }
   /* The swap button on the line between the rings, level with their group
      parameters, as between the two languages of a translator. */
@@ -477,6 +479,9 @@
   /* Off (at × and on a curve) it is not shown but keeps its room, so E
      stays put as the operation changes. */
   .units-switch.is-off{ visibility:hidden; pointer-events:none; }
+  /* Locked to the other ring, hybrid mode cannot be turned on. */
+  .units-switch[aria-disabled="true"]{ opacity:.4; cursor:not-allowed; }
+  .units-switch[aria-disabled="true"]:hover .gen-switch-track{ border-color:var(--panel-border); }
   .op-tri-unit{ display:none; position:absolute; left:25px; top:22px; box-sizing:border-box; width:7px; height:7px; margin:-3.5px 0 0 -3.5px; border:1.5px solid var(--role-warn); border-radius:50%; pointer-events:none; }
   .op-tri.is-units .op-tri-unit{ display:block; }
   /* A unit of ℤ/nℤ, a member of the multiplicative group: a red halo round
@@ -3210,6 +3215,14 @@
   .iso-pick-item:hover{ background:color-mix(in srgb, var(--accent) 14%, transparent); border-color:var(--accent); }
   .iso-pick-item:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; }
   .iso-pick-none{ margin:0; font-size:.86rem; color:var(--text-dim); }
+  /* With hybrid mode on, no isomorphism can be opened, as it locks the two
+     rings: its lists are greyed out under a cross, as the element
+     operations are (#combine-mode.is-out). */
+  .iso-pick-sec.is-out{ position:relative; --out-line:color-mix(in srgb, var(--role-warn) 75%, var(--pointer-ink)); cursor:not-allowed; }
+  .iso-pick-sec.is-out > *{ opacity:.4; filter:grayscale(1); }
+  .iso-pick-sec.is-out .iso-pick-item{ cursor:not-allowed; }
+  .iso-pick-sec.is-out .iso-pick-item:hover{ background:color-mix(in srgb, var(--text) 6%, transparent); border-color:var(--panel-border); }
+  .iso-pick-sec.is-out::after{ content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit; background:linear-gradient(to top right, transparent calc(50% - 0.75px), var(--out-line) calc(50% - 0.75px), var(--out-line) calc(50% + 0.75px), transparent calc(50% + 0.75px)), linear-gradient(to bottom right, transparent calc(50% - 0.75px), var(--out-line) calc(50% - 0.75px), var(--out-line) calc(50% + 0.75px), transparent calc(50% + 0.75px)); }
   /* Its top half holds Construct own ring / group alone; its bottom half
      the suggestions: the two lists, then the group of units, when
      offered. */
@@ -19945,6 +19958,15 @@ function comboLive(G){ return combo.key === comboKey(G) && G.els.indexOf(combo.a
 function hybridOn(G){ return !!G && !G.pts && !state.ec && G.mode === 'additive' && state.unitHalos; }
 // The same, from the state alone, for the controls drawn before the ring.
 function hybridState(){ return !state.ec && state.mode === 'additive' && state.unitHalos; }
+// Hybrid mode in this ring or in the pane's, as the pane last told it: two
+// rings are then not locked to each other. A left ring still being chosen
+// does not count, the group picked taking its place.
+function isoHybrid(){
+  if (!hostBlank() && hybridState()) return true;
+  if (!isoPane || isoPane.blank) return false;
+  var q = new URLSearchParams(isoPane.q);
+  return q.get('units') === '1' && q.get('mode') === 'additive' && !curveOf(q);
+}
 // Either of the k-fold buttons: aᵏ (∑ in hybrid mode) or ∏.
 function scalarMode(){ return state.combineMode === 'scalar' || state.combineMode === 'power'; }
 // ∏ in effect: in hybrid mode only; out of it ∏ waits as aᵏ.
@@ -29543,14 +29565,16 @@ function openIsoPane(a, g, sub){
   if (!isFinite(h)) return;
   var p = new URLSearchParams(cleanRingQuery(new URL(a.href, location.href).search.slice(1)));
   // The pane opens still: the host's first turn message aims it.
-  ['rot', 'top', 'autorotate', 'autospeed'].forEach(function(k){ p.delete(k); });
-  // Chosen as an isomorphism, the two rings open linked and locked.
-  isoPane = { h: h, q: p.toString(), parent: null, g: g === undefined ? null : g, sub: sub === undefined ? null : sub, unlocked: false, link: 'linked', blank: false };
+  ['rot', 'top', 'autorotate', 'autospeed', 'units'].forEach(function(k){ p.delete(k); });
+  // Chosen as an isomorphism, the two rings open linked and locked, but
+  // for this one in hybrid mode.
+  var lock = !hybridState();
+  isoPane = { h: h, q: p.toString(), parent: null, g: g === undefined ? null : g, sub: sub === undefined ? null : sub, unlocked: !lock, link: lock ? 'linked' : 'none', blank: false };
   // A curve opened from a group of numbers comes with its plot minimized,
   // the two rings side by side first; its task in the bar opens it.
   isoPane.plotMin = !state.ec && !!curveOf(p);
-  setGroupLock(true);
-  var pair = isoExprPair();
+  setGroupLock(lock);
+  var pair = lock ? isoExprPair() : null;
   // Locking whole groups closes the expression padlock too, and both
   // rings are ordered by the powers of their expression slider's generator.
   if (pair){
@@ -30546,7 +30570,7 @@ function isoPickSection(key, chips, whole, tipKey, pick){
     b.title = a.title;
     b.appendChild(a.querySelector('.iso-name').cloneNode(true));
     b.addEventListener('click', function(){
-      if (isoPickEl.classList.contains('is-chosen')) return;
+      if (isoPickEl.classList.contains('is-chosen') || sec.classList.contains('is-out')) return;
       if (pick){ pick(a); return; }
       openIsoPane(a, whole && drawn ? drawn.G.generators[0] : null);
     });
@@ -30583,12 +30607,29 @@ function isoPickIsoSections(pickWhole, pickSub){
   sub.classList.add('is-iso');
   return [whole, sub];
 }
+// With hybrid mode on, the picker's lists are crossed out and take no click,
+// each saying why; off again, they are as they were.
+function syncIsoPickBar(){
+  if (!isoPickEl) return;
+  var out = isoHybrid();
+  isoPickEl.querySelectorAll('.iso-pick-sec.is-iso').forEach(function(sec){
+    if (sec.classList.contains('is-out') === out) return;
+    sec.classList.toggle('is-out', out);
+    if (out) sec.title = translate('cyclicGroups.isoPickHybrid'); else sec.removeAttribute('title');
+    sec.querySelectorAll('.fs-menu-head, .iso-pick-item').forEach(function(el){
+      if (out){ el.isoTip = el.title; el.title = sec.title; } else el.title = el.isoTip;
+      if (!el.classList.contains('iso-pick-item')) return;
+      if (out) el.setAttribute('aria-disabled', 'true'); else el.removeAttribute('aria-disabled');
+    });
+  });
+}
 // A new G chosen while the picker is open: its lists follow, one or two.
 function refreshIsoPick(){
   if (!isoPickEl || isoPickEl.classList.contains('is-left') || isoPickEl.classList.contains('is-chosen')) return;
   var old = Array.prototype.slice.call(isoPickEl.querySelectorAll('.iso-pick-sec.is-iso'));
   if (old.length) old[0].before.apply(old[0], isoPickIsoSections());
   old.forEach(function(sec){ sec.remove(); });
+  syncIsoPickBar();
   // The group of units comes and goes as this ring turns additive or not.
   var suggest = isoPickEl.querySelector('.iso-pick-group.is-suggest'), units = suggest && suggest.querySelector('.iso-pick-sec.is-units');
   if (suggest && !units && unitsOffer()){
@@ -30610,6 +30651,7 @@ function openIsoPick(){
   isoPickEl.appendChild(ghost);
   isoPickEl.appendChild(menu);
   isoPaneEl.appendChild(isoPickEl);
+  syncIsoPickBar();
   isoPaneEl.classList.add('is-picking');
   isoPaneEl.hidden = false; syncRingBodyHas();
   isoAddEl.classList.remove('is-shown');
@@ -30790,9 +30832,11 @@ function openLeftPick(){
 // The picked group takes the left ring's place, its generator linked to the
 // one the right ring's whole group is shown through, and the two lock.
 function pickLeft(a){
-  if (!isoPane || !isoPane.hostBlank) return;
+  if (!isoPane || !isoPane.hostBlank || isoHybrid()) return;
   var g = parseInt(a.getAttribute('data-iso-gen'), 10);
   endIsoPick();
+  // Hybrid mode, which this ring may have had on before it moved, stays off.
+  state.unitHalos = false;
   isoPane.hostBlank = false;
   isoPane.g = isFinite(g) ? g : null;
   isoPane.link = 'asking';
@@ -31224,7 +31268,10 @@ function syncIsoLink(){
   else {
     var H = isoPaneGroup();
     if (isoPane.hsub !== true && H.orders[isoPane.h] !== H.order) isoPane.h = H.generators[0];
-    if (isoPane.link === 'none') isoPane.link = 'asking';
+    // With hybrid mode on in either ring the two are not locked, so the
+    // question waits until it is off.
+    if (isoHybrid()){ if (isoPane.link === 'asking') isoPane.link = 'none'; }
+    else if (isoPane.link === 'none') isoPane.link = 'asking';
   }
   isoAskEl.hidden = isoPane.link !== 'asking';
   syncOpenLock();
@@ -31324,6 +31371,7 @@ function syncIsoKeys(){
   syncRingCloseLabel();
   var root = document.documentElement;
   syncIsoLink();
+  syncIsoPickBar();
   syncAkeyRowTitles();
   var unlinked = !!isoPane && !!drawn && !isoLinked();
   root.classList.toggle('is-iso-unlinked', unlinked);
@@ -34137,9 +34185,11 @@ opSelectEl.addEventListener('change', function(){ setMode(opSelectEl.value); });
 identitySelectEl.addEventListener('change', function(){ setMode(identitySelectEl.value); });
 opTriEl.addEventListener('change', function(e){ setOpKind(e.target.value); });
 unitsSwitchEl.addEventListener('click', function(){
+  if (relLocked()) return;
   state.unitHalos = !state.unitHalos;
   syncOpTri();
   render();
+  syncIsoKeys();
 });
 // The pyramid's corners: addition, multiplication, or a curve's points,
 // which keep the operation last chosen for when the curve is left.
@@ -34168,6 +34218,14 @@ function syncOpTri(){
   unitsSwitchEl.disabled = unitsOff;
   unitsSwitchEl.setAttribute('aria-hidden', unitsOff ? 'true' : 'false');
   unitsSwitchEl.setAttribute('aria-checked', state.unitHalos ? 'true' : 'false');
+  var barred = relLocked(), unitsKey = barred ? 'cyclicGroups.unitsSwitchLocked' : 'cyclicGroups.unitsSwitch';
+  if (barred) unitsSwitchEl.setAttribute('aria-disabled', 'true'); else unitsSwitchEl.removeAttribute('aria-disabled');
+  if (unitsSwitchEl.getAttribute('data-i18n-title') !== unitsKey){
+    unitsSwitchEl.setAttribute('data-i18n-title', unitsKey);
+    unitsSwitchEl.setAttribute('data-i18n-aria-label', unitsKey);
+    unitsSwitchEl.title = translate(unitsKey);
+    unitsSwitchEl.setAttribute('aria-label', unitsSwitchEl.title);
+  }
   opTriEl.classList.toggle('is-units', k === 'additive' && state.unitHalos);
   document.documentElement.classList.toggle('is-unit-halos', k === 'additive' && state.unitHalos);
   opTriInputs.forEach(function(r){ r.checked = r.value === k; });
@@ -35042,6 +35100,10 @@ function setGroupLock(on){
   // The padlock on the line between the rings is the holding ring's.
   isoLockEl.hidden = !on || IS_ISOPANE;
   GROUP_LOCK_FIELDS.forEach(function(el){ el.disabled = on; });
+  // Hybrid mode and the lock exclude each other: one waiting behind another
+  // operation is dropped, and its switch is out of reach till the lock opens.
+  if (on) state.unitHalos = false;
+  syncOpTri();
   drawGroupLocks();
   drawIsoLock();
   var title = on ? translate('cyclicGroups.groupLockTitle') : '';
@@ -35074,9 +35136,11 @@ function syncOpenLock(){
   var open = !!isoPane && isoPane.link !== 'asking' && isoFound();
   isoLockEl.hidden = !open;
   isoLockEl.classList.toggle('is-open', open);
+  var barred = open && isoHybrid();
+  isoLockEl.classList.toggle('is-barred', barred);
   keepLockClear();
   if (!open) return;
-  isoLockEl.setAttribute('title', translate(isoLinksWholeGroups() ? 'cyclicGroups.isoLockOpenGroup' : 'cyclicGroups.isoLockOpenSub'));
+  isoLockEl.setAttribute('title', translate(barred ? 'cyclicGroups.isoLockHybrid' : isoLinksWholeGroups() ? 'cyclicGroups.isoLockOpenGroup' : 'cyclicGroups.isoLockOpenSub'));
   drawIsoLock();
 }
 // Locked through an isomorphism φ, a ∗ b picked is worked in both groups
@@ -35384,7 +35448,7 @@ function unlinkAfterUnlock(){
 // A click on the open padlock locks the isomorphism the user had declined
 // or unlocked, just as answering Yes would have.
 function lockDeclined(){
-  if (!isoPane || (isoPane.link !== 'declined' && isoPane.link !== 'linked') || !isoFound()) return;
+  if (!isoPane || (isoPane.link !== 'declined' && isoPane.link !== 'linked') || !isoFound() || isoHybrid()) return;
   isoPane.link = 'asking';
   answerIsoAsk(true);
 }
@@ -36148,7 +36212,7 @@ function loadState(query, link){
   else if (query.get('back') === '1') state.backward = true;
   if (DIRS.indexOf(query.get('dir')) !== -1) state.dir = query.get('dir');
   state.autoShift = query.get('autoshift') === '1';
-  state.unitHalos = query.get('units') === '1';
+  state.unitHalos = query.get('units') === '1' && !relLocked();
   state.subAlign = query.get('subalign') === '1' && query.get('subpad') !== '1';
   state.subPad = !state.subAlign && query.get('subpad') !== '0';
   state.subColor = query.has('subcolor') ? subColorOf(query.get('subcolor')) : 'full';

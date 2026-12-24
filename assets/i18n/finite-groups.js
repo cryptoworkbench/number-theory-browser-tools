@@ -266,6 +266,8 @@
    lists of the + pane's picker under Construct own ring / group, and the
    tooltips of their titles) and isoPickBothIso and isoPickBothIsoTitle
    (the one list in their place while the subgroup is the whole group),
+   isoPickHybrid, isoLockHybrid and unitsSwitchLocked (why the lists and the
+   open padlock are barred in hybrid mode, and its switch while locked),
    isoPickUnitsHeadLeft
    and isoPickUnitsHeadRight (the head of its box offering the group of
    units, naming the side of the additive group it is taken from; their
@@ -1419,6 +1421,9 @@
       genInProper: '∈ != ⊆ ⇔ {g} is NOT a generator/primitive root of the group {group}',
       genSwitch: 'Show the subgroup',
       unitsSwitch: 'Hybrid mode: study the additive and multiplicative group with this modulus at the same time. The units (members of the multiplicative group) get marked by a red halo.',
+      unitsSwitchLocked: 'Hybrid mode is not available while the two groups are locked',
+      isoPickHybrid: 'Not available in hybrid mode: turn hybrid mode off to open an isomorphism',
+      isoLockHybrid: 'The groups cannot be locked while hybrid mode is on',
       bezoutItem: 'Calculate Bezout identity',
       bezoutArrangeAsk: 'This animation is most intuitive when the elements are arranged by the additive generator 1 or \u22121. Switch to one of these?',
       bezoutZero: 'Adding 0 never leaves 0, so there is nothing to search for',
