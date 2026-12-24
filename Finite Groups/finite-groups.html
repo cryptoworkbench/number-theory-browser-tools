@@ -30216,9 +30216,13 @@ function syncIsoPaneLabels(){
   if (group) translateInto(isoPaneNameEl, group.cyclic ? 'cyclicGroups.fsRingCyclic' : 'cyclicGroups.fsRingNotCyclic', { group: groupNameNode(group.G) });
   else isoPaneNameEl.textContent = name;
   if (isoPaneFrame) isoPaneFrame.setAttribute('title', name);
-  var close = group ? translate('cyclicGroups.fsClosePane', { group: group.label }) : translate('cyclicGroups.fsClose', { name: name });
+  // No group chosen in it yet (its picker, or a group of one's own not
+  // entered yet), its × closes just a pane.
+  if (isoPane.blank) group = null;
+  var close = group ? translate(closePaneKey(group), { group: group.label }) : translate('cyclicGroups.fsCloseEmptyPane');
   isoPaneCloseEl.setAttribute('aria-label', close);
   setTitleMath(isoPaneCloseEl, close, group && closeTipMath(group.G));
+  syncRingCloseLabel();
   syncIsoTitle();
 }
 isoPaneCloseEl.addEventListener('click', closeIsoPane);
@@ -30451,15 +30455,19 @@ function unwatchPaneBtnRows(){
 // null for any other group, whose name is plain text.
 function closeTipMath(G){
   if (!G.pts || ecByEquation()) return null;
-  return tNode('cyclicGroups.fsClosePane', { group: groupNameNode(G) });
+  return tNode(closePaneKey(G), { group: groupNameNode(G) });
 }
+// Its words: a group that is not cyclic is called so.
+function closePaneKey(G){ return G.cyclic ? 'cyclicGroups.fsClosePane' : 'cyclicGroups.fsClosePaneNotCyclic'; }
 function syncRingCloseLabel(){
   if (!drawn || !isoRingCloseEl) return;
   var name = translate(drawn.G.cyclic ? 'cyclicGroups.fsRingCyclic' : 'cyclicGroups.fsRingNotCyclic', { group: drawn.G.label });
   var close = translate('cyclicGroups.fsClose', { name: name });
-  var closePane = translate('cyclicGroups.fsClosePane', { group: drawn.G.label });
+  // While the left ring waits for a group (hostBlank), its × closes just a pane.
+  var empty = hostBlank();
+  var closePane = empty ? translate('cyclicGroups.fsCloseEmptyPane') : translate(closePaneKey(drawn.G), { group: drawn.G.label });
   isoRingCloseEl.setAttribute('aria-label', closePane);
-  setTitleMath(isoRingCloseEl, closePane, closeTipMath(drawn.G));
+  setTitleMath(isoRingCloseEl, closePane, empty ? null : closeTipMath(drawn.G));
   ringExitEl.setAttribute('aria-label', close);
   ringExitEl.setAttribute('title', close);
 }
@@ -30595,7 +30603,7 @@ function openIsoPick(){
   isoPaneEl.classList.add('is-picking');
   isoPaneEl.hidden = false; syncRingBodyHas();
   isoAddEl.classList.remove('is-shown');
-  var close = translate('cyclicGroups.fsClose', { name: translate('cyclicGroups.fsRing') });
+  var close = translate('cyclicGroups.fsCloseEmptyPane');
   isoPaneCloseEl.setAttribute('aria-label', close);
   isoPaneCloseEl.setAttribute('title', close);
   var first = menu.querySelector('button');
