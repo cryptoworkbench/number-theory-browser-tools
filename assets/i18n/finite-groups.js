@@ -324,7 +324,8 @@
    bottom bar while minimized),
    and lookCards, lookCardLeft, lookCardRight, lookCardAttached and
    lookCardWin (the Look and feel tab's place of those lines in each pane:
-   under the ring, or in a window),
+   under the ring, or in a window) with lookAkey (the same for the arrow
+   colour key),
    and akeyDock and akeyShow (the arrow colour key's window: its button
    putting the key back in its corner, and its task in the bottom bar),
    and isoCopyLatex and ctxCopyBmatrix (the copy entries of the
@@ -1544,6 +1545,7 @@
       lookHopNumsTurn: 'Yes - every turn',
       lookHopNumsAlways: 'Yes - every frame',
       lookCards: 'Element operation formulas:',
+      lookAkey: 'Arrow colour key:',
       lookCardLeft: 'Left pane',
       lookCardRight: 'Right pane',
       lookCardAttached: 'Attached to background',
