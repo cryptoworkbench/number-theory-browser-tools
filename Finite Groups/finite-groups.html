@@ -30478,7 +30478,8 @@ function syncRingCloseLabel(){
 // Pointing at the right edge of a Ring window holding one ring shows a +,
 // which opens the pane empty: a blurred stand-in for a ring under a picker of
 // the groups to open there, the groups isomorphic to the whole group and to
-// the subgroup on show, always as two lists, the second following each new G.
+// the subgroup on show, as two lists, the second following each new G; as one
+// while G generates the whole group (isoPickMerged).
 // Choosing one opens it as its chip does; the new ring draws behind the blur,
 // which then lifts.
 var isoAddEl = $('iso-add');
@@ -30563,23 +30564,31 @@ function isoPickSection(key, chips, whole, tipKey, pick){
 // The two lists under Construct own ring / group: the groups isomorphic to
 // the whole group, and to the subgroup on show.
 // pickWhole and pickSub, when given, are what a click on each list's
-// items does (the left picker's).
+// items does (the left picker's). While the subgroup on show is the whole
+// group the two would hold the same groups: one list then, the subgroup's
+// (which has this very group too), linked whole group to whole group.
+function isoPickMerged(){
+  return !!drawn && !state.noSub && drawn.G.orders[state.gen] === drawn.G.order;
+}
 function isoPickIsoSections(pickWhole, pickSub){
   var chips = function(el){ return Array.prototype.slice.call(el.querySelectorAll('a.iso-chip')); };
+  if (isoPickMerged()){
+    var both = isoPickSection('cyclicGroups.isoPickBothIso', chips(isoPanelEl.hidden ? isoGroupChipsEl : isoPanelEl), true, 'cyclicGroups.isoPickBothIsoTitle', pickWhole);
+    both.classList.add('is-iso');
+    return [both];
+  }
   var whole = isoPickSection('cyclicGroups.isoPickGroupIso', chips(isoGroupChipsEl), true, 'cyclicGroups.isoPickGroupIsoTitle', pickWhole);
   var sub = isoPickSection('cyclicGroups.isoPickSubIso', isoPanelEl.hidden ? [] : chips(isoPanelEl), false, 'cyclicGroups.isoPickSubIsoTitle', pickSub);
-  whole.classList.add('is-whole');
-  sub.classList.add('is-sub');
+  whole.classList.add('is-iso');
+  sub.classList.add('is-iso');
   return [whole, sub];
 }
-// A new G chosen while the picker is open: its lists follow.
+// A new G chosen while the picker is open: its lists follow, one or two.
 function refreshIsoPick(){
   if (!isoPickEl || isoPickEl.classList.contains('is-left') || isoPickEl.classList.contains('is-chosen')) return;
-  var fresh = isoPickIsoSections();
-  ['is-whole', 'is-sub'].forEach(function(c, i){
-    var old = isoPickEl.querySelector('.iso-pick-sec.' + c);
-    if (old) old.replaceWith(fresh[i]);
-  });
+  var old = Array.prototype.slice.call(isoPickEl.querySelectorAll('.iso-pick-sec.is-iso'));
+  if (old.length) old[0].before.apply(old[0], isoPickIsoSections());
+  old.forEach(function(sec){ sec.remove(); });
   // The group of units comes and goes as this ring turns additive or not.
   var suggest = isoPickEl.querySelector('.iso-pick-group.is-suggest'), units = suggest && suggest.querySelector('.iso-pick-sec.is-units');
   if (suggest && !units && unitsOffer()){

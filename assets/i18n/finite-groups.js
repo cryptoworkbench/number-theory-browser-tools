@@ -264,7 +264,9 @@
    its reduction, and why it is greyed out), and isoPickGroupIso,
    isoPickGroupIsoTitle, isoPickSubIso and isoPickSubIsoTitle (the two
    lists of the + pane's picker under Construct own ring / group, and the
-   tooltips of their titles), isoPickUnitsHeadLeft
+   tooltips of their titles) and isoPickBothIso and isoPickBothIsoTitle
+   (the one list in their place while the subgroup is the whole group),
+   isoPickUnitsHeadLeft
    and isoPickUnitsHeadRight (the head of its box offering the group of
    units, naming the side of the additive group it is taken from; their
    {units} is isoPickUnitsWord, red in hybrid mode), and fsRingIsoSubLeft and fsRingIsoSubRight
@@ -1240,6 +1242,8 @@
       isoPickGroupIsoTitle: 'Open in isomorphism view a group isomorphic to the current group.',
       isoPickSubIso: 'Open a subgroup-to-group isomorphism',
       isoPickSubIsoTitle: 'Open in isomorphism view a group isomorphic to the current subgroup.',
+      isoPickBothIso: 'Open a group-to-group / subgroup-to-group isomorphism',
+      isoPickBothIsoTitle: 'Open in isomorphism view a group isomorphic to the current group, which is also the current subgroup.',
       ecPresetNotCyclic: 'Not cyclic: {group}',
       plotViewLabel: 'Plot',
       plotViewMod: 'The points mod {n}',
