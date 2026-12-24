@@ -13390,7 +13390,8 @@ document.addEventListener('contextmenu', function(e){
   });
   setRingCtx(true, ptX(e), ptY(e), false, { line: line });
 }, true);
-// The Subgroup row's formula, right-clicked ('gsub'),
+// The Subgroup row's formula, right-clicked ('gsub', or the part of it under
+// the pointer, 'gsub-group' or 'gsub-sub'),
 // opens it with the group's and the subgroup's names, the group's
 // cardinality and its generator count, each opening the copy submenu as the
 // Formulas item does.
@@ -13448,17 +13449,18 @@ function syncExprCtx(key){
   // their own: on the subgroup row, the group's
   // (G FORMULAS: its name, cardinality, generator count and structure)
   // and the subgroup's (⟨h⟩ ∈ G FORMULAS: its name, its size and its index
-  // as they are figured now, and its structure), each named as the row writes it;
-  // elsewhere, Formulas.
-  var sections = key === 'gsub' ? [
-    { name: curveName(drawn.G), keys: ['ggroup', 'gorder', 'gens', 'struct'].filter(has) },
-    { name: has('gsub') ? ctxSubName(drawn.G) : null, keys: ['gsub', 'sorder', 'cindex', 'sstruct'].filter(has) }
+  // as they are figured now, and its structure), each named as the row writes it,
+  // or the one of them the pointer was on (gsubPart); elsewhere, Formulas.
+  var row = key.split('-')[0] === 'gsub';
+  var sections = row ? [
+    { name: curveName(drawn.G), keys: key === 'gsub-sub' ? [] : ['ggroup', 'gorder', 'gens', 'struct'].filter(has) },
+    { name: has('gsub') ? ctxSubName(drawn.G) : null, keys: key === 'gsub-group' ? [] : ['gsub', 'sorder', 'cindex', 'sstruct'].filter(has) }
   ] : [{ name: null, keys: key === 'gens' ? [] : [key] }];
   sections.forEach(function(sec){
     if (!sec.keys.length) return;
     var fhead = document.createElement('p');
     fhead.className = 'fs-menu-head ring-ctx-expr';
-    if (key === 'gsub'){
+    if (row){
       translateInto(fhead, 'cyclicGroups.ctxNamedFormulasHead', { name: headName(sec.name) });
     } else fhead.textContent = translate('cyclicGroups.ctxFormulasHead');
     ringCtxEl.appendChild(fhead);
@@ -13479,11 +13481,22 @@ function syncExprCtx(key){
     });
   });
 }
+// Which of the row's formulas its menu offers, by where in G ∈ ⟨ℤ/26ℤ, ×⟩ =
+// ⟨7⟩ the pointer is: on the group's name the group's alone, right of the =
+// the subgroup's alone; elsewhere (G ∈ and the = itself) both.
+function gsubPart(x){
+  var name = $('gen-super').querySelector('[data-gname]'), eq = $('gen-super').querySelector('[data-geq]');
+  if (!name || !eq) return 'gsub';
+  var eb = boxOf(eq);
+  return x > eb.right ? 'gsub-sub' : x >= boxOf(name).left && x < eb.left ? 'gsub-group' : 'gsub';
+}
 $('gen-super').addEventListener('contextmenu', function(e){
   e.preventDefault();
   if (IS_MOBILE || !e.currentTarget.firstChild || !drawn) return;
+  // Before the reveal ends: that moves the row's parts.
+  var part = gsubPart(ptX(e));
   setRevealHot(null);
-  setRingCtx(true, ptX(e), ptY(e), 'gsub');
+  setRingCtx(true, ptX(e), ptY(e), part);
 });
 // The No hover and On hover sliders locked together (state.revealOff): set
 // alike, the lock between them ties them, and from then on they move as one,
@@ -19097,9 +19110,12 @@ function syncGenSuper(G){
   // in quotes, so the equation stays apart from the = ⟨h⟩ after it.
   var quoted = !!G.pts && ecByEquation();
   var group = quoted ? mrow(mo('\u2018', true), mGroupFull(G), mo('\u2019', true)) : mGroup(G);
-  var relMo = mo(rel), sub = angle(hw.m);
+  var relMo = mo(rel), sub = angle(hw.m), eqMo = mo('=');
   sub.setAttribute('data-gsub', '');
-  genSuperEl.appendChild(mInline(mrow(mi('G'), relMo, group, mo('='), sub), 'G ' + rel + ' ' + (quoted ? '\u2018' + curveName(G) + '\u2019' : G.label) + ' = ⟨' + hw.p + '⟩'));
+  // Its menu tells the group's name from the subgroup by these (gsubPart).
+  group.setAttribute('data-gname', '');
+  eqMo.setAttribute('data-geq', '');
+  genSuperEl.appendChild(mInline(mrow(mi('G'), relMo, group, eqMo, sub), 'G ' + rel + ' ' + (quoted ? '\u2018' + curveName(G) + '\u2019' : G.label) + ' = ⟨' + hw.p + '⟩'));
   // Set once on the page, so the tip takes it as every other title.
   relMo.setAttribute('data-title-line', '');
   relMo.setAttribute('title', translate(whole ? 'cyclicGroups.genInWhole' : 'cyclicGroups.genInProper', { g: '⟨' + elText(G, h) + '⟩', group: curveName(G) }));
