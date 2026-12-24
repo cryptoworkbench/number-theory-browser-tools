@@ -67,6 +67,7 @@
    colour key's menu writing its elements by number or as powers),
    showElementKey (the element colour key's switch in the window's bottom
    right corner, beside the arrow colour key's, which reuses showArrowKey),
+   arrowKeyNoSub (that item's tooltip, greyed out with no subgroup on),
    akeyPick (a bar of the arrow colour key, clicked for its path's colour
    picker), akeyShowBackward (the key's eye bringing the backwards path
    back), zoomLabel and zoomWheel (the corner's zoom slider and its
@@ -1289,6 +1290,7 @@
       isoAskYes: 'Yes',
       isoAskNo: 'No',
       showArrowKey: 'Arrow colour key',
+      arrowKeyNoSub: 'Select a subgroup G to see its arrows and their colour key',
       akeyPick: 'Choose this path\'s colour; drag it onto the other bar to swap the colours',
       akeyShowBackward: 'Show backwards path',
       akeyOneLine: 'Draw both paths on one line',
