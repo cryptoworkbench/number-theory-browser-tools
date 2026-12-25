@@ -1059,7 +1059,7 @@
       subExprLeft: 'Expression of the element generating the subgroup',
       subExprRight: 'Expression of the permutation in the {}s',
       subSortLabel: 'Sort subgroups by',
-      subExprLeftShort: 'G expression',
+      subExprLeftShort: '{0}\'s expression',
       subExprRightShort: 'Subgroup expression',
       subSortLabelShort: 'Sort',
       subWidthLabelShort: 'Line up',
