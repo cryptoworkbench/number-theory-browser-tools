@@ -1392,10 +1392,16 @@
   .roots-body.is-more-below{ -webkit-mask-image:linear-gradient(to bottom, var(--ink) calc(100% - 36px), transparent); mask-image:linear-gradient(to bottom, var(--ink) calc(100% - 36px), transparent); }
   .roots-table{ width:100%; border-collapse:separate; border-spacing:0; font-size:.92rem; color:var(--text); }
   .roots-table :is(th, td){ padding:.3em .7em; text-align:start; vertical-align:baseline; }
-  .roots-table thead th{ position:sticky; top:0; z-index:1; font-size:.78rem; font-weight:600; white-space:nowrap; color:var(--text-dim); border-bottom:1px solid var(--panel-border); }
+  /* A pixel under the edge, so no row shows through a rounded gap over it. */
+  .roots-table thead{ position:sticky; top:-1px; z-index:1; }
+  .roots-table thead th{ font-size:.78rem; font-weight:600; white-space:nowrap; color:var(--text-dim); border-bottom:1px solid var(--panel-border); }
   .roots-body.is-more-above thead th{ background:var(--surface); }
   .roots-table tbody th{ font-family:var(--font-math); font-weight:400; font-variant-numeric:tabular-nums; }
   .roots-table tbody tr + tr > *{ border-top:1px solid color-mix(in srgb, var(--panel-border) 50%, transparent); }
+  /* Hybrid mode: addition's columns and multiplication's, each under its name. */
+  .roots-table thead th.roots-op{ text-align:center; color:var(--text); border-bottom:0; padding-bottom:0; }
+  .roots-table.is-hybrid thead th[rowspan]{ vertical-align:bottom; }
+  .roots-table.is-hybrid :is(.roots-op:last-child, tr > .roots-mul){ border-inline-start:1px solid var(--panel-border); }
   /* An element, with its comma: a click proves its relation (proveRoot). */
   .roots-item{ white-space:nowrap; }
   .roots-pick{ padding:0; border:0; border-radius:.4em; background:none; font:inherit; color:inherit; cursor:pointer; }
@@ -14425,19 +14431,16 @@ function syncDhCtx(on, bead){
     if (drawn && drawn.G.els.indexOf(bead) !== -1){ panelGen = bead; pickGen(bead); }
   });
   ringCtxEl.insertBefore(set.item, head);
-  // Its root relations (see openRoots), but in hybrid mode, where a bead is
-  // in two groups at once.
-  if (!hybridOn(G)){
-    var rt = ctxItem('menuitem', translate('cyclicGroups.rootsTitle', { el: elText(G, bead) }));
-    rt.mark.textContent = '\u221a';
-    rt.item.classList.add('ring-ctx-dh');
-    rt.item.addEventListener('pointerenter', function(){ setRingCopy(null); });
-    rt.item.addEventListener('click', function(){
-      setRingCtx(false);
-      if (drawn && drawn.G.els.indexOf(bead) !== -1) openRoots(bead);
-    });
-    ringCtxEl.insertBefore(rt.item, head);
-  }
+  // Its root relations (see openRoots).
+  var rt = ctxItem('menuitem', translate('cyclicGroups.rootsTitle', { el: elText(G, bead) }));
+  rt.mark.textContent = '\u221a';
+  rt.item.classList.add('ring-ctx-dh');
+  rt.item.addEventListener('pointerenter', function(){ setRingCopy(null); });
+  rt.item.addEventListener('click', function(){
+    setRingCtx(false);
+    if (drawn && drawn.G.els.indexOf(bead) !== -1) openRoots(bead);
+  });
+  ringCtxEl.insertBefore(rt.item, head);
   // Calculate Bezout identity: the search for gcd(bead, n) on the wheel
   // (askBezout), for a bead other than 0; in ℤ/nℤ under addition only.
   if (G.mode === 'additive' && !state.ec){
@@ -21035,9 +21038,11 @@ function flogFollowButton(G, what){
 // with y^d = x, and the one element x is itself a root of, x^d. The degrees
 // run from 2 to m + 1, m the smallest exponent that takes every element to
 // the identity: after it the rows come round again. Its elements are written
-// and coloured as the subgroups window writes a row's members. The window
+// and coloured as the subgroups window writes a row's members. In hybrid mode
+// each row has x's relations under addition, d · y = x, and beside them those
+// under multiplication, yᵈ = x, of every residue, the non-units too. The window
 // stays with x while the group still has it; it waits, hidden, while the
-// group has not, is too big for its ring or is in hybrid mode. On a curve,
+// group has not or is too big for its ring. On a curve,
 // where a point's number means nothing on another, it closes with the curve.
 var rootsWinEl = $('roots-win'), rootsBodyEl = $('roots-body');
 var rootsWin = plotWindow(rootsWinEl, $('roots-grip'), false, null, true);
@@ -21076,7 +21081,7 @@ function syncRootsWin(G){
   if (rootsEl !== null && rootsKey !== null && rootsKey !== G.key && (G.pts || rootsPts)){ rootsEl = null; rootsOpen = false; }
   rootsKey = G.key;
   rootsPts = !!G.pts;
-  var avail = rootsEl !== null && !IS_MOBILE && !IS_PREVIEW && ringDrawn(G) && !hybridOn(G) && G.els.indexOf(rootsEl) !== -1;
+  var avail = rootsEl !== null && !IS_MOBILE && !IS_PREVIEW && ringDrawn(G) && G.els.indexOf(rootsEl) !== -1;
   var spawned = rootsWinEl.hidden && avail && rootsOpen, task = avail && !rootsOpen;
   rootsWinEl.hidden = !(avail && rootsOpen);
   if (task !== rootsTaskShown){
@@ -21094,71 +21099,109 @@ function syncRootsWin(G){
   syncRootsMore();
 }
 var rootsPts = false;
-// The element's relations, a row { d, roots, power } per degree.
-function rootRows(G, x){
-  var m = G.els.reduce(function(a, y){ return a / gcd(a, G.orders[y]) * G.orders[y]; }, 1);
+// The element's relations in G, or in ℤ/nℤ under multiplication
+// (powerGroup), a row { d, roots, power } per degree from 2 to last.
+function rootRows(G, x, last){
   var pow = {}, rows = [];
   G.els.forEach(function(y){ pow[y] = y; });
-  for (var d = 2; d <= m + 1; d++){
+  for (var d = 2; d <= last; d++){
     G.els.forEach(function(y){ pow[y] = G.combine(pow[y], y); });
     rows.push({ d: d, roots: G.els.filter(function(y){ return pow[y] === x; }), power: pow[x] });
   }
-  return { m: m, rows: rows };
+  return rows;
+}
+// How many degrees on every element's power is the same again: the lcm of
+// the lengths of their cycles, past the steps a non-unit takes only once.
+function rootPeriod(G){
+  return G.els.reduce(function(a, y){ var c = G.orders[y] - (G.tail ? G.tail[y] : 0); return a / gcd(a, c) * c; }, 1);
 }
 function fillRoots(G, x){
   var g = subExprGen(G, state.subRight, state.expr), width = subWidth(G), expWidth = subExpWidth(G);
-  var sig = [getLang(), G.key, x, g, width, expWidth, state.subPad, state.natExpOff, state.signed, state.signedExp, state.revealSigned, state.revealSignedExp, state.revealNatExpOff, state.ecMult, subRevealOn(), revealTo(G), memberPaintKey(G)].join(' ');
+  var sig = [getLang(), G.key, x, g, width, expWidth, state.subPad, state.natExpOff, state.signed, state.signedExp, state.revealSigned, state.revealSignedExp, state.revealNatExpOff, state.ecMult, subRevealOn(), revealTo(G), memberPaintKey(G), hybridOn(G)].join(' ');
   if (sig === rootsBuilt) return;
   var other = !rootsBuilt || rootsBuilt.split(' ').slice(0, 3).join(' ') !== sig.split(' ').slice(0, 3).join(' ');
   rootsBuilt = sig;
-  var name = elText(G, x), f = subFormat(g, g === null ? null : exprLog(G, g), width, expWidth, G), data = rootRows(G, x);
+  var name = elText(G, x), f = subFormat(g, g === null ? null : exprLog(G, g), width, expWidth, G);
+  // Hybrid mode's degrees run as far as addition takes to come round, n + 1,
+  // which takes multiplication round too: its cycles and the steps before
+  // them make up n at most.
+  var hybrid = hybridOn(G), P = hybrid ? powerGroup(G) : null, m = rootPeriod(G);
+  var sides = (hybrid ? [[G, 'cyclicGroups.rootsProveAdd', 'scalar', 'cyclicGroups.rootsAdd'], [P, 'cyclicGroups.rootsProveMul', 'power', 'cyclicGroups.rootsMul']] : [[G, 'cyclicGroups.rootsProve']]).map(function(o){
+    return { prove: o[1], mode: o[2], name: o[3], rows: rootRows(o[0], x, m + 1) };
+  });
   // y combined with itself k times: yᵏ, or k · y where points are written as
-  // multiples.
-  var power = function(k, plain, eq, eqText){
-    var mult = ecMult(G), lhs = mult ? mrow(k, mo('·'), mi('y')) : mEl('msup', [mi('y'), k]);
+  // multiples, and for hybrid mode's addition (add).
+  var power = function(k, plain, eq, eqText, add){
+    var mult = add || ecMult(G), lhs = mult ? mrow(k, mo('·'), mi('y')) : mEl('msup', [mi('y'), k]);
     return mInline(mrow(lhs, mo('='), eq), (mult ? plain + ' · y' : 'y^' + plain) + ' = ' + eqText);
   };
   var letter = function(v){ return mInline(mi(v), v); };
   var el = function(y){ return G.pts ? mPoint(G.pts[y]) : mn(elText(G, y)); };
   $('roots-title').textContent = translate('cyclicGroups.rootsTitle', { el: name });
-  translateInto($('roots-intro'), 'cyclicGroups.rootsIntro', { y: letter('y'), d: letter('d'), el: name, eq: power(mi('d'), 'd', el(x), name) });
-  translateInto($('roots-repeat'), 'cyclicGroups.rootsRepeat', { y: letter('y'), eq: power(mn(data.m), data.m, el(G.identity), elText(G, G.identity)), d: data.m + 2 });
+  if (hybrid){
+    var per = rootPeriod(P), from = P.els.reduce(function(a, y){ return Math.max(a, P.tail[y]); }, 2);
+    translateInto($('roots-intro'), 'cyclicGroups.rootsIntroHybrid', { y: letter('y'), d: letter('d'), el: name, add: power(mi('d'), 'd', el(x), name, true), mul: power(mi('d'), 'd', el(x), name) });
+    translateInto($('roots-repeat'), 'cyclicGroups.rootsRepeatHybrid', { y: letter('y'), add: power(mn(m), m, el(G.identity), elText(G, G.identity), true), last: m + 2,
+      mul: power(mrow(mi('d'), mo('+'), mn(per)), '(d+' + per + ')', mEl('msup', [mi('y'), mi('d')]), 'y^d'), d: letter('d'), from: from, back: from + per });
+  } else {
+    translateInto($('roots-intro'), 'cyclicGroups.rootsIntro', { y: letter('y'), d: letter('d'), el: name, eq: power(mi('d'), 'd', el(x), name) });
+    translateInto($('roots-repeat'), 'cyclicGroups.rootsRepeat', { y: letter('y'), eq: power(mn(m), m, el(G.identity), elText(G, G.identity)), d: m + 2 });
+  }
   var table = document.createElement('table'), head = table.createTHead().insertRow(), body = table.createTBody();
-  table.className = 'roots-table';
-  [['cyclicGroups.rootsDegree', { d: letter('d') }], ['cyclicGroups.rootsOf', { el: name }], ['cyclicGroups.rootsIs', { el: name }]].forEach(function(h){
+  table.className = 'roots-table' + (hybrid ? ' is-hybrid' : '');
+  var heading = function(tr, key, params){
     var th = document.createElement('th');
     th.scope = 'col';
-    head.appendChild(translateInto(th, h[0], h[1]));
+    return tr.appendChild(translateInto(th, key, params));
+  };
+  var degree = heading(head, 'cyclicGroups.rootsDegree', { d: letter('d') });
+  if (hybrid){
+    degree.rowSpan = 2;
+    sides.forEach(function(side){
+      var th = heading(head, side.name, {});
+      th.className = 'roots-op';
+      th.scope = 'colgroup';
+      th.colSpan = 2;
+    });
+    head = table.tHead.insertRow();
+  }
+  sides.forEach(function(side){
+    var th = heading(head, 'cyclicGroups.rootsOf', { el: name });
+    if (side.mode === 'power') th.className = 'roots-mul';
+    heading(head, 'cyclicGroups.rootsIs', { el: name });
   });
   // An element y as a button that proves by^d = is: by the root, y itself or
-  // x for the power x^d.
-  var pick = function(y, by, d, is){
+  // x for the power x^d; in hybrid mode under side's operation.
+  var pick = function(side, y, by, d, is){
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'roots-pick';
-    btn.title = translate('cyclicGroups.rootsProve', { y: elText(G, by), d: d, el: elText(G, is) });
+    btn.title = translate(side.prove, { y: elText(G, by), d: d, el: elText(G, is) });
     btn.appendChild(mInline(memberMath(y, f.r(y)), f.p(y)));
-    btn.addEventListener('click', function(){ proveRoot(by, d); });
+    btn.addEventListener('click', function(){ proveRoot(by, d, side.mode); });
     return btn;
   };
-  data.rows.forEach(function(row){
+  sides[0].rows.forEach(function(first, r){
     var tr = body.insertRow(), th = document.createElement('th');
     th.scope = 'row';
-    th.textContent = String(row.d);
+    th.textContent = String(first.d);
     tr.appendChild(th);
-    var td = tr.insertCell(), last = row.roots.length - 1;
-    if (last < 0){
-      td.className = 'roots-none';
-      td.textContent = translate('cyclicGroups.rootsNone');
-    }
-    row.roots.forEach(function(y, i){
-      if (i) td.appendChild(document.createElement('wbr'));
-      var item = td.appendChild(document.createElement('span'));
-      item.className = 'roots-item';
-      item.appendChild(pick(y, y, row.d, x));
-      if (i < last) item.appendChild(mInline(comma(), ', '));
+    sides.forEach(function(side){
+      var row = side.rows[r], td = tr.insertCell(), last = row.roots.length - 1;
+      if (side.mode === 'power') td.classList.add('roots-mul');
+      if (last < 0){
+        td.classList.add('roots-none');
+        td.textContent = translate('cyclicGroups.rootsNone');
+      }
+      row.roots.forEach(function(y, i){
+        if (i) td.appendChild(document.createElement('wbr'));
+        var item = td.appendChild(document.createElement('span'));
+        item.className = 'roots-item';
+        item.appendChild(pick(side, y, y, row.d, x));
+        if (i < last) item.appendChild(mInline(comma(), ', '));
+      });
+      tr.insertCell().appendChild(pick(side, row.power, x, row.d, row.power));
     });
-    tr.insertCell().appendChild(pick(row.power, x, row.d, row.power));
   });
   var at = rootsBodyEl.scrollTop;
   setRevealHot(null);
@@ -21172,11 +21215,12 @@ function fillRoots(G, x){
 // holding the pane has the one switch for aᵏ and k, so a pane asks it: by the
 // exponent of y in the link, whose image it then combines, both rings
 // following; for a y outside the linked subgroup it sets k and lets
-// the pane combine y alone.
-function proveRoot(y, d){
+// the pane combine y alone. mode, in hybrid mode, is the operation's k-fold
+// button, ∑ ('scalar') or ∏ ('power'); rings are not locked there.
+function proveRoot(y, d, mode){
   if (!drawn || drawn.G.els.indexOf(y) === -1) return;
   if (IS_ISOPANE && !paneUnlinked()) tellHost({ isopane: 'rootsprove', i: isoOrder() > 0 ? isoPowers().indexOf(y) : -1, el: y, k: d });
-  else drawPower(y, d);
+  else drawPower(y, d, mode);
 }
 function takeRootProof(d){
   if (!drawn || !Number.isInteger(d.k) || Math.abs(d.k) > COMBO_K_MAX) return;
@@ -21184,8 +21228,9 @@ function takeRootProof(d){
   drawPower(y === undefined ? null : y, d.k);
   if (y === undefined) tellPane({ ringhost: 'rootsprove', el: d.el, k: d.k });
 }
-// aᵏ of x, whatever was being combined; x null sets k alone.
-function drawPower(x, k){
+// aᵏ of x, whatever was being combined, by the k-fold button mode if given;
+// x null sets k alone.
+function drawPower(x, k, mode){
   // Where the Element operations window grows over the table, the table moves
   // out from under it; one laid over the other before stays as it was.
   var over = function(){
@@ -21195,7 +21240,7 @@ function drawPower(x, k){
   }, was = over();
   slowStop();
   state.combineK = k;
-  if (!scalarMode()) state.combineMode = 'scalar';
+  if (mode || !scalarMode()) state.combineMode = mode || 'scalar';
   syncCombineMode();
   if (!IS_ISOPANE) keepLockClear();
   combineTap(x);
@@ -21209,7 +21254,7 @@ function syncRootsMore(){
   if (!head) return;
   syncMoreLabels(rootsBodyEl, top, $('roots-more'), 4, rows);
   // A row behind the headings is out of sight too.
-  var edge = boxOf(head.rows[0].cells[0]).bottom - 1, above = Array.prototype.filter.call(rows, function(tr){ return boxOf(tr).top < edge; }).length;
+  var edge = boxOf(head).bottom - 1, above = Array.prototype.filter.call(rows, function(tr){ return boxOf(tr).top < edge; }).length;
   top.hidden = !above || !rootsBodyEl.offsetParent;
   if (top.hidden) return;
   top.textContent = translate('cyclicGroups.subMoreBelow', { count: above });

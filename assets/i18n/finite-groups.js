@@ -285,7 +285,8 @@
    formerly swapIsoHead's Isomorphic swap),
    rootsTitle, rootsShow, rootsIntro, rootsDegree, rootsOf, rootsIs, rootsNone,
    rootsProve and rootsRepeat (a bead's window of the roots it has and the
-   elements it is a root of, by degree),
+   elements it is a root of, by degree), and in hybrid mode rootsIntroHybrid,
+   rootsRepeatHybrid, rootsAdd, rootsMul, rootsProveAdd and rootsProveMul,
    ctxBeadIdE and ctxBeadIdETwo (the identity's bead's entry in the ring menu,
    {e} being E with its operation; in hybrid mode {add} and {mul}, E₊ and E×),
    exprNone (the line in the expression slider's place for a group with no
@@ -1460,6 +1461,12 @@
       rootsNone: 'none',
       rootsProve: 'Prove it on the ring: {d} copies of {y}, combined, give {el}',
       rootsRepeat: '{eq} for every element {y}, so from degree {d} on the rows repeat.',
+      rootsIntroHybrid: '{y} is a root of {el} of degree {d} when {d} copies of {y} give {el}: added, {add}, or multiplied, {mul}.',
+      rootsAdd: 'Addition',
+      rootsMul: 'Multiplication',
+      rootsProveAdd: 'Prove it on the ring: {d} copies of {y}, added, give {el}',
+      rootsProveMul: 'Prove it on the ring: {d} copies of {y}, multiplied, give {el}',
+      rootsRepeatHybrid: 'Addition: {add} for every element {y}, so its columns repeat from degree {last} on. Multiplication: {mul} for every element {y} once {d} is at least {from}, so its columns repeat from degree {back} on.',
       bezoutItem: 'Calculate Bezout identity',
       bezoutArrangeAsk: 'This animation is most intuitive when the elements are arranged by the additive generator 1 or \u22121. Switch to one of these?',
       bezoutZero: 'Adding 0 never leaves 0, so there is nothing to search for',
