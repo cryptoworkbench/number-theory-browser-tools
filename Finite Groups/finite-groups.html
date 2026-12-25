@@ -1911,17 +1911,13 @@
   /* The window for that choice (see syncOpsWin): k and its own buttons to the
      right of the choice, the stop button last. A phone keeps it in the row. */
   :root.is-mobile .ops-win{ display:none !important; }
-  .fs-win-body.is-ring > .ops-win{ justify-self:start; width:max-content; max-width:min(var(--ops-w, 460px), var(--ops-room, calc(100% - 16px))); max-height:none; }
+  .fs-win-body.is-ring > .ops-win{ justify-self:start; width:max-content; max-width:max(min(var(--ops-w, 460px), var(--ops-room, calc(100% - 16px))), var(--ops-row, 0px)); max-height:none; }
   .ops-win .lap-key-head{ gap:6px; }
   .ops-win .lap-key-head > h2{ flex:1 1 auto; min-width:0; }
   .ops-win .combine-mode{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 2px; }
   .ops-win .combine-mode-name{ display:none; }
   .ops-win .combine-stop{ order:1; }
   .ops-win .combine-k-mod.is-idle{ display:none; }
-  /* ∏'s reduction, worked out: k ≡ … on a line of its own under the choice,
-     no reason for the window to be wider (its width counts as 0). */
-  .ops-win .combine-k-mod.is-worked{ order:2; width:0; min-width:100%; padding-inline:0; white-space:normal; text-align:start; }
-  .combine-k-mod.is-worked > span::before{ content:'k '; font-style:italic; }
   /* Under them the path aᵏ walks on the ring (syncOpsPath): the beads it
      lands on, coloured as they are, and its steps counted. The window
      grows with it, as wide as --ops-w and then in height (fitOpsPath);
@@ -20312,12 +20308,21 @@ function fitOpsPath(){
   var brace = opsPathEl.querySelector('.ops-path-walk:not([hidden]) > .is-first .ops-open');
   if (brace && !opsPathEl.hidden) opsPathEl.style.setProperty('--path-hang', num(boxOf(brace).width) + 'px');
   var body = opsWinEl.closest('.fs-win-body');
-  ['--ops-w', '--ops-room', 'width', 'height'].forEach(function(p){ opsWinEl.style.removeProperty(p); });
+  ['--ops-w', '--ops-room', '--ops-row', 'width', 'height'].forEach(function(p){ opsWinEl.style.removeProperty(p); });
   opsWinEl.classList.remove('is-tall-set');
   opsPathEl.style.maxHeight = '';
   if (!body) return;
   var room = plotFloor(body) - topRowsBottom(body);
   var wide = Math.floor((!IS_ISOPANE && isoLinked() ? boxOf(body).right : workRight(body)) - boxOf(body).left - 16) + 'px';
+  // Never narrower than its row of buttons, k and the reduction on one line,
+  // while there is room (--ops-row).
+  var row = $('combine-mode');
+  if (opsSize.w === null && opsWinEl.contains(row)){
+    var pad = opsWinEl.offsetWidth - row.offsetWidth;
+    row.style.width = 'max-content';
+    opsWinEl.style.setProperty('--ops-row', 'min(' + (row.offsetWidth + pad + 1) + 'px, ' + wide + ')');
+    row.style.width = '';
+  }
   if (opsSize.w !== null){
     opsWinEl.style.setProperty('--ops-room', wide);
     opsWinEl.style.setProperty('--ops-w', opsSize.w + 'px');
@@ -25944,8 +25949,8 @@ function kReduction(G){
   var P = kGroup(G), tail = P.tail[combo.a], per = P.orders[combo.a] - tail;
   return k >= tail + per ? { k: k, tail: tail, per: per, to: tail + (k - tail) % per } : null;
 }
-// It shows beside the field: ≡ k mod |G|, or under ∏ worked out below it,
-// k ≡ tail + ((k − tail) % per) ≡ tail + the remainder ≡ the smaller k.
+// It shows beside the field: ≡ k mod |G|, or under ∏ worked out,
+// ≡ tail + ((k − tail) % per) ≡ tail + the remainder ≡ the smaller k.
 function syncCombineKMod(G){
   var el = $('combine-k-mod'), k = state.combineK, n = G ? G.order : 0;
   // Its room is kept while scalar mode is on, as wide as the widest
@@ -25954,7 +25959,6 @@ function syncCombineKMod(G){
   if (el.hidden) return;
   var red = kReduction(G), on = !!red, power = powerOn(G);
   el.classList.toggle('is-idle', !on);
-  el.classList.toggle('is-worked', on && power);
   el.disabled = !on;
   // Its two spans written into, not made again: under the window's :has()
   // rules an element added costs the whole window's styles again.
@@ -25970,8 +25974,11 @@ function syncCombineKMod(G){
   var text = '';
   if (on && power && red.tail) text = '≡ ' + red.tail + ' + (' + (k - red.tail) + ' % ' + red.per + ') ≡ ' + red.tail + ' + ' + (red.to - red.tail) + ' ≡ ' + red.to;
   else if (on) text = '≡ ' + (power ? k + ' % ' + red.per + ' ≡ ' : '') + red.to;
+  var changed = shown.textContent !== text;
   setTextData(shown, text);
   setTextData(size, power ? text : '≡ ' + (n - 1));
+  // The window makes room for it on the one line.
+  if (changed) fitOpsPath();
   if (!on){ el.removeAttribute('title'); el.removeAttribute('aria-label'); return; }
   el.title = !power ? translate('cyclicGroups.combineScalarKMod', { k: k, n: n, r: red.to })
     : translate(red.tail ? 'cyclicGroups.combinePowerKModTail' : 'cyclicGroups.combinePowerKMod', { k: k, t: red.tail, c: red.per, r: red.to });
