@@ -1396,6 +1396,11 @@
   .roots-body.is-more-above thead th{ background:var(--surface); }
   .roots-table tbody th{ font-family:var(--font-math); font-weight:400; font-variant-numeric:tabular-nums; }
   .roots-table tbody tr + tr > *{ border-top:1px solid color-mix(in srgb, var(--panel-border) 50%, transparent); }
+  /* An element, with its comma: a click proves its relation (proveRoot). */
+  .roots-item{ white-space:nowrap; }
+  .roots-pick{ padding:0; border:0; border-radius:.4em; background:none; font:inherit; color:inherit; cursor:pointer; }
+  .roots-pick:hover{ box-shadow:0 0 0 2px color-mix(in srgb, var(--text) 45%, transparent); }
+  .roots-pick:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
   .roots-table .roots-none{ color:var(--text-dim); font-size:.82rem; }
   .flog-note{ margin:0; max-width:300px; font-size:.8rem; line-height:1.35; color:var(--text-dim); text-align:center; align-self:center; }
   .flog-math{ overflow:visible; pointer-events:none; }
@@ -15389,6 +15394,10 @@ if (IS_RINGWIN){
       if (IS_ISOPANE) openFlog();
       return;
     }
+    if (d.ringhost === 'rootsprove'){
+      if (drawn && Number.isInteger(d.k) && drawn.G.els.indexOf(d.el) !== -1) drawPower(d.el, d.k);
+      return;
+    }
     if (d.ringhost === 'rootsopen'){
       if (IS_ISOPANE) openRoots(rootsEl);
       return;
@@ -21121,6 +21130,17 @@ function fillRoots(G, x){
     th.scope = 'col';
     head.appendChild(translateInto(th, h[0], h[1]));
   });
+  // An element y as a button that proves by^d = is: by the root, y itself or
+  // x for the power x^d.
+  var pick = function(y, by, d, is){
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'roots-pick';
+    btn.title = translate('cyclicGroups.rootsProve', { y: elText(G, by), d: d, el: elText(G, is) });
+    btn.appendChild(mInline(memberMath(y, f.r(y)), f.p(y)));
+    btn.addEventListener('click', function(){ proveRoot(by, d); });
+    return btn;
+  };
   data.rows.forEach(function(row){
     var tr = body.insertRow(), th = document.createElement('th');
     th.scope = 'row';
@@ -21133,16 +21153,54 @@ function fillRoots(G, x){
     }
     row.roots.forEach(function(y, i){
       if (i) td.appendChild(document.createElement('wbr'));
-      var chip = memberMath(y, f.r(y));
-      td.appendChild(mInline(i < last ? mrow(chip, comma()) : chip, f.p(y) + (i < last ? ', ' : '')));
+      var item = td.appendChild(document.createElement('span'));
+      item.className = 'roots-item';
+      item.appendChild(pick(y, y, row.d, x));
+      if (i < last) item.appendChild(mInline(comma(), ', '));
     });
-    tr.insertCell().appendChild(mInline(memberMath(row.power, f.r(row.power)), f.p(row.power)));
+    tr.insertCell().appendChild(pick(row.power, x, row.d, row.power));
   });
   var at = rootsBodyEl.scrollTop;
   setRevealHot(null);
   rootsBodyEl.replaceChildren(table);
   rootsBodyEl.scrollTop = other ? 0 : at;
   rootsWin.fit();
+}
+// A click on an element of the table proves what its place there says, on
+// the ring: a set to the root y and k to the degree d, aᵏ is drawn and
+// worked out, and ends at the element y is a root of. Locked, the ring
+// holding the pane has the one switch for aᵏ and k, so a pane asks it: by the
+// exponent of y in the link, whose image it then combines, both rings
+// following; for a y outside the linked subgroup it sets k and lets
+// the pane combine y alone.
+function proveRoot(y, d){
+  if (!drawn || drawn.G.els.indexOf(y) === -1) return;
+  if (IS_ISOPANE && !paneUnlinked()) tellHost({ isopane: 'rootsprove', i: isoOrder() > 0 ? isoPowers().indexOf(y) : -1, el: y, k: d });
+  else drawPower(y, d);
+}
+function takeRootProof(d){
+  if (!drawn || !Number.isInteger(d.k) || Math.abs(d.k) > COMBO_K_MAX) return;
+  var y = Number.isInteger(d.i) && d.i >= 0 && isoOrder() > 0 ? isoPowers()[d.i] : undefined;
+  drawPower(y === undefined ? null : y, d.k);
+  if (y === undefined) tellPane({ ringhost: 'rootsprove', el: d.el, k: d.k });
+}
+// aᵏ of x, whatever was being combined; x null sets k alone.
+function drawPower(x, k){
+  // Where the Element operations window grows over the table, the table moves
+  // out from under it; one laid over the other before stays as it was.
+  var over = function(){
+    if (opsWinEl.hidden || rootsWinEl.hidden) return false;
+    var o = boxOf(opsWinEl), t = boxOf(rootsWinEl);
+    return o.left < t.right && t.left < o.right && o.top < t.bottom && t.top < o.bottom;
+  }, was = over();
+  slowStop();
+  state.combineK = k;
+  if (!scalarMode()) state.combineMode = 'scalar';
+  syncCombineMode();
+  if (!IS_ISOPANE) keepLockClear();
+  combineTap(x);
+  if (!was && over()) unstack(rootsWinEl, rootsWin, opsWinEl);
+  mirrorToUrl(drawn.G);
 }
 // The counts of the rows past the table's edges, the upper one under its
 // headings, which stay in view; a click scrolls a page that way.
@@ -32788,6 +32846,8 @@ window.addEventListener('message', function(e){
   } else if (d.isopane === 'flogmin'){
     isoPaneFlogMin = d.min === true;
     syncBarFormulas();
+  } else if (d.isopane === 'rootsprove'){
+    takeRootProof(d);
   } else if (d.isopane === 'rootsmin'){
     isoPaneRootsMin = d.min === true;
     syncBarFormulas();

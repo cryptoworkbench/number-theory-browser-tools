@@ -283,9 +283,9 @@
    operation with the divided cardinality would break the lock), swapHead (the
    ring menu's Swap section heading, {name} Swap with the group's name,
    formerly swapIsoHead's Isomorphic swap),
-   rootsTitle, rootsShow, rootsIntro, rootsDegree, rootsOf, rootsIs, rootsNone
-   and rootsRepeat (a bead's window of the roots it has and the elements it is
-   a root of, by degree),
+   rootsTitle, rootsShow, rootsIntro, rootsDegree, rootsOf, rootsIs, rootsNone,
+   rootsProve and rootsRepeat (a bead's window of the roots it has and the
+   elements it is a root of, by degree),
    ctxBeadIdE and ctxBeadIdETwo (the identity's bead's entry in the ring menu,
    {e} being E with its operation; in hybrid mode {add} and {mul}, E₊ and E×),
    exprNone (the line in the expression slider's place for a group with no
@@ -1458,6 +1458,7 @@
       rootsOf: 'Roots of {el}',
       rootsIs: '{el} is a root of',
       rootsNone: 'none',
+      rootsProve: 'Prove it on the ring: {d} copies of {y}, combined, give {el}',
       rootsRepeat: '{eq} for every element {y}, so from degree {d} on the rows repeat.',
       bezoutItem: 'Calculate Bezout identity',
       bezoutArrangeAsk: 'This animation is most intuitive when the elements are arranged by the additive generator 1 or \u22121. Switch to one of these?',
