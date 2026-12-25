@@ -1918,6 +1918,10 @@
   .ops-win .combine-mode-name{ display:none; }
   .ops-win .combine-stop{ order:1; }
   .ops-win .combine-k-mod.is-idle{ display:none; }
+  /* ∏'s reduction, worked out: k ≡ … on a line of its own under the choice,
+     no reason for the window to be wider (its width counts as 0). */
+  .ops-win .combine-k-mod.is-worked{ order:2; width:0; min-width:100%; padding-inline:0; white-space:normal; text-align:start; }
+  .combine-k-mod.is-worked > span::before{ content:'k '; font-style:italic; }
   /* Under them the path aᵏ walks on the ring (syncOpsPath): the beads it
      lands on, coloured as they are, and its steps counted. The window
      grows with it, as wide as --ops-w and then in height (fitOpsPath);
@@ -2043,9 +2047,9 @@
   .bead-k::placeholder{ color:var(--text-dim); opacity:.7; font-style:italic; }
   .bead-k:focus{ outline:none; }
   .bead-k.is-invalid{ border-color:var(--role-warn); }
-  /* k past the group's cardinality: ≡ its reduction, beside the field. */
+  /* A k that combines like a smaller one: ≡ its reduction, beside the field. */
   .combine-k-mod{ display:inline-grid; justify-items:start; padding:3px 6px; border:0; border-radius:var(--radius-ctl); background:none; font-family:var(--font-math); font-size:1rem; color:var(--text); white-space:nowrap; cursor:pointer; }
-  .combine-k-mod > span{ grid-area:1 / 1; }
+  .combine-k-mod > span{ grid-area:1 / 1; direction:ltr; }
   .combine-k-mod-size, .combine-k-mod.is-idle{ visibility:hidden; }
   .combine-k-mod:hover{ background:color-mix(in srgb, var(--accent) 14%, transparent); }
   .combine-k-mod:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; }
@@ -25929,18 +25933,28 @@ function syncCombineMode(){
   if (drawn && !comboLive(drawn.G)) syncOpsPath(drawn.G);
   syncOpsWin();
 }
-// k at or past the group's cardinality |G| combines like k mod |G| (every
-// element's order divides |G|), so ≡ k mod |G| shows beside the field.
+// The smaller k a large one combines like, or null: at or past the group's
+// cardinality |G| that is k mod |G| (every element's order divides |G|).
+// Under ∏ (hybrid mode's powers) it is a's own path that repeats: a cycle
+// of per steps, after the tail steps a non-unit goes through only once.
+function kReduction(G){
+  var k = state.combineK;
+  if (!powerOn(G)) return k >= G.order ? { k: k, tail: 0, per: G.order, to: k % G.order } : null;
+  if (!comboLive(G)) return null;
+  var P = kGroup(G), tail = P.tail[combo.a], per = P.orders[combo.a] - tail;
+  return k >= tail + per ? { k: k, tail: tail, per: per, to: tail + (k - tail) % per } : null;
+}
+// It shows beside the field: ≡ k mod |G|, or under ∏ worked out below it,
+// k ≡ tail + ((k − tail) % per) ≡ tail + the remainder ≡ the smaller k.
 function syncCombineKMod(G){
   var el = $('combine-k-mod'), k = state.combineK, n = G ? G.order : 0;
   // Its room is kept while scalar mode is on, as wide as the widest
   // reduction ≡ |G| − 1, so the field beside it never shifts.
   el.hidden = !scalarMode() || !n;
   if (el.hidden) return;
-  // Under ∏ (hybrid mode's powers) a^k repeats with a's multiplicative
-  // order, not with |G|, and a non-unit's not at all: no reduction offered.
-  var on = k >= n && !powerOn(G);
+  var red = kReduction(G), on = !!red, power = powerOn(G);
   el.classList.toggle('is-idle', !on);
+  el.classList.toggle('is-worked', on && power);
   el.disabled = !on;
   // Its two spans written into, not made again: under the window's :has()
   // rules an element added costs the whole window's styles again.
@@ -25953,10 +25967,14 @@ function syncCombineKMod(G){
     size.setAttribute('aria-hidden', 'true');
     el.append(shown, size);
   }
-  setTextData(shown, on ? '≡ ' + (k % n) : '');
-  setTextData(size, '≡ ' + (n - 1));
+  var text = '';
+  if (on && power && red.tail) text = '≡ ' + red.tail + ' + (' + (k - red.tail) + ' % ' + red.per + ') ≡ ' + red.tail + ' + ' + (red.to - red.tail) + ' ≡ ' + red.to;
+  else if (on) text = '≡ ' + (power ? k + ' % ' + red.per + ' ≡ ' : '') + red.to;
+  setTextData(shown, text);
+  setTextData(size, power ? text : '≡ ' + (n - 1));
   if (!on){ el.removeAttribute('title'); el.removeAttribute('aria-label'); return; }
-  el.title = translate('cyclicGroups.combineScalarKMod', { k: k, n: n, r: k % n });
+  el.title = !power ? translate('cyclicGroups.combineScalarKMod', { k: k, n: n, r: red.to })
+    : translate(red.tail ? 'cyclicGroups.combinePowerKModTail' : 'cyclicGroups.combinePowerKMod', { k: k, t: red.tail, c: red.per, r: red.to });
   el.setAttribute('aria-label', el.title);
 }
 // An element's text changed in its text node's data where it has just one,
@@ -25967,10 +25985,10 @@ function setTextData(el, text){
   el.textContent = text;
   if (!el.firstChild) el.appendChild(document.createTextNode(''));
 }
-// Clicked, the reduction is made: k becomes k mod |G|.
+// Clicked, the reduction is made.
 $('combine-k-mod').addEventListener('click', function(){
-  var n = drawn ? drawn.G.order : 0;
-  if (n) setCombineK(state.combineK % n);
+  var red = drawn && kReduction(drawn.G);
+  if (red) setCombineK(red.to);
 });
 function setCombineMode(mode){
   if (state.combineMode === mode) return;
