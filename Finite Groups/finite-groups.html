@@ -3048,10 +3048,13 @@
   .expr-sign:disabled:hover{ color:var(--text-dim); border-color:var(--panel-border); }
   .expr-sign[aria-pressed="true"]:disabled:hover{ color:var(--accent); border-color:var(--accent); }
   .expr-range:disabled{ cursor:default; }
-  /* A group with no generator has no slider, and keeps the ⋯ menu only on a
-     phone: elsewhere the ring's right-click menu has its switches. The room
-     stays, so the ring does not move. */
-  .expr-slot.is-sign-only :is(.expr-name, .expr-nat, .expr-track, .expr-now), .expr-slot.is-no-opts .expr-more-wrap{ visibility:hidden; }
+  /* A group with no generator has no slider: in its place, as high, a line
+     says why. The ⋯ menu stays only on a phone: elsewhere the ring's
+     right-click menu has its switches. */
+  .expr-none{ display:none; font-style:italic; text-align:center; text-wrap:balance; line-height:1.3; unicode-bidi:plaintext; }
+  .expr-slot.is-sign-only .expr-none{ display:block; }
+  .expr-slot.is-sign-only :is(.expr-name, .expr-nat, .expr-track, .expr-now), .expr-slot.is-no-opts .expr-more-wrap{ display:none; }
+  .expr-slot.is-sign-only > .expr-scale:not(.expr-hover-row){ grid-column:1 / -1; justify-content:center; min-height:26px; }
   .expr-nat{ flex:none; white-space:nowrap; cursor:pointer; user-select:none; -webkit-user-select:none; }
   .expr-nat.is-on{ color:var(--text); font-weight:600; }
   .expr-track{ position:relative; flex:1 1 auto; min-width:0; height:24px; padding-bottom:16px; }
@@ -4492,6 +4495,7 @@
               <input type="range" class="expr-range" id="expr-slider" min="0" max="0" step="1" value="0" aria-orientation="horizontal" aria-label="Element expression" data-i18n-aria-label="cyclicGroups.exprLabel">
               <div class="expr-stops" id="expr-stops" aria-hidden="true"></div>
             </div>
+            <span class="expr-none" id="expr-none" data-i18n="cyclicGroups.exprNone">There is no element expression slider because there is not a single element which can express all other elements!</span>
             <button type="button" class="expr-adv" id="expr-adv" aria-expanded="false" aria-controls="expr-hover-slider"></button>
           </div>
           <output class="expr-now" id="expr-now" for="expr-slider"></output>
@@ -18088,11 +18092,11 @@ window.addEventListener('resize', placeZoom);
 // sit on the middle line: the button keeps its own look, the ruler a card
 // of its own). With the slider at the side or hidden there is no card.
 // The box the slider's contents fill, its ⋯ menu left out; null when none
-// of them shows (a group with no generator).
+// of them shows.
 function sideSlotBox(){
   var u = null;
-  // With no slider and no ⋯, only the lock under them can show.
-  (exprSlotEl.classList.contains('is-no-opts') ? [exprSideLockEl] : exprSlotEl.querySelectorAll('*')).forEach(function(el){
+  // With no slider, the line in its place and the lock under it.
+  (exprSlotEl.classList.contains('is-no-opts') ? [$('expr-none'), exprSideLockEl] : exprSlotEl.querySelectorAll('*')).forEach(function(el){
     var b = boxOf(el);
     if (!b.width || !b.height || inExprMenu(el)) return;
     u = u ? { left: Math.min(u.left, b.left), right: Math.max(u.right, b.right), top: Math.min(u.top, b.top), bottom: Math.max(u.bottom, b.bottom) } : { left: b.left, right: b.right, top: b.top, bottom: b.bottom };
@@ -18420,7 +18424,7 @@ function hugBottomCluster(){
   function seen(el){ return el && !el.hidden && el.offsetParent && boxOf(el).width > 0; }
   if (seen(exprSlotEl) && !exprSlotEl.classList.contains('is-side')){
     var top = boxOf(exprSlotEl);
-    exprSlotEl.querySelectorAll('.expr-name, .expr-sign, .expr-nat, .expr-track, .expr-now').forEach(function(el){
+    exprSlotEl.querySelectorAll('.expr-name, .expr-sign, .expr-nat, .expr-track, .expr-none, .expr-now').forEach(function(el){
       var b = boxOf(el);
       if (!b.width || getComputedStyle(el).visibility === 'hidden' || inExprMenu(el)) return;
       lo = Math.min(lo, b.left);

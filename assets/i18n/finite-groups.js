@@ -281,7 +281,9 @@
    ring menu's Swap section heading, {name} Swap with the group's name,
    formerly swapIsoHead's Isomorphic swap),
    ctxBeadIdE and ctxBeadIdETwo (the identity's bead's entry in the ring menu,
-   {e} being E with its operation; in hybrid mode {add} and {mul}, E₊ and E×)
+   {e} being E with its operation; in hybrid mode {add} and {mul}, E₊ and E×),
+   exprNone (the line in the expression slider's place for a group with no
+   generator)
    ctxNamedFormulasHead ({name} formulas, the group's and the subgroup's
    headings in the subgroup row's menu, {name} written as the row writes it),
    ctxItemName, ctxItemCardinality, ctxItemOrder, ctxItemGens, ctxItemStructure, ctxItemSize,
@@ -1052,6 +1054,7 @@
       exprAdvOpen: 'Open the advanced mode: a second slider for the expression on hover',
       exprAdvClose: 'Close the advanced mode',
       exprMore: 'Expression options',
+      exprNone: 'There is no element expression slider because there is not a single element which can express all other elements!',
       subExprLeft: 'Expression of the element generating the subgroup',
       subExprRight: 'Expression of the permutation in the {}s',
       subSortLabel: 'Sort subgroups by',
