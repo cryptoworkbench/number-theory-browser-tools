@@ -1421,7 +1421,7 @@
       ctxBeadSetG: 'Set {g} equal to ⟨{bead}⟩',
       ctxBeadIsG: '{g} is already set to ⟨{bead}⟩',
       ctxBeadIdE: 'Write the identity as {e}',
-      ctxBeadIdETwo: 'Write the identity as {add} and {mul}',
+      ctxBeadIdETwo: 'Write the identities as {add} and {mul}',
       ctxBeadExport: 'Export subgroup ⟨{bead}⟩',
       ctxBeadCopy: 'Copy',
       ctxBeadDownload: 'Download',
