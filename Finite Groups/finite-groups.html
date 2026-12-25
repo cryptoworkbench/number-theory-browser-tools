@@ -619,6 +619,9 @@
   .sub-expr-pair{ display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px 8px; min-width:0; max-width:100%; }
   .sub-expr-pair label{ font-size:.85rem; color:var(--text-dim); white-space:nowrap; }
   .sub-expr-pair select{ max-width:100%; font:inherit; font-family:var(--font-sans); font-size:.88rem; color:var(--text); background:var(--bg-1); border:1px solid var(--panel-border); border-radius:var(--radius-ctl); padding:4px 8px; }
+  /* The three of them, skinned (skinSelect), at the size of their labels. */
+  .sub-expr-pair > .skin-pick > .ec-pick-btn{ font-size:.88rem; }
+  :root.is-mobile .sub-expr-pair > .skin-pick > .ec-pick-btn{ min-height:40px; font-size:16px; }
   /* Merged with the pane's (see subInterlocked): one wide, compact panel.
      The heading sits in the middle of the first line, this group's
      expressions left of it and the pane's group's, mirrored, right of it;
@@ -18099,6 +18102,8 @@ function hugSubCtls(){
   var ctls = subgroupsPanelEl.querySelector('.sub-ctls'), u = null;
   if (!ctls) return;
   ctls.querySelectorAll('*').forEach(function(el){
+    // An open dropdown's list lies over the panel, no part of its controls.
+    if (el.closest('.ec-pick-pop')) return;
     var b = boxOf(el);
     if (!b.width || !b.height) return;
     u = u ? { top: Math.min(u.top, b.top), bottom: Math.max(u.bottom, b.bottom) } : { top: b.top, bottom: b.bottom };
@@ -34319,7 +34324,7 @@ function subCtxRule(){
 }
 // Anywhere in the panel but on its own controls.
 subgroupsPanelEl.addEventListener('contextmenu', function(e){
-  if (e.target.closest('select, input, label, .sub-ctls button, .panel-head button')) return;
+  if (e.target.closest('select, input, label, .sub-ctls button, .ec-pick-pop, .panel-head button')) return;
   e.preventDefault();
   if (IS_MOBILE) return;
   var row = e.target.closest('.subgroup-row');
@@ -35929,6 +35934,48 @@ colorBySelectEl.addEventListener('change', function(){
 });
 // Skinned as the Circle arrangement row's Generator dropdown is.
 [legendBySelectEl, legendExprSelectEl, $('legend-expr-pane-select')].forEach(function(el){ skinSelect(el); });
+// And the subgroups panel's three, with the pane's group's two beside them
+// while merged.
+[subLeftSelectEl, subRightSelectEl, subSortSelectEl, subLeftRSelectEl, subRightRSelectEl].forEach(function(el){ floatPick(skinSelect(el)); });
+// In a window or the bottom panel, which would clip it, a skinned dropdown's
+// list is fixed over the page while it is open: under its button, or over it
+// where there is more room above, and no taller than that room.
+function floatPick(btn){
+  var pop = btn.parentNode.querySelector('.ec-pick-pop'), list = pop.querySelector('.ec-pick-list'), GAP = 4, EDGE = 8;
+  var place = function(){
+    ['position', 'left', 'top', 'right', 'min-width'].forEach(function(k){ pop.style.removeProperty(k); });
+    list.style.removeProperty('max-height');
+    var body = btn.closest('.fs-win-body');
+    if (pop.hidden) return;
+    var b = boxOf(btn);
+    if (!body){
+      // On the page nothing clips it: under its button, moved left by what
+      // would run off the page's right edge.
+      var over = boxOf(pop).right + EDGE - document.documentElement.clientWidth / PAGE_ZOOM;
+      if (over > 0) pop.style.left = num(-over) + 'px';
+      return;
+    }
+    pop.style.position = 'fixed';
+    pop.style.right = 'auto';
+    pop.style.left = pop.style.top = '0px';
+    pop.style.minWidth = num(b.width) + 'px';
+    var h = pop.offsetHeight, below = plotFloor(body) - b.bottom - GAP - EDGE, above = b.top - GAP - EDGE;
+    var up = h > below && above > below, room = up ? above : below;
+    if (h > room){
+      list.style.maxHeight = num(Math.max(60, room - (h - list.offsetHeight))) + 'px';
+      h = pop.offsetHeight;
+      var on = list.querySelector('.is-active');
+      if (on) list.scrollTop = on.offsetTop - list.offsetTop - (list.clientHeight - on.offsetHeight) / 2;
+    }
+    // Measured from where it lies at 0, 0: a frosted window is what its
+    // fixed parts are placed in, not the page.
+    var at = boxOf(pop), x = Math.max(EDGE, Math.min(b.left, window.innerWidth / PAGE_ZOOM - at.width - EDGE));
+    pop.style.left = num(x - at.left) + 'px';
+    pop.style.top = num((up ? b.top - GAP - h : b.bottom + GAP) - at.top) + 'px';
+  };
+  new MutationObserver(place).observe(pop, { attributes: true, attributeFilter: ['hidden'] });
+  window.addEventListener('resize', function(){ if (!pop.hidden) place(); });
+}
 legendBySelectEl.addEventListener('change', function(){
   state.legendBy = legendBySelectEl.value === 'index' ? 'index' : 'order';
   render();
