@@ -7,16 +7,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script>(function(){var c='is-desktop';if(/[?&](?:preview|ringwin)=1(?:&|#|$)/.test(location.search))return;try{var m=/[?&]mobile=([01])(?:&|#|$)/.exec(location.search),u=navigator.userAgentData;if(m?m[1]==='1':(u&&u.mobile===true)||/Mobi|iPhone|iPod/.test(navigator.userAgent||''))c='is-mobile';}catch(e){}document.documentElement.classList.add(c);})();</script>
 <script>
-/* This tool is shown in the night theme only (data-only-theme). For a
-   visitor who has the day theme, its welcome page opens in it, and turns to
-   the night (see nightfall) before the tool opens; the tool itself, a
-   preview, a phone's page and a ring opened straight into a tab start in
-   the night. Before first paint, so here. */
+/* The page opens with its intro over the tool (see openIntro), but for a ring
+   moved into a tab of its own (enter=1). Before first paint, so here. */
 (function(){
   var root = document.documentElement;
-  if (root.getAttribute('data-theme-from') !== 'day' || !root.classList.contains('is-desktop') || /[?&]enter=1(?:&|#|$)/.test(location.search)) return;
-  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  root.setAttribute('data-theme', 'day');
+  if (root.classList.contains('is-desktop') && !/[?&]enter=1(?:&|#|$)/.test(location.search)) root.classList.add('is-intro');
 })();
 </script>
 <title data-i18n="cyclicGroups.title">Finite Groups</title>
@@ -81,7 +76,7 @@
      the ring is laid, see syncWheelLayer, so it grows with the ring and its
      zoom as the card's own blur does). */
   :root{ --frost-tint:color-mix(in srgb, var(--panel) 55%, transparent); --frost-blur:blur(5px); }
-  :root.is-desktop.is-entered{ --page-zoom:.9; zoom:var(--page-zoom); }
+  :root.is-desktop{ --page-zoom:.9; zoom:var(--page-zoom); }
 
   .app{ padding:20px 22px; margin:0 auto; display:flex; flex-direction:column; gap:18px;
     --font-math:'STIX Two Math', 'Latin Modern Math', 'Cambria Math', math; }
@@ -160,8 +155,8 @@
      anywhere selects nothing. What a field holds can be selected in it, and
      so can the export window's text, and the lines and captions the ring
      offers for copying, which say so below (user-select:text or all). */
-  :root:is(.is-entered, .is-isopane) body{ user-select:none; -webkit-user-select:none; }
-  :root:is(.is-entered, .is-isopane) .export-win-preview{ user-select:text; -webkit-user-select:text; }
+  :root:is(.is-desktop, .is-isopane) body{ user-select:none; -webkit-user-select:none; }
+  :root:is(.is-desktop, .is-isopane) :is(.export-win-preview, .cg-intro-card){ user-select:text; -webkit-user-select:text; }
   /* The necklace turns under a drag, one bead at a time. */
   svg.ring-svg{ cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
   /* The position mode (Change position): a drag over the ring moves its centre anywhere. */
@@ -2016,10 +2011,8 @@
   .reduce-sure-row{ display:flex; align-items:center; gap:10px; }
   /* Wide enough for its question's first line to reach "structure:". */
   .reduce-sure .reduce-ask-text{ max-width:32em; }
-  /* The right-click menu's About (openAbout), on the reels' ground. */
+  /* The right-click menu of one entry, Intro-screen / about. */
   .ring-ctx.about-ctx{ min-width:140px; }
-  .about .ec-reels-card{ box-sizing:border-box; max-width:min(520px, calc(100% - 32px)); }
-  .about-text{ margin:0; font-size:1rem; line-height:1.55; color:var(--text); }
   /* Ctrl + M: a number to reduce, on the reels' ground (openReduceAsk). */
   .reduce-ask-text{ margin:0; max-width:24em; font-size:1rem; line-height:1.4; text-align:center; color:var(--text); }
   .reduce-ask-row{ display:flex; align-items:center; gap:10px; }
@@ -4146,38 +4139,27 @@
     background:linear-gradient(var(--panel), var(--panel)), var(--bg-1); }
   :is(.diagram-frame:fullscreen, :root.is-desktop .diagram-frame) svg.ring-svg{ flex:1 1 0; width:100%; height:100%; min-height:0; }
   .diagram-frame::backdrop{ background:var(--bg-1); }
-  /* The page: the diagram frame fills the browser window from the site
-     header's bottom edge (--desk-top, measured by the page) down, the page
-     around it out of sight and still. */
+  /* The page: the diagram frame fills the browser window, the page around
+     it out of sight and still. */
   :root.is-desktop, :root.is-desktop body{ height:100%; overflow:hidden; }
   :root.is-desktop :is(.page-header, .side, .stage > :not(.diagram-frame)){ display:none !important; }
-  :root.is-desktop .diagram-frame:not(:fullscreen){ position:fixed; inset:var(--desk-top, 64px) 0 0 0; height:auto !important; margin:0; }
-  /* Every visit opens on an intro under the site header. The ring waits
-     behind it, laid out but out of sight and out of the page's flow, and
-     its button takes the diagram full screen; entered, the site header is
-     gone and the ring fills the whole window, full screen or not. */
+  :root.is-desktop .diagram-frame:not(:fullscreen){ position:fixed; inset:0; height:auto !important; margin:0; }
+  /* Every visit opens with an intro over the tool, on the ground of the
+     tool's other dialogs, until one of its buttons begins (see openIntro).
+     The site header lies over it while it shows, at the size it has on the
+     site's other pages, and is gone with it. */
+  :root.is-desktop .site-header{ display:none; }
+  :root.is-desktop.is-intro .site-header{ display:block; position:fixed; inset:0 0 auto; zoom:calc(1 / var(--page-zoom)); }
   .cg-intro{ display:none; }
-  :root.is-desktop:not(.is-entered), :root.is-desktop:not(.is-entered) body{ height:auto; overflow:visible; }
-  :root.is-desktop:not(.is-entered) .cg-intro{ display:block; }
-  :root.is-desktop:not(.is-entered) .app{ position:fixed; inset:0; overflow:hidden; visibility:hidden; pointer-events:none; }
-  :root.is-desktop:not(.is-entered) .app iframe{ visibility:hidden !important; }
-  :root.is-entered .site-header{ display:none; }
-  :root.is-entered .diagram-frame:not(:fullscreen){ inset:0; }
-  .cg-intro{ max-width:68ch; margin:0 auto; padding:clamp(32px, calc(9vh / var(--page-zoom)), 96px) 22px 56px; }
+  :root.is-intro .cg-intro{ position:fixed; inset:0; z-index:900; display:flex; overflow:auto; box-sizing:border-box; padding:76px 16px 16px; background:color-mix(in srgb, var(--bg) 62%, transparent); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); outline:none; }
+  .cg-intro-card{ box-sizing:border-box; max-width:72ch; margin:auto; padding:26px 30px 24px; background:var(--surface); border:1px solid var(--panel-border-strong); border-radius:var(--radius-card); box-shadow:0 28px 70px -24px var(--scrim); }
   .cg-intro h1{ font-family:var(--font-serif); font-weight:600; font-size:clamp(1.9rem, calc(3.8vw / var(--page-zoom)), 2.6rem); line-height:1.12; letter-spacing:-.012em; margin:0 0 18px; color:var(--text); text-wrap:balance; overflow-wrap:break-word; }
-  .cg-intro p{ font-size:1.0625rem; line-height:1.65; color:var(--text-dim); margin:0 0 16px; }
+  .cg-intro p{ font-size:1.0625rem; line-height:1.6; color:var(--text-dim); margin:0 0 16px; }
   .cg-intro p.cg-intro-about{ color:var(--text); }
-  /* A QR code of this page's own address beside the intro, to carry the
-     tool over to a phone: dark modules on a light plate in both themes,
-     since many scanners cannot read a light-on-dark code. */
+  /* A QR code of this page's own address in the intro, to carry the tool
+     over to a phone: dark modules on a light plate, since many scanners cannot read a light-on-dark code. */
   .cg-intro{ --qr-light:var(--text); --qr-dark:var(--bg-1); }
-  :root[data-theme="day"] .cg-intro{ --qr-light:var(--surface); --qr-dark:var(--text); }
-  /* The welcome page turning to the night (see nightfall): the night page,
-     over the day's, in a circle growing from the site header's theme
-     switch. Clicks meanwhile reach the page under the pictures. The switch
-     stays on the night, dimmed. */
-  ::view-transition{ pointer-events:none; }
-  ::view-transition-old(root), ::view-transition-new(root){ animation:none; mix-blend-mode:normal; }
+  /* The theme switch stays on the night, dimmed. */
   .theme-switch:has(input:disabled){ cursor:default; }
   :root[data-theme="night"] .theme-switch:has(input:disabled){ opacity:.55; }
   .cg-intro-qr{ float:inline-end; width:148px; margin:6px 0 12px 24px; margin-inline:24px 0; text-align:center; }
@@ -4186,13 +4168,12 @@
   .cg-intro-qr .qr-modules{ fill:var(--qr-dark); }
   .cg-intro-qr figcaption{ font-size:.8125rem; line-height:1.4; color:var(--text-dim); margin-top:8px; }
   @media (max-width:560px){ .cg-intro-qr{ float:none; margin:0 auto 20px; } }
-  .cg-enter{ display:inline-flex; align-items:center; gap:10px; margin-top:14px; font:inherit; font-size:1rem; font-weight:600; color:var(--accent-ink); background:var(--accent); border:1px solid transparent; border-radius:10px; padding:12px 20px; cursor:pointer; transition:filter .15s ease, transform .08s ease; }
+  .cg-enter{ display:inline-flex; align-items:center; gap:10px; font:inherit; font-size:1rem; font-weight:600; color:var(--accent-ink); background:var(--accent); border:1px solid transparent; border-radius:10px; padding:12px 20px; cursor:pointer; transition:filter .15s ease, transform .08s ease; }
   .cg-enter:hover{ filter:brightness(1.08); }
   .cg-enter:active{ transform:scale(.98); }
   .cg-enter:focus-visible{ outline:2px solid var(--accent); outline-offset:3px; }
   .cg-enter svg{ width:20px; height:20px; fill:currentColor; flex:none; }
   .cg-enter-row{ display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
-  .cg-enter-row > .cg-enter{ margin-top:0; }
   .cg-enter.is-win{ color:var(--accent); background:transparent; border-color:var(--accent); }
   /* Full screen, the auto-rotate triangle gives way to a ruler under the
      ring: seven ticks from -3 to 3, the middle one no rotation, those to its
@@ -4337,7 +4318,8 @@
 
 <header class="site-header"></header>
 
-<section class="cg-intro" id="cg-intro" aria-labelledby="cg-intro-heading">
+<section class="cg-intro" id="cg-intro" role="dialog" tabindex="-1" aria-labelledby="cg-intro-heading">
+  <div class="cg-intro-card">
   <h1 id="cg-intro-heading" data-i18n="cyclicGroups.heading">Finite Groups</h1>
   <figure class="cg-intro-qr">
     <svg viewBox="-4 -4 49 49" shape-rendering="crispEdges" role="img" aria-label="QR code for the address of this page" data-i18n-aria-label="cyclicGroups.introQrLabel" focusable="false" xmlns="http://www.w3.org/2000/svg">
@@ -4349,14 +4331,12 @@
   <p class="cg-intro-about" data-i18n="cyclicGroups.introAbout">Finite Groups turns a group into a ring of beads, one bead for each element. Choose a modulus and an operation — addition modulo n, or multiplication of the units modulo n — then pick an element: its chords walk around the ring, and when they reach every bead that element generates the whole group, which makes the group cyclic. The ring fills the screen with the group's controls above it. The Numerical list shows the subgroup each element generates, and an isomorphic group can be opened beside the ring and locked to it with the padlock, so the two turn, colour and highlight as one.</p>
   <p data-i18n="cyclicGroups.introFullscreen">Because this tool has so many controls, it is really a full-screen application. It is best used in full screen, and the website's usual header is hidden either way. To get back to the rest of the website, use your browser's Back and Forward buttons instead of the header. Have fun!</p>
   <div class="cg-enter-row">
-  <button type="button" class="cg-enter" id="cg-enter">
+  <button type="button" class="cg-enter" id="cg-begin"><span data-i18n="cyclicGroups.introBegin">Begin</span></button>
+  <button type="button" class="cg-enter is-win" id="cg-begin-full">
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
-    <span data-i18n="cyclicGroups.introEnter">Open Finite Groups in full screen</span>
+    <span data-i18n="cyclicGroups.introBeginFull">Begin in fullscreen</span>
   </button>
-  <button type="button" class="cg-enter is-win" id="cg-enter-win">
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm0 5v9h16V9H4z"/></svg>
-    <span data-i18n="cyclicGroups.introEnterWin">Open Finite Groups fullscreen in its own window</span>
-  </button>
+  </div>
   </div>
 </section>
 
@@ -5307,15 +5287,15 @@ var IS_ISOPANE = IS_RINGWIN && new URLSearchParams(location.search).get('isopane
 // The browser's own right-click menu never opens anywhere on the page, the
 // second ring's included. Heard last, on the window: a menu of the page's own
 // opens first, and some of those ask whether another one already has
-// (defaultPrevented). Where none does, a menu of one entry opens, About; not
-// over a menu or a dialog, nor on a phone, where a long press holds a button.
+// (defaultPrevented). Where none does, a menu of one entry opens, Intro-screen /
+// about; not over a menu or a dialog, nor on a phone, where a long press holds a button.
 window.addEventListener('contextmenu', function(e){
   if (e.defaultPrevented) return;
   e.preventDefault();
   if (IS_MOBILE || IS_PREVIEW || (e.target.closest && e.target.closest('[role="menu"], [role="dialog"], .ec-reels'))) return;
   openAboutCtx(ptX(e), ptY(e));
 });
-var aboutCtxEl = null, aboutCtxReturn = null, aboutEl = null, aboutReturn = null;
+var aboutCtxEl = null, aboutCtxReturn = null;
 function openAboutCtx(x, y){
   if (!aboutCtxEl){
     aboutCtxEl = document.createElement('div');
@@ -5324,11 +5304,13 @@ function openAboutCtx(x, y){
     aboutCtxEl.setAttribute('role', 'menu');
     aboutCtxEl.hidden = true;
     var item = aboutCtxEl.appendChild(menuItem('menuitem'));
+    item.appendChild(document.createElement('span'));
+    ringCtxKeys(item, 'cyclicGroups.introKeys');
     item.addEventListener('click', function(){
       closeAboutCtx();
       // The second ring's opens over both rings.
-      if (IS_ISOPANE) tellHost({ isopane: 'about' });
-      else openAbout();
+      if (IS_ISOPANE) tellHost({ isopane: 'intro' });
+      else openIntro();
     });
     aboutCtxEl.addEventListener('keydown', function(e){
       if (e.key === 'Escape' || e.key === 'Tab'){ e.preventDefault(); e.stopPropagation(); closeAboutCtx(); }
@@ -5340,8 +5322,8 @@ function openAboutCtx(x, y){
     window.addEventListener('scroll', closeAboutCtx, true);
     if (IS_ISOPANE) paneMenuWatch.observe(aboutCtxEl, { attributes: true, attributeFilter: ['hidden'] });
   }
-  aboutCtxEl.setAttribute('aria-label', translate('cyclicGroups.about'));
-  aboutCtxEl.firstChild.textContent = translate('cyclicGroups.about');
+  aboutCtxEl.setAttribute('aria-label', translate('cyclicGroups.introItem'));
+  aboutCtxEl.querySelector('.fs-menu-item > span').textContent = translate('cyclicGroups.introItem');
   var host = document.fullscreenElement || document.body;
   if (aboutCtxEl.parentNode !== host) host.appendChild(aboutCtxEl);
   if (aboutCtxEl.hidden) aboutCtxReturn = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
@@ -5354,51 +5336,6 @@ function closeAboutCtx(){
   if (had && aboutCtxReturn && aboutCtxReturn.isConnected) aboutCtxReturn.focus({ preventScroll: true });
   aboutCtxReturn = null;
 }
-// What the tool is, in short, on the reels' ground (see openEcReels).
-function openAbout(){
-  if (!aboutEl){
-    aboutEl = document.createElement('div');
-    aboutEl.className = 'ec-reels about';
-    aboutEl.hidden = true;
-    var card = aboutEl.appendChild(document.createElement('div'));
-    card.className = 'ec-reels-card';
-    card.setAttribute('role', 'dialog');
-    card.setAttribute('aria-modal', 'true');
-    card.setAttribute('aria-labelledby', 'about-title');
-    card.setAttribute('aria-describedby', 'about-text');
-    var title = card.appendChild(document.createElement('h2'));
-    title.className = 'ec-reels-title';
-    title.id = 'about-title';
-    var text = card.appendChild(document.createElement('p'));
-    text.className = 'about-text';
-    text.id = 'about-text';
-    var done = card.appendChild(document.createElement('button'));
-    done.type = 'button';
-    done.className = 'action-btn';
-    done.addEventListener('click', closeAbout);
-    aboutEl.addEventListener('pointerdown', function(e){ if (e.target === aboutEl) closeAbout(); });
-    aboutEl.addEventListener('keydown', function(e){
-      e.stopPropagation();
-      if (e.key === 'Escape'){ e.preventDefault(); closeAbout(); }
-      // The focus stays on its one button.
-      else if (e.key === 'Tab') e.preventDefault();
-    });
-  }
-  aboutEl.querySelector('.ec-reels-title').textContent = translate('cyclicGroups.heading');
-  aboutEl.querySelector('.about-text').textContent = translate('cyclicGroups.aboutText');
-  aboutEl.querySelector('button').textContent = translate('cyclicGroups.dhClose');
-  var host = document.fullscreenElement || document.body;
-  if (aboutEl.parentNode !== host) host.appendChild(aboutEl);
-  if (aboutEl.hidden) aboutReturn = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  aboutEl.hidden = false;
-  aboutEl.querySelector('button').focus({ preventScroll: true });
-}
-function closeAbout(){
-  if (!aboutEl || aboutEl.hidden) return;
-  aboutEl.hidden = true;
-  if (aboutReturn && aboutReturn.isConnected) aboutReturn.focus({ preventScroll: true });
-  aboutReturn = null;
-}
 if (IS_ISOPANE) document.documentElement.classList.add('is-isopane');
 // A phone: the head's script found a browser that reports itself mobile, or
 // ?mobile=1. The page stays the stacked page: no intro, no windows, the site
@@ -5409,21 +5346,12 @@ var IS_MOBILE = !IS_PREVIEW && !IS_RINGWIN && document.documentElement.classList
 // class before the first paint.
 var IS_DESKTOP = !IS_PREVIEW && !IS_RINGWIN && !IS_MOBILE;
 document.documentElement.classList.toggle('is-desktop', IS_DESKTOP);
-// The entered tool draws at 90% (the zoom on :root.is-desktop.is-entered),
-// with room for everything as at a browser zoom of 90%; its intro at 100%. What the browser measures on
-// screen, a box, the pointer, the window, comes in screen px; these bring it
+// The tool draws at 90% (the zoom on :root.is-desktop), with room for
+// everything as at a browser zoom of 90%. What the browser measures on
+// screen, a box, the pointer, the window, comes in screen px; this brings it
 // into the page's own px, the ones its styles are written in. A box inside
 // a frame of this page is in that frame's px already.
-var PAGE_ZOOM = 1;
-// Read again as the tool is entered or left, and everything placed by it
-// placed again.
-function syncPageZoom(){
-  var z = (IS_DESKTOP && parseFloat(getComputedStyle(document.documentElement).zoom)) || 1;
-  if (z === PAGE_ZOOM) return;
-  PAGE_ZOOM = z;
-  window.dispatchEvent(new Event('resize'));
-}
-syncPageZoom();
+var PAGE_ZOOM = (IS_DESKTOP && parseFloat(getComputedStyle(document.documentElement).zoom)) || 1;
 function boxOf(el){
   var r = el.getBoundingClientRect();
   if (PAGE_ZOOM === 1 || el.ownerDocument !== document) return r;
@@ -5540,20 +5468,9 @@ document.addEventListener('pointerdown', function(){
   document.addEventListener(t, function(){ titleTipEl.hidden = true; }, { capture: true, passive: true });
 });
 window.addEventListener('blur', function(){ titleTipEl.hidden = true; });
-// The page opens on its intro every visit; the intro's button enters the
-// tool (see cgEnterEl), and from then on the site header is gone.
-var cgEntered = false;
-// Behind the intro the diagram starts where the site header ends, which moves
-// as the header wraps (a narrow window, a longer language).
-function syncDeskTop(){
-  var header = document.querySelector('.site-header');
-  if (header) document.documentElement.style.setProperty('--desk-top', Math.max(0, Math.round(boxOf(header).bottom)) + 'px');
-}
-if (IS_DESKTOP){
-  syncDeskTop();
-  window.addEventListener('resize', syncDeskTop);
-  if (window.ResizeObserver && document.querySelector('.site-header')) new ResizeObserver(syncDeskTop).observe(document.querySelector('.site-header'));
-}
+// Whether the tool is in use: false while the intro lies over it (see
+// openIntro), when the tool's own keys rest.
+var toolOpen = !IS_DESKTOP;
 // On a phone the arrow options cannot sit in the ring's right-click menu
 // (the menu is off), so they move into the Layers panel's extra options.
 if (IS_MOBILE){
@@ -9287,8 +9204,8 @@ function syncHeadSwitches(){
 
 /* ---------- full screen ---------- */
 
-// The diagram goes full screen from the intro's button and leaves it, and
-// the tool, with the last ring's close button (see exitDesktop).
+// The diagram goes full screen from the intro's Begin in fullscreen, and
+// leaves it with the last ring's close button (see openIntro).
 function fullscreenEl(){ return document.fullscreenElement || document.webkitFullscreenElement || null; }
 // Whether the ring's body fills the diagram: always on the page, and in full screen.
 function desktopOn(){ return IS_DESKTOP || fullscreenEl() === diagramFrameEl; }
@@ -9300,11 +9217,6 @@ function onFullscreenChange(){
 document.addEventListener('fullscreenchange', onFullscreenChange);
 document.addEventListener('webkitfullscreenchange', onFullscreenChange);
 
-// The intro's button: the ring comes out from behind the intro, the site
-// header goes, and the diagram asks for full screen in the same click (a
-// browser grants it only in answer to one). Refused, or with no full screen
-// at all, the ring still fills the window. The focus goes into the ring's
-// controls.
 // Keyboard focus marks the focused element and each of its ancestors
 // has-fv, and, inside a subgroup row's controls, has-fv-sub: the style
 // rules ask for these classes instead of :has(:focus-visible), a search
@@ -9329,36 +9241,6 @@ function syncFocusVisible(){
 document.addEventListener('focusin', syncFocusVisible);
 document.addEventListener('focusout', function(){ setTimeout(syncFocusVisible); });
 document.addEventListener('keydown', function(){ setTimeout(syncFocusVisible); }, true);
-var cgEnterEl = $('cg-enter');
-// The welcome page of a visitor who has the day theme turns to the night,
-// the only theme of this tool, a moment after it shows; the tool opened
-// before that, it turns first and the tool opens after it. then: what waits
-// for the night. Where the browser cannot animate a page's change (or hides
-// the page) it turns at once.
-var nightTurn = null, nightWaits = [];
-function nightfall(then){
-  var root = document.documentElement;
-  if (then) nightWaits.push(then);
-  var fallen = function(){
-    nightTurn = null;
-    nightWaits.splice(0).forEach(function(fn){ fn(); });
-  };
-  if (root.getAttribute('data-theme') === 'night' && !nightTurn){ fallen(); return; }
-  if (nightTurn) return;
-  var sw = $('theme-switch-input'), turn = function(){
-    root.setAttribute('data-theme', 'night');
-    if (sw) sw.checked = false;
-  };
-  if (!document.startViewTransition || document.hidden){ turn(); fallen(); return; }
-  var b = (sw ? sw.closest('.theme-switch') : root).getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
-  var r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-  nightTurn = document.startViewTransition(turn);
-  nightTurn.ready.then(function(){
-    root.animate({ clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + r + 'px at ' + x + 'px ' + y + 'px)'] },
-      { duration: 1100, easing: 'ease-in-out', fill: 'both', pseudoElement: '::view-transition-new(root)' });
-  }).catch(function(){ /* skipped: the page has turned all the same */ });
-  nightTurn.finished.then(fallen, fallen);
-}
 // The switch says why it cannot be flipped here.
 (function(){
   var sw = $('theme-switch-input'), label = sw && sw.closest('.theme-switch');
@@ -9366,67 +9248,79 @@ function nightfall(then){
   label.setAttribute('data-i18n-title', 'cyclicGroups.nightOnly');
   label.title = translate('cyclicGroups.nightOnly');
 })();
-if (document.documentElement.getAttribute('data-theme') === 'day'){
-  var nightSoon = function(){
-    if (document.hidden) return;
-    document.removeEventListener('visibilitychange', nightSoon);
-    setTimeout(function(){ nightfall(); }, 700);
-  };
-  document.addEventListener('visibilitychange', nightSoon);
-  if (document.readyState === 'complete') nightSoon(); else window.addEventListener('load', nightSoon);
+// The intro, what the tool is and does, lies over the tool on every visit
+// until Begin, or Begin in fullscreen, which asks the browser for full screen
+// too (it grants it only in answer to a click; refused, the ring fills the
+// window all the same). Ctrl + I, the right-click menu's Intro-screen / about
+// and the last ring's close button bring it back. What lies under it is
+// inert, and the tool's own keys rest (toolOpen).
+var introEl = $('cg-intro'), introReturn = null, introUnder = [], ringExitEl = $('ring-exit');
+// In full screen it goes into the diagram, the one part then on screen.
+function placeIntro(){
+  introUnder.forEach(function(el){ el.inert = false; });
+  introUnder = [];
+  if (toolOpen) return;
+  var host = fullscreenEl() || document.body;
+  if (introEl.parentNode !== host) host.appendChild(introEl);
+  introUnder = Array.prototype.filter.call(host.children, function(el){ return el !== introEl && !el.inert && !el.matches('.site-header, script'); });
+  introUnder.forEach(function(el){ el.inert = true; });
+  $('cg-begin').focus({ preventScroll: true });
 }
-function enterDesktop(){
-  if (!IS_DESKTOP || cgEntered) return;
-  cgEntered = true;
-  document.documentElement.classList.add('is-entered');
-  syncPageZoom();
-  var go = diagramFrameEl.requestFullscreen || diagramFrameEl.webkitRequestFullscreen;
+function openIntro(){
+  if (!IS_DESKTOP) return;
+  if (toolOpen) introReturn = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+  toolOpen = false;
+  document.documentElement.classList.add('is-intro');
+  placeIntro();
+  introEl.scrollTop = 0;
+}
+function closeIntro(full){
+  if (toolOpen) return;
+  toolOpen = true;
+  document.documentElement.classList.remove('is-intro');
+  placeIntro();
+  var go = full && !fullscreenEl() && (diagramFrameEl.requestFullscreen || diagramFrameEl.webkitRequestFullscreen);
   if (go && (document.fullscreenEnabled || document.webkitFullscreenEnabled)){
     try {
       var p = go.call(diagramFrameEl);
       if (p && p.catch) p.catch(function(){ /* refused: the ring fills the window instead */ });
     } catch (e) { /* refused: the ring fills the window instead */ }
   }
-  syncPanes();
-  var first = ringBody && Array.prototype.filter.call(ringBody.querySelectorAll('input, select, button, [tabindex]:not([tabindex="-1"])'), function(el){
+  // The focus goes back to where it was, the first time into the ring's
+  // controls.
+  var to = introReturn && introReturn.isConnected ? introReturn : ringBody && Array.prototype.filter.call(ringBody.querySelectorAll('input, select, button, [tabindex]:not([tabindex="-1"])'), function(el){
     return !el.disabled && el.getClientRects().length > 0;
   })[0];
-  if (first) first.focus({ preventScroll: true });
-  syncTabTitle();
+  introReturn = null;
+  if (to) to.focus({ preventScroll: true });
 }
-cgEnterEl.addEventListener('click', function(){ nightfall(enterDesktop); });
-// The tool in a window of its own: one with no tabs, filling the screen, on
-// the Ring window with this page's group (and pane). The browser lets a page
-// go full screen only from a click or key in it, so that window goes full
-// screen at its first one (fs=1).
-$('cg-enter-win').addEventListener('click', function(){
-  var p = paneParams(stateQuery());
-  p.set('enter', '1');
-  p.set('fs', '1');
-  var sc = window.screen, w = window.open(location.pathname + '?' + p.toString(), '_blank',
-    'popup,width=' + sc.availWidth + ',height=' + sc.availHeight + ',left=' + (sc.availLeft || 0) + ',top=' + (sc.availTop || 0));
-  if (w) try { w.opener = null; } catch (e) { /* the new window keeps no hold on this one either way */ }
+$('cg-begin').addEventListener('click', function(){ closeIntro(false); });
+$('cg-begin-full').addEventListener('click', function(){ closeIntro(true); });
+introEl.addEventListener('keydown', function(e){
+  e.stopPropagation();
+  if (e.key === 'Escape'){ e.preventDefault(); closeIntro(false); }
+  else if (introKey(e)) e.preventDefault();
 });
-// The last ring's close button: full screen ends, the site header comes
-// back and the intro shows again, its button ready to go back in.
-var ringExitEl = $('ring-exit');
-function exitDesktop(){
-  if (!IS_DESKTOP || !cgEntered) return;
-  cgEntered = false;
+document.addEventListener('fullscreenchange', placeIntro);
+document.addEventListener('webkitfullscreenchange', placeIntro);
+function introKey(e){ return e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.code === 'KeyI'; }
+window.addEventListener('keydown', function(e){
+  if (!introKey(e) || IS_PREVIEW || IS_MOBILE) return;
+  e.preventDefault();
+  // The second ring's opens over both rings.
+  if (IS_ISOPANE) tellHost({ isopane: 'intro' });
+  else openIntro();
+});
+// The last ring's close button: full screen ends and the intro shows again.
+ringExitEl.addEventListener('click', function(){
   if (fullscreenEl()){
     try {
       var p = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
       if (p && p.catch) p.catch(function(){ /* already out of full screen */ });
     } catch (e) { /* already out of full screen */ }
   }
-  document.documentElement.classList.remove('is-entered');
-  syncPageZoom();
-  syncPanes();
-  window.scrollTo(0, 0);
-  cgEnterEl.focus({ preventScroll: true });
-  syncTabTitle();
-}
-ringExitEl.addEventListener('click', exitDesktop);
+  openIntro();
+});
 
 /* ---------- the ring's parts ---------- */
 
@@ -16246,7 +16140,7 @@ function setWheelName(name){
 // screen, where the keyboard lock asks for it (Chrome and Edge).
 window.addEventListener('keydown', function(e){
   if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.code !== 'KeyW') return;
-  if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
+  if (IS_PREVIEW || IS_MOBILE || !drawn || !toolOpen) return;
   e.preventDefault();
   if (dhcWheelFits(drawn.G)) toggleRingWheel();
 });
@@ -17342,7 +17236,7 @@ function runReduceAsk(){
 // Ctrl + M (Cmd + M on a Mac) opens it, once the ring is up.
 window.addEventListener('keydown', function(e){
   if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.code !== 'KeyM') return;
-  if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
+  if (IS_PREVIEW || IS_MOBILE || !drawn || !toolOpen) return;
   e.preventDefault();
   openReduceAsk();
 });
@@ -17352,7 +17246,7 @@ window.addEventListener('keydown', function(e){
 // With G already its own structure, it does nothing.
 window.addEventListener('keydown', function(e){
   if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.code !== 'KeyR') return;
-  if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
+  if (IS_PREVIEW || IS_MOBILE || !drawn || !toolOpen) return;
   e.preventDefault();
   var red = reduceSpec();
   if (red) askReduce(red);
@@ -17572,7 +17466,7 @@ function syncLiftUi(){
 // browser's Print.
 window.addEventListener('keydown', function(e){
   if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.code !== 'KeyP') return;
-  if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
+  if (IS_PREVIEW || IS_MOBILE || !drawn || !toolOpen) return;
   e.preventDefault();
   setLiftMode(!(liftMode && liftOf === 'ring'), 'ring');
 });
@@ -17582,7 +17476,7 @@ window.addEventListener('keydown', function(e){
 // address bar.
 window.addEventListener('keydown', function(e){
   if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || (e.code !== 'KeyS' && e.code !== 'KeyL')) return;
-  if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
+  if (IS_PREVIEW || IS_MOBILE || !drawn || !toolOpen) return;
   e.preventDefault();
   // The pane's window is in the host, which alone knows whether it shows.
   if (e.code === 'KeyS' && IS_ISOPANE) tellHost({ isopane: 'fsetopen', toggle: true });
@@ -17594,7 +17488,7 @@ window.addEventListener('keydown', function(e){
 // window, once the ring is up, in place of the browser's search.
 window.addEventListener('keydown', function(e){
   if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.code !== 'KeyE') return;
-  if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
+  if (IS_PREVIEW || IS_MOBILE || !drawn || !toolOpen) return;
   e.preventDefault();
   menuGenExp();
 });
@@ -17603,7 +17497,7 @@ window.addEventListener('keydown', function(e){
 // beads uncoloured there is no key, and it does nothing.
 window.addEventListener('keydown', function(e){
   if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.code !== 'KeyK') return;
-  if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
+  if (IS_PREVIEW || IS_MOBILE || !drawn || !toolOpen) return;
   e.preventDefault();
   if (state.colors) legendBtnEl.click();
 });
@@ -17613,7 +17507,7 @@ window.addEventListener('keydown', function(e){
 // subgroup it does nothing.
 window.addEventListener('keydown', function(e){
   if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.code !== 'KeyA') return;
-  if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
+  if (IS_PREVIEW || IS_MOBILE || !drawn || !toolOpen) return;
   e.preventDefault();
   if (!noSub()) toggleAkey();
 });
@@ -17623,7 +17517,7 @@ window.addEventListener('keydown', function(e){
 // browser's bookmarking. With neither, it does nothing.
 window.addEventListener('keydown', function(e){
   if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.code !== 'KeyD') return;
-  if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
+  if (IS_PREVIEW || IS_MOBILE || !drawn || !toolOpen) return;
   e.preventDefault();
   var g = dhBases(drawn.G, null)[0];
   if (g === undefined) return;
@@ -19046,7 +18940,7 @@ document.addEventListener('keydown', function(e){
   var by = e.key === '+' || e.key === '=' ? 1 : e.key === '-' || e.key === '\u2212' ? -1 : 0;
   if (!by) return;
   // The ring behind the intro takes no keys, nor does a field being typed in.
-  if (IS_DESKTOP && !cgEntered) return;
+  if (!toolOpen) return;
   if (e.target.closest && e.target.closest('input, select, textarea, [contenteditable], .ec-reels')) return;
   e.preventDefault();
   stepUserZoom(by);
@@ -27413,7 +27307,7 @@ function gearTo(level, top){
 // goes back to its middle. Only typing in a field and a menu keep it.
 window.addEventListener('keydown', function(e){
   if (e.key !== ' ' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || state.autoRotate === 'off' || IS_PREVIEW) return;
-  if (IS_DESKTOP && !cgEntered) return;
+  if (!toolOpen) return;
   var t = e.target;
   if (t.closest && t.closest('textarea, select, [contenteditable], [role="menu"], [role="listbox"], .ec-reels')) return;
   if (t.tagName === 'INPUT' && !/^(range|checkbox|radio|button|submit|reset|color)$/.test(t.type)) return;
@@ -29135,7 +29029,7 @@ window.addEventListener('keydown', function(e){
   if (!vertical && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !drawn || IS_PREVIEW) return;
   // The ring behind the intro takes no keys.
-  if (IS_DESKTOP && !cgEntered) return;
+  if (!toolOpen) return;
   var t = e.target;
   if (t.closest && t.closest('textarea, [contenteditable], [role="menu"], [role="listbox"], .fmap, .fsl-pair, .lb-row, .ec-reels')) return;
   if (t.tagName === 'INPUT' && !/^(range|checkbox|radio|button|submit|reset|color)$/.test(t.type)) return;
@@ -29185,7 +29079,7 @@ function stepArrangeGen(by){
 }
 window.addEventListener('wheel', function(e){
   if (!arrangeScrollOn || arrangeGenScrollEl.disabled || e.ctrlKey || !e.deltaY || !drawn || IS_PREVIEW || IS_MOBILE || logWheelTakes(e)) return;
-  if (IS_DESKTOP && !cgEntered) return;
+  if (!toolOpen) return;
   var t = e.target;
   if (t.closest && t.closest('textarea, [contenteditable], [role="menu"], [role="listbox"], .bar-menu, .ec-reels')) return;
   if (zoomWheelAt(t)) return;
@@ -29208,7 +29102,7 @@ window.addEventListener('wheel', function(e){
 var stepWheelSum = 0;
 window.addEventListener('wheel', function(e){
   if (e.ctrlKey || !e.deltaY || !drawn || IS_PREVIEW || logWheelTakes(e)) return;
-  if (IS_DESKTOP && !cgEntered) return;
+  if (!toolOpen) return;
   var t = e.target;
   if (t.closest && t.closest('textarea, [contenteditable], [role="menu"], [role="listbox"], .bar-menu, .ec-reels')) return;
   if (zoomWheelAt(t)) return;
@@ -29242,7 +29136,7 @@ window.addEventListener('wheel', function(e){
 // the bottom panel's menu turns that off; then Enter does nothing there.
 window.addEventListener('keydown', function(e){
   if (e.key !== 'Enter' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !drawn || IS_PREVIEW || e.repeat) return;
-  if (IS_DESKTOP && !cgEntered) return;
+  if (!toolOpen) return;
   var t = e.target, row = t.closest && t.closest('.subgroup-row');
   if (!row && t !== document.body && t !== document.documentElement) return;
   e.preventDefault();
@@ -32457,8 +32351,8 @@ window.addEventListener('message', function(e){
     if (Number.isFinite(d.line) && Array.isArray(d.rects)) liftPaneOver(d.line, d.rects);
   } else if (d.isopane === 'wins'){
     if (Array.isArray(d.rects)){ paneWins = d.rects.filter(function(r){ return Array.isArray(r) && r.length === 4 && r.every(Number.isFinite); }); paneWinsVw = Number.isFinite(d.vw) ? d.vw : 0; syncCtlUnder(); }
-  } else if (d.isopane === 'about'){
-    openAbout();
+  } else if (d.isopane === 'intro'){
+    openIntro();
   } else if (d.isopane === 'polymin'){
     isoPanePolyMin = d.min === true;
     syncBarFormulas();
@@ -33874,7 +33768,7 @@ exportWinEl.addEventListener('close', function(){ exportWin = null; });
 // Diffie–Hellman).
 window.addEventListener('keydown', function(e){
   if (!e.ctrlKey || e.metaKey || e.altKey || !e.shiftKey || e.code !== 'KeyD') return;
-  if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
+  if (IS_PREVIEW || IS_MOBILE || !drawn || !toolOpen) return;
   e.preventDefault();
   setRingCtx(false);
   exportBtnEl.click();
@@ -33884,7 +33778,7 @@ window.addEventListener('keydown', function(e){
 // (Ctrl + E alone opens the element expression reference table).
 window.addEventListener('keydown', function(e){
   if (!e.ctrlKey || e.metaKey || e.altKey || !e.shiftKey || e.code !== 'KeyE') return;
-  if (IS_PREVIEW || IS_MOBILE || !drawn || (IS_DESKTOP && !cgEntered)) return;
+  if (IS_PREVIEW || IS_MOBILE || !drawn || !toolOpen) return;
   e.preventDefault();
   if (exportWinEl.open){ exportWinEl.close(); return; }
   var ex = subExports[0];
@@ -36391,9 +36285,6 @@ colorResetEl.addEventListener('click', function(){
   state.outColor = null;
   render();
 });
-// The welcome page's turn to the night changes the theme colors, so pickers
-// still on the theme default show the new ones.
-new MutationObserver(function(){ syncArrowColors(); postLookAll(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 exportBtnEl.addEventListener('click', exportRingPng);
 
 /* ---------- i18n re-render ---------- */
@@ -36435,9 +36326,8 @@ onLangChange(function(){ render(); syncClock(); syncKeepTopIdLabels(); syncBezou
 // data-i18n key on load and on a language switch; render follows the
 // switch, and the load-time rewrite is answered once it has run. On the
 // page the tab carries the ring's own name instead (its subgroup in its
-// group, or the isomorphism on show), and on its intro the tool's own name.
+// group, or the isomorphism on show).
 function syncTabTitle(){
-  if (IS_DESKTOP && !cgEntered){ document.title = translate('cyclicGroups.title'); return; }
   var name = IS_DESKTOP ? ringTitle() : null;
   if (name) document.title = name;
   else if (drawn) document.title = titleName(drawn.G, ecByEquation());
@@ -36733,23 +36623,11 @@ function paneFromQuery(q){
   syncOpenLock();
 }
 paneFromQuery(startQuery);
-// A ring moved into a tab of its own (enter=1) opens on the Ring window, not
-// the intro; the browser refuses full screen to a page nobody clicked, so the
-// ring fills the browser window instead.
-if (IS_DESKTOP && startQuery.get('enter') === '1') enterDesktop();
-if (IS_DESKTOP && startQuery.get('fs') === '1'){
-  var fsAtFirst = function(){
-    document.removeEventListener('pointerdown', fsAtFirst, true);
-    document.removeEventListener('keydown', fsAtFirst, true);
-    if (!cgEntered || fullscreenEl()) return;
-    var go = diagramFrameEl.requestFullscreen || diagramFrameEl.webkitRequestFullscreen;
-    try {
-      var r = go && go.call(diagramFrameEl);
-      if (r && r.catch) r.catch(function(){ /* refused: the ring keeps filling the window */ });
-    } catch (e) { /* refused: the ring keeps filling the window */ }
-  };
-  document.addEventListener('pointerdown', fsAtFirst, true);
-  document.addEventListener('keydown', fsAtFirst, true);
+// The page opens with the intro over the ring (the head's script showed it
+// already), but for a ring moved into a tab of its own (enter=1).
+if (IS_DESKTOP){
+  if (startQuery.get('enter') === '1') closeIntro(false);
+  else openIntro();
 }
 
 // A link from the Diffie–Hellman tools, dh=g,a,b: the exchange opened on
@@ -36771,11 +36649,12 @@ function dhFromQuery(q){
 dhFromQuery(new URLSearchParams(location.search));
 // The link is used once: dh= leaves the address, so neither a reload nor a
 // ring built from this page's query (a swap, the pane, a Ring window) opens
-// the exchange again.
+// the exchange again; and enter=1, so a reload opens with the intro.
 (function(){
   var q = new URLSearchParams(location.search);
-  if (!q.has('dh')) return;
+  if (!q.has('dh') && !q.has('enter')) return;
   q.delete('dh');
+  q.delete('enter');
   try { history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q.toString() : '') + location.hash); } catch (e) { /* the address bar is a convenience */ }
 })();
 
