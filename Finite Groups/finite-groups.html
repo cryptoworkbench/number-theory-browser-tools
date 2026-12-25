@@ -3048,8 +3048,10 @@
   .expr-sign:disabled:hover{ color:var(--text-dim); border-color:var(--panel-border); }
   .expr-sign[aria-pressed="true"]:disabled:hover{ color:var(--accent); border-color:var(--accent); }
   .expr-range:disabled{ cursor:default; }
-  /* A group with no generator keeps only the ± switch. */
-  .expr-slot.is-sign-only :is(.expr-name, .expr-nat, .expr-track, .expr-now){ visibility:hidden; }
+  /* A group with no generator has no slider, and keeps the ⋯ menu only on a
+     phone: elsewhere the ring's right-click menu has its switches. The room
+     stays, so the ring does not move. */
+  .expr-slot.is-sign-only :is(.expr-name, .expr-nat, .expr-track, .expr-now), .expr-slot.is-no-opts .expr-more-wrap{ visibility:hidden; }
   .expr-nat{ flex:none; white-space:nowrap; cursor:pointer; user-select:none; -webkit-user-select:none; }
   .expr-nat.is-on{ color:var(--text); font-weight:600; }
   .expr-track{ position:relative; flex:1 1 auto; min-width:0; height:24px; padding-bottom:16px; }
@@ -6418,7 +6420,8 @@ function syncExpr(G){
   exprSignExpEl.title = translate(state.signedExp ? 'cyclicGroups.exprSignExpOff' : 'cyclicGroups.exprSignExpOn');
   exprSignExpEl.setAttribute('aria-label', exprSignExpEl.title);
   // With no generator there are no powers for g± to sign, and the ± switch
-  // goes to the ring's right-click menu (syncSignCtx), which a phone has not.
+  // goes to the ring's right-click menu (syncSignCtx), which a phone has not,
+  // as E does (syncDhCtx): the ⋯ button is left out there.
   exprSignExpEl.hidden = exprHoverSignExpEl.hidden = !G.cyclic;
   exprIdEEl.setAttribute('aria-pressed', String(state.idAsE));
   exprIdEEl.title = translate(state.idAsE ? 'cyclicGroups.exprIdEOff' : 'cyclicGroups.exprIdEOn');
@@ -6439,7 +6442,11 @@ function syncExpr(G){
   exprSignEl.hidden = !G.cyclic && !IS_MOBILE;
   exprSlotEl.hidden = false;
   exprSlotEl.classList.toggle('is-sign-only', !G.cyclic);
-  if (!G.cyclic) return;
+  exprSlotEl.classList.toggle('is-no-opts', !G.cyclic && !IS_MOBILE);
+  if (!G.cyclic){
+    if (!IS_MOBILE) setExprMore(false);
+    return;
+  }
   var gens = G.generators, max = gens.length, g = exprBy(G);
   var at = fillExprStops(G, exprSliderEl, exprStopsEl, exprNatEl, g);
   var now = exprNow(G, g);
@@ -18080,10 +18087,12 @@ window.addEventListener('resize', placeZoom);
 // turning ruler when they sit under the slider (beside a locked pane they
 // sit on the middle line: the button keeps its own look, the ruler a card
 // of its own). With the slider at the side or hidden there is no card.
-// The box the slider's contents fill, its ⋯ menu left out.
+// The box the slider's contents fill, its ⋯ menu left out; null when none
+// of them shows (a group with no generator).
 function sideSlotBox(){
   var u = null;
-  exprSlotEl.querySelectorAll('*').forEach(function(el){
+  // With no slider and no ⋯, only the lock under them can show.
+  (exprSlotEl.classList.contains('is-no-opts') ? [exprSideLockEl] : exprSlotEl.querySelectorAll('*')).forEach(function(el){
     var b = boxOf(el);
     if (!b.width || !b.height || inExprMenu(el)) return;
     u = u ? { left: Math.min(u.left, b.left), right: Math.max(u.right, b.right), top: Math.min(u.top, b.top), bottom: Math.max(u.bottom, b.bottom) } : { left: b.left, right: b.right, top: b.top, bottom: b.bottom };
@@ -18108,7 +18117,7 @@ var SIDE_EDGE = 6;
 function hugSideSlot(){
   if (exprSlotEl.hidden || !exprSlotEl.classList.contains('is-side')) return;
   var r = boxOf(exprSlotEl), u = sideSlotBox();
-  if (!u) return;
+  if (!u){ exprSlotEl.style.setProperty('--side-w', '0px'); syncRingOverlap(); return; }
   var cs = exprSlotEl.style, body = boxOf(exprSlotEl.parentNode), gap = SIDE_EDGE / screenPerPx();
   var shift = parseFloat(cs.getPropertyValue('--side-shift')) || 0;
   // The pane's edge is its frame's (its viewport's), which its ring's body
