@@ -138,11 +138,12 @@
    since E₊ and E× took identityAdd and identityMul), identityAdd and
    identityMul (the tooltips of the 0 and the 1 after E =, and of E₊ and
    E×; the 0 and the 1 on their unlocked button since idPickChange, its
-   Click to change), and cayleyShort, cayleyTitle, cayleyTitlePairs, cayleyBeadColors (its window menu's Colour the cells by the element colour key), cayleyShow,
+   Click to change), and cayleyShort, cayleyTitle, cayleyTitlePairs, cayleyBeadColors (its window menu's Colour the cells by the element colour key), cayleyHoverMode (that menu's
+   and the settings window's Interactive hover mode, in the tab named by cayleyShort, or beside a pane by cayleyShortMany), cayleyShow,
    subMerge and subSplit (the subgroups window's Merge and Split while the
    rings are locked), cayleyTask, cayleyMerge and cayleySplit (the Cayley table's window, its
    task in the bottom bar and the switch merging two locked rings' tables
-   into one of linked pairs), and cayleyModeHover and cayleyModeReveal
+   into one of linked pairs), and cayleyModeHover, cayleyModePlain (the same with Interactive hover mode off) and cayleyModeReveal
    (the switch between the table's two modes), and exprTie and exprUntie
    (the lock tying the No hover and On hover sliders, which replaced the
    menu's Disable reveal on hover, menuRevealOff), and ecColCurve and
@@ -1278,6 +1279,9 @@
       cayleyTitle: 'Cayley table of {group}',
       cayleyTitlePairs: 'Cayley table of the linked pairs x ↔ φ(x)',
       cayleyBeadColors: 'Colour the cells by the element colour key',
+      cayleyShortMany: 'Cayley tables',
+      cayleyHoverMode: 'Interactive hover mode',
+      cayleyModePlain: 'Write the elements as the ring does',
       cayleyShow: 'Show the Cayley table',
       cayleyTask: 'Show the Cayley table of {group}',
       cayleyMerge: 'Merge the two tables into one table of the linked pairs',
