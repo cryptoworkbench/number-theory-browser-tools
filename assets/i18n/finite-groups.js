@@ -38,7 +38,7 @@
    introBeginFull (the intro lying over the tool on every visit: what the tool
    does, why it is a full-screen application, and its two buttons), introItem
    and introKeys (the right-click menu's entry bringing it back, and its
-   shortcut), introQrLabel
+   shortcut), introAgain (the only ring's × doing the same), introQrLabel
    and introQrCaption (the QR code of the page's own address beside the
    intro), and
    nightOnly (the site header's theme switch, which cannot be flipped on
@@ -1315,6 +1315,7 @@
       introBeginFull: 'Begin in fullscreen',
       introItem: 'Intro-screen / about',
       introKeys: 'Ctrl + i',
+      introAgain: 'Open intro-screen again',
       nightOnly: 'Finite Groups is only shown in the night theme',
       introQrLabel: 'QR code for the address of this page',
       introQrCaption: 'Scan to open this page on your phone',
