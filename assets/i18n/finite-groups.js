@@ -357,7 +357,8 @@
    the ellipsis between the laps written out), and lapKeyOne and lapKeyMany
    (the tip over a cycle in that path: a lap colour's laps and the k they
    stand for), and combineKName (the name before k's field in that window),
-   combinePowerKMod and combinePowerKModTail (the tip over that k's reduction
+   combineScalarKModSub (the tip over k's reduction by the size of the subgroup
+   the picked element generates), combinePowerKMod and combinePowerKModTail (the tip over that k's reduction
    for hybrid mode's powers, whose path is a cycle or runs into one),
    and combineStop (the stop button
    beside the a ∗ b / aᵏ choice stopping slow arrows), and dhCylKeepBeads
@@ -1687,6 +1688,7 @@
       dhClose: 'Close',
       pizzaTitle: 'Cosets of ⟨{h}⟩ within {g}',
       combineKName: 'k =',
+      combineScalarKModSub: 'The subgroup ⟨{a}⟩ has size {n}, so k = {k} combines {a} with itself just as k = {r} does: {k} mod {n} = {r}. Click to reduce k to {r}',
       combinePowerKMod: 'The path goes round a cycle of {c}, so k = {k} gives the same element as k = {r}: {k} mod {c} = {r}. Click to reduce k to {r}',
       combinePowerKModTail: 'After step {t} the path goes round a cycle of {c}, so k = {k} gives the same element as k = {r}: {t} + (({k} − {t}) mod {c}) = {r}. Click to reduce k to {r}',
       combineTopResult: 'Keep the result on top',

@@ -25224,8 +25224,8 @@ function supSigned(k){ return (k < 0 ? '⁻' : '') + superscript(Math.abs(k)); }
 // write their own (it returns the text element it drew, or null).
 var comboPromptHook = null;
 // aᵏ on a curve in powers: (Pⁱ)ᵏ ≡ P^(i × k) ≡ P^(ik % |E|) ≡ P^m under a
-// generator P, else aᵏ (a negative k through a⁻¹) ≡ a^(k % |E|), each
-// reduction only once the exponent reaches |E|.
+// generator P, else aᵏ (a negative k through a⁻¹) ≡ a^(k % |⟨a⟩|), each
+// reduction only once the exponent reaches |E|, or a's order.
 function curvePowerRow(G, a, k, c, g, log, mod){
   var B = function(x){ return baseText(G, x); };
   var R = function(v){ return v < 0 ? '(' + signed(v) + ')' : String(v); };
@@ -25247,13 +25247,13 @@ function curvePowerRow(G, a, k, c, g, log, mod){
     }
     r.push([[null, B(g)], ['c', supSigned(m)]], [null, '≡']);
   } else {
-    var inv = G.inv[a], base = k >= 0 ? a : inv, e = Math.abs(k);
+    var inv = G.inv[a], base = k >= 0 ? a : inv, e = Math.abs(k), ord = G.orders[a];
     if (k < 0) r.push([[null, '('], ['a', B(a)], [null, '⁻¹)'], ['b', superscript(-k)]], [null, '≡'], [['a', B(inv)], ['b', superscript(-k)]], [null, '≡']);
     else r.push([['a', B(a)], ['b', supSigned(k)]], [null, '≡']);
-    if (e >= G.order){
-      r.push([['a', B(base)], ['b', String(e), 'sup'], [null, ' % ' + size, 'sup']], [null, '≡']);
-      r.push([['a', B(base)], ['b', String(e), 'sup'], [null, ' % ' + G.order, 'sup']], [null, '≡']);
-      r.push([['a', B(base)], ['b', superscript(e % G.order)]], [null, '≡']);
+    if (e >= ord){
+      r.push([['a', B(base)], ['b', String(e), 'sup'], [null, ' % |⟨', 'sup'], ['a', elText(G, base), 'sup'], [null, '⟩|', 'sup']], [null, '≡']);
+      r.push([['a', B(base)], ['b', String(e), 'sup'], [null, ' % ' + ord, 'sup']], [null, '≡']);
+      r.push([['a', B(base)], ['b', superscript(e % ord)]], [null, '≡']);
     }
   }
   r.push(['c', elText(G, c)], [null, mod]);
@@ -25269,12 +25269,12 @@ function curveReduce(G, row, e, cell){
 }
 // A curve's combination, written out: P + Q with the slope λ of the chord
 // (or, for P + P, the tangent) and the sum's coordinates from it, or k·P
-// with k reduced mod |E| first. Coordinates count mod p.
+// with k reduced mod |⟨P⟩| first. Coordinates count mod p.
 function curveRows(G, y, mod){
   var p = G.n, pts = G.pts, a = combo.a, g = exprBy(G), log = g === null ? null : exprLog(G, g);
   var sub = function(v){ return v < 0 ? '(' + signed(v) + ')' : String(v); };
   if (combo.k !== null){
-    var k = combo.k, c = scalarOf(G, a, k), N = G.order;
+    var k = combo.k, c = scalarOf(G, a, k), N = G.orders[a];
     var given = svgEl('text', { 'class': 'ring-combine', x: SIZE / 2, y: y });
     var sa = svgEl('tspan', { 'class': 'is-a' }), sk = svgEl('tspan', { 'class': 'is-b' });
     sa.textContent = elText(G, a);
@@ -25284,13 +25284,13 @@ function curveRows(G, y, mod){
     fitText(given);
     if (sqmOn(G)) return sqmRows(G, mod);
     // Written in powers, as the groups of numbers write aᵏ: one line, the
-    // exponent reduced mod |E| in a step of its own.
+    // exponent reduced in a step of its own.
     if (!ecMult(G)) return [curvePowerRow(G, a, k, c, g, log, mod)];
     // k blue, as b is.
     var r = [['c', 'A'], [null, '≡'], [['b', 'k'], [null, ' ·']], ['a', 'a'], [null, '≡'], [['b', signed(k)], [null, ' ·']], ['a', elText(G, a)], [null, '≡']];
     var e = k;
     if (Math.abs(k) >= N){
-      r.push([[null, '('], ['b', signed(k)], [null, ' % |'], [null, curveName(G)], [null, '|) · '], ['a', elText(G, a)]], [null, '≡']);
+      r.push([[null, '('], ['b', signed(k)], [null, ' % |⟨'], ['a', elText(G, a)], [null, '⟩|) · '], ['a', elText(G, a)]], [null, '≡']);
       e = k % N;
       r.push([['b', signed(e)], [null, ' ·']], ['a', elText(G, a)], [null, '≡']);
     }
@@ -25724,18 +25724,17 @@ function drawCombineLine(G, y){
     } else {
       // The power itself, a negative one in a multiplicative group as the
       // inverse's, then its plain value while that is not too big to write.
-      // Multiplicatively, a having an order dividing |G|, an exponent of
-      // |G| or more is first reduced mod |G| in the same steps as with g,
-      // trimmed by the formula slider the same way.
+      // Multiplicatively an exponent of |⟨a⟩|, a's order, or more is first
+      // reduced by it: by its name, which the formula slider's
+      // No-derivation leaves out, then by its value.
       var inv = G.inv[a], base = k >= 0 ? a : inv, e = Math.abs(k);
       if (mul && k < 0) r.push([[null, '('], ['a', B(a)], [null, '⁻¹)'], ['b', superscript(-k)]], [null, '≡'], [['a', B(inv)], ['b', superscript(-k)]], [null, '≡']);
       else r.push([['a', B(a)], ['b', supSigned(k)]], [null, '≡']);
-      if (mul && e >= G.order){
-        var redA = function(by){ r.push([['a', B(base)], ['b', String(e), 'sup'], [null, ' % ' + by, 'sup']], [null, '≡']); };
-        if (!state.subBare) redA('|' + groupPlain(G) + '|');
-        if (!state.subSimplify) redA('φ(' + G.n + ')');
-        redA(G.order);
-        e %= G.order;
+      var ord = G.orders[a];
+      if (mul && e >= ord){
+        if (!state.subBare) r.push([['a', B(base)], ['b', String(e), 'sup'], [null, ' % |⟨', 'sup'], ['a', E(base), 'sup'], [null, '⟩|', 'sup']], [null, '≡']);
+        r.push([['a', B(base)], ['b', String(e), 'sup'], [null, ' % ' + ord, 'sup']], [null, '≡']);
+        e %= ord;
         r.push([['a', B(base)], ['b', superscript(e)]], [null, '≡']);
       }
       var raw = mul ? Math.pow(V(base), e) : k * V(a);
@@ -26048,18 +26047,22 @@ function syncCombineMode(){
   if (drawn && !comboLive(drawn.G)) syncOpsPath(drawn.G);
   syncOpsWin();
 }
-// The smaller k a large one combines like, or null: at or past the group's
-// cardinality |G| that is k mod |G| (every element's order divides |G|).
+// The smaller k a large one combines like, or null: at or past the size of
+// the subgroup a generates that is k mod |⟨a⟩|; before an a is picked, mod
+// the group's cardinality |G|, which every element's order divides.
 // Under ∏ (hybrid mode's powers) it is a's own path that repeats: a cycle
 // of per steps, after the tail steps a non-unit goes through only once.
 function kReduction(G){
   var k = state.combineK;
-  if (!powerOn(G)) return k >= G.order ? { k: k, tail: 0, per: G.order, to: k % G.order } : null;
+  if (!powerOn(G)){
+    var size = comboLive(G) ? G.orders[combo.a] : G.order;
+    return k >= size ? { k: k, tail: 0, per: size, to: k % size } : null;
+  }
   if (!comboLive(G)) return null;
   var P = kGroup(G), tail = P.tail[combo.a], per = P.orders[combo.a] - tail;
   return k >= tail + per ? { k: k, tail: tail, per: per, to: tail + (k - tail) % per } : null;
 }
-// It shows beside the field: ≡ k mod |G|, or under ∏ worked out,
+// It shows beside the field: ≡ k mod |⟨a⟩|, or under ∏ worked out,
 // ≡ tail + ((k − tail) % per) ≡ tail + the remainder ≡ the smaller k.
 function syncCombineKMod(G){
   var el = $('combine-k-mod'), k = state.combineK, n = G ? G.order : 0;
@@ -26090,7 +26093,8 @@ function syncCombineKMod(G){
   // The window makes room for it on the one line.
   if (changed) fitOpsPath();
   if (!on){ el.removeAttribute('title'); el.removeAttribute('aria-label'); return; }
-  el.title = !power ? translate('cyclicGroups.combineScalarKMod', { k: k, n: n, r: red.to })
+  el.title = !power ? comboLive(G) ? translate('cyclicGroups.combineScalarKModSub', { a: elText(G, combo.a), k: k, n: red.per, r: red.to })
+    : translate('cyclicGroups.combineScalarKMod', { k: k, n: n, r: red.to })
     : translate(red.tail ? 'cyclicGroups.combinePowerKModTail' : 'cyclicGroups.combinePowerKMod', { k: k, t: red.tail, c: red.per, r: red.to });
   el.setAttribute('aria-label', el.title);
 }
