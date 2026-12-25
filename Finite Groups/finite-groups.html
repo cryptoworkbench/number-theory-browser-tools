@@ -1947,6 +1947,17 @@
   .fs-win-body.is-ring > .ops-win{ justify-self:start; width:max-content; max-width:max(min(var(--ops-w, 460px), var(--ops-room, calc(100% - 16px))), var(--ops-row, 0px)); max-height:none; }
   .ops-win .lap-key-head{ gap:6px; }
   .ops-win .lap-key-head > h2{ flex:1 1 auto; min-width:0; }
+  /* First in it, a = and b =, their letters as the buttons under them write
+     them, each with the bead picked for it (syncOpsPicks), an empty place
+     until one is; a line for either ring where the other combines too. */
+  .ops-picks{ margin:4px 0 10px; }
+  .ops-picks[hidden]{ display:none; }
+  .ops-picks > p{ margin:0; font-size:.78rem; color:var(--text-dim); }
+  .ops-picks-row{ display:flex; flex-wrap:wrap; gap:4px 18px; }
+  .ops-pick{ display:inline-flex; align-items:center; gap:7px; font-family:var(--font-math); font-size:1.5rem; line-height:1.2; color:var(--text); white-space:nowrap; }
+  .ops-pick > i{ font-style:italic; }
+  .ops-pick > svg{ display:block; flex:none; }
+  .ops-pick-none{ fill:none; stroke:var(--text-dim); stroke-width:1.3; stroke-dasharray:3 3; }
   .ops-win .combine-mode{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 2px; }
   .ops-win .combine-mode-name{ display:none; }
   .ops-win .combine-stop{ order:1; }
@@ -1955,7 +1966,7 @@
      lands on, coloured as they are, and its steps counted. The window
      grows with it, as wide as --ops-w and then in height (fitOpsPath);
      given a height by its grips (is-tall-set), it scrolls in what is left. */
-  .ops-win.is-tall-set > .lap-key-head, .ops-win.is-tall-set > .combine-mode{ flex:none; }
+  .ops-win.is-tall-set > :is(.lap-key-head, .ops-picks, .combine-mode){ flex:none; }
   .ops-win.is-tall-set > .ops-path{ flex:1 1 0; min-height:0; }
   .ops-path{ margin-top:8px; overflow:hidden auto; overscroll-behavior:contain; font-size:.84rem; line-height:1.45; color:var(--text-dim); }
   .ops-path[hidden], .ops-path [hidden]{ display:none; }
@@ -4496,6 +4507,7 @@
         </section>
         <section class="curve-plot ops-win" id="ops-win" aria-labelledby="ops-win-title" hidden>
           <div class="lap-key-head"><h2 id="ops-win-title" data-i18n="cyclicGroups.combineModeLabel">Element operations</h2><button type="button" class="fs-win-btn lap-key-min" id="ops-win-min" title="Minimize" aria-label="Minimize" data-i18n-title="cyclicGroups.lapKeyMin" data-i18n-aria-label="cyclicGroups.lapKeyMin"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="6" x2="9" y2="6"/></svg></button></div>
+          <div class="ops-picks" id="ops-picks" dir="ltr" hidden></div>
           <div class="ops-path" id="ops-path" hidden></div><div class="curve-grip" id="ops-grip" aria-hidden="true" title="Drag to resize; double-click to reset" data-i18n-title="cyclicGroups.resizeTitle"></div>
         </section>
         <section class="curve-plot combine-win" id="combine-win" aria-labelledby="combine-win-title" hidden>
@@ -7341,50 +7353,11 @@ function drawRing(parent, G, beads, box, paint){
   });
 
   if (beadR >= 9){
-    var eg = exprBy(G), elog = eg === null ? null : exprLog(G, eg);
-    var rt = revealTo(G), rlog = rt === null ? null : revealLog(G, rt);
-    // Leading zeros, when the Numerical panel's Line up numbers asks for
-    // them, pad a number to the width of the group's largest and an exponent
-    // to the width of the largest exponent.
-    // In the signed form the zeros pad the digits, after the sign.
-    var pad = padNum;
-    var maxEl = elMaxBoth(G), maxExp = expMaxBoth(G);
+    var labelOf = beadLabels(G, beadR);
     beads.forEach(function(a, i){
-      var p = at(i);
-      var power = function(g, log){ return ecMult(G) ? pad(balExp(G, log[a]), maxExp) + 'P' : padBase(G, g) + superscript(pad(balExp(G, log[a]), maxExp)); };
-      // A point's power, (x,y)ᵏ, is set in the narrower sans (brackets, comma
-      // and the small exponent), sized to its estimated width.
-      var ptPowSize = function(t){ return Math.round(Math.max(7, Math.min(beadR * 1.05, beadR * 1.8 / labelEms(t)))); };
-      var natural = function(){ return natPow(G.pts ? elText(G, a, true) : pad(balEl(G, a), maxEl), G); };
-      var text = idEText(G, a) || (elog ? power(eg, elog) : natural());
-      // An expressed, padded or signed label wider than two characters
-      // shrinks to stay in its bead.
-      var shrink = elog || !state.natExpOff || state.subPad || state.signed || state.signedExp;
-      var size = beadR * 1.05 * (shrink ? Math.min(1, 2.2 / text.length) : 1);
-      var ptPow = !!(G.pts && !(elog && ecMult(G)));
-      if (ptPow) size = ptPowSize(text);
-      // E in its bead as in the slider's E button (idEFit).
-      var idE = ID_E_RE.test(text);
-      if (idE){ size = beadR * ID_E_SIZE; ptPow = false; }
-      var label = svgEl('text', { 'class': ((coset && !coset.members[a]) || (dhIn && !dhIn[a]) ? 'bead-label is-dim' : 'bead-label') + (ptPow ? ' is-pt-pow' : ''), x: num(p[0]), y: num(p[1]), 'font-size': idE ? num(size) : Math.round(shrink ? Math.max(size, 7) : size), 'data-el': a });
-      beadText(label, text);
-      label.setAttribute('data-text', text);
-      // The label the reveal shows: the natural number, or the picked
-      // generator's power.
-      var revealed = eg !== rt || revealSignsDiffer(G);
-      if (revealed){
-        var nat = asReveal(function(){ return idEText(G, a) || (rlog ? power(rt, rlog) : natural()); }), natShrink = rlog || !state.revealNatExpOff || state.subPad || state.revealSigned || state.revealSignedExp;
-        var natSize = beadR * 1.05 * (natShrink || G.pts ? Math.min(1, 2.2 / nat.length) : 1);
-        label.setAttribute('data-expr', text);
-        label.setAttribute('data-expr-size', label.getAttribute('font-size'));
-        label.setAttribute('data-nat', nat);
-        label.setAttribute('data-nat-size', ID_E_RE.test(nat) ? num(beadR * ID_E_SIZE) : Math.round(natShrink ? Math.max(natSize, 7) : natSize));
-        if (ptPow) label.setAttribute('data-expr-pt', '1');
-        // A curve's point revealed, (x,y) or its power, is in the sans.
-        if (G.pts && !(rlog && ecMult(G))){ label.setAttribute('data-nat-pt', '1'); label.setAttribute('data-nat-size', ptPowSize(nat)); }
-      }
-      ring.appendChild(label);
-      if (revealed) natLabel(label, a === natHot);
+      var label = ring.appendChild(labelOf(a, at(i)));
+      if ((coset && !coset.members[a]) || (dhIn && !dhIn[a])) label.classList.add('is-dim');
+      if (label.hasAttribute('data-nat')) natLabel(label, a === natHot);
     });
   }
 
@@ -7393,6 +7366,54 @@ function drawRing(parent, G, beads, box, paint){
   parent.appendChild(ring);
   drawFlog(G, beads, box, beadR);
   return ring;
+}
+
+// What writes a bead's label, for beads of radius beadR: a function of the
+// element and the bead's centre.
+function beadLabels(G, beadR){
+  var eg = exprBy(G), elog = eg === null ? null : exprLog(G, eg);
+  var rt = revealTo(G), rlog = rt === null ? null : revealLog(G, rt);
+  // Leading zeros, when the Numerical panel's Line up numbers asks for
+  // them, pad a number to the width of the group's largest and an exponent
+  // to the width of the largest exponent.
+  // In the signed form the zeros pad the digits, after the sign.
+  var pad = padNum;
+  var maxEl = elMaxBoth(G), maxExp = expMaxBoth(G);
+  return function(a, p){
+    var power = function(g, log){ return ecMult(G) ? pad(balExp(G, log[a]), maxExp) + 'P' : padBase(G, g) + superscript(pad(balExp(G, log[a]), maxExp)); };
+    // A point's power, (x,y)ᵏ, is set in the narrower sans (brackets, comma
+    // and the small exponent), sized to its estimated width.
+    var ptPowSize = function(t){ return Math.round(Math.max(7, Math.min(beadR * 1.05, beadR * 1.8 / labelEms(t)))); };
+    var natural = function(){ return natPow(G.pts ? elText(G, a, true) : pad(balEl(G, a), maxEl), G); };
+    var text = idEText(G, a) || (elog ? power(eg, elog) : natural());
+    // An expressed, padded or signed label wider than two characters
+    // shrinks to stay in its bead.
+    var shrink = elog || !state.natExpOff || state.subPad || state.signed || state.signedExp;
+    var size = beadR * 1.05 * (shrink ? Math.min(1, 2.2 / text.length) : 1);
+    var ptPow = !!(G.pts && !(elog && ecMult(G)));
+    if (ptPow) size = ptPowSize(text);
+    // E in its bead as in the slider's E button (idEFit).
+    var idE = ID_E_RE.test(text);
+    if (idE){ size = beadR * ID_E_SIZE; ptPow = false; }
+    var label = svgEl('text', { 'class': 'bead-label' + (ptPow ? ' is-pt-pow' : ''), x: num(p[0]), y: num(p[1]), 'font-size': idE ? num(size) : Math.round(shrink ? Math.max(size, 7) : size), 'data-el': a });
+    beadText(label, text);
+    label.setAttribute('data-text', text);
+    // The label the reveal shows: the natural number, or the picked
+    // generator's power.
+    var revealed = eg !== rt || revealSignsDiffer(G);
+    if (revealed){
+      var nat = asReveal(function(){ return idEText(G, a) || (rlog ? power(rt, rlog) : natural()); }), natShrink = rlog || !state.revealNatExpOff || state.subPad || state.revealSigned || state.revealSignedExp;
+      var natSize = beadR * 1.05 * (natShrink || G.pts ? Math.min(1, 2.2 / nat.length) : 1);
+      label.setAttribute('data-expr', text);
+      label.setAttribute('data-expr-size', label.getAttribute('font-size'));
+      label.setAttribute('data-nat', nat);
+      label.setAttribute('data-nat-size', ID_E_RE.test(nat) ? num(beadR * ID_E_SIZE) : Math.round(natShrink ? Math.max(natSize, 7) : natSize));
+      if (ptPow) label.setAttribute('data-expr-pt', '1');
+      // A curve's point revealed, (x,y) or its power, is in the sans.
+      if (G.pts && !(rlog && ecMult(G))){ label.setAttribute('data-nat-pt', '1'); label.setAttribute('data-nat-size', ptPowSize(nat)); }
+    }
+    return label;
+  };
 }
 
 // Where the ring's combination is drawn: its own layer, but in the ring
@@ -20214,6 +20235,57 @@ function turnOpsLaps(){
   opsLapsOut = !opsLapsOut;
   if (drawn) syncOpsPath(drawn.G);
 }
+// First in the Element operations window, which beads a and b are: each
+// letter, an equals sign and the picked bead as the ring draws it, or an
+// empty place while none is picked; for a taken k times, a alone. While the
+// other ring combines the images, its beads stand on a line of their own,
+// each line named by its group, as the paths are.
+var OPS_PICK_R = 17;
+function syncOpsPicks(G){
+  var box = $('ops-picks');
+  box.hidden = IS_PREVIEW || !ringDrawn(G);
+  if (box.hidden) return;
+  var a = comboLive(G) ? combo.a : null;
+  var b = (a !== null || comboBOnly(G)) && combo.k === null && G.els.indexOf(combo.b) !== -1 ? combo.b : null;
+  var pane = !IS_ISOPANE && a !== null && pathShared() ? isoPaneGroup() : null, phi = pane ? isoImage(G) : null;
+  var paired = !!pane && phi(a) !== undefined, out = [], c = OPS_PICK_R + 1;
+  var line = function(X, labelOf, to){
+    if (paired) out.push(Object.assign(document.createElement('p'), { textContent: X.label }));
+    var row = document.createElement('div');
+    row.className = 'ops-picks-row';
+    (scalarMode() ? [['a', a]] : [['a', a], ['b', b]]).forEach(function(pick){
+      var el = row.appendChild(document.createElement('span')), x = pick[1], y = x === null ? undefined : to(x);
+      el.className = 'ops-pick';
+      el.appendChild(document.createElement('i')).textContent = pick[0];
+      el.appendChild(document.createElement('span')).textContent = '=';
+      var svg = el.appendChild(svgEl('svg', { width: 2 * c, height: 2 * c, viewBox: '0 0 ' + 2 * c + ' ' + 2 * c }));
+      if (y === undefined){
+        svg.setAttribute('aria-hidden', 'true');
+        svg.appendChild(svgEl('circle', { 'class': 'ops-pick-none', cx: c, cy: c, r: OPS_PICK_R - 1 }));
+        return;
+      }
+      var look = drawn.paint(x), attrs = { 'class': 'bead ' + look.cls, cx: c, cy: c, r: OPS_PICK_R };
+      if (look.style) attrs.style = look.style;
+      svg.setAttribute('role', 'img');
+      svg.setAttribute('aria-label', elText(X, y));
+      svg.appendChild(svgEl('circle', attrs));
+      svg.appendChild(labelOf(y, [c, c]));
+    });
+    out.push(row);
+  };
+  line(G, beadLabels(G, OPS_PICK_R), function(x){ return x; });
+  if (paired) asPane(function(){ line(pane, beadLabels(pane, OPS_PICK_R), phi); });
+  box.replaceChildren.apply(box, out);
+}
+// fn run with the pane's own element expression, identity as E and natural
+// exponent, as its query reports them, in place of this ring's.
+function asPane(fn){
+  var q = new URLSearchParams(isoPane.q || ''), was = [state.expr, state.idAsE, state.natExpOff];
+  state.expr = paneExpr();
+  state.idAsE = q.get('ide') === '1';
+  state.natExpOff = q.get('natexp') !== '1';
+  try { return fn(); } finally { state.expr = was[0]; state.idAsE = was[1]; state.natExpOff = was[2]; }
+}
 // The path scalarWalk draws, summed up in the Element operations window: the
 // beads it lands on from the identity to the result, and its steps and laps
 // counted. A stretch it goes through once is a sequence, [x, y, …], a cycle
@@ -20228,6 +20300,7 @@ function turnOpsLaps(){
 // one's, each named by its group. quiet (a redraw of the subgroups window)
 // fits the window again only when something was written anew.
 function syncOpsPath(G, quiet){
+  syncOpsPicks(G);
   var box = $('ops-path'), off = IS_PREVIEW || !ringDrawn(G), live = comboLive(G);
   var still = !off && (live ? combo.k === 0 : scalarMode() && state.combineK === 0 && !combineModeEl.classList.contains('is-out'));
   var P = kGroup(G), sw = off ? null : still ? { walk: [P.identity], per: 1 } : scalarWalk(G);
@@ -26217,6 +26290,7 @@ function syncCombineMode(){
   syncCombineKMod(drawn && drawn.G);
   // Before an a is picked, the path summary depends on k alone.
   if (drawn && !comboLive(drawn.G)) syncOpsPath(drawn.G);
+  else if (drawn) syncOpsPicks(drawn.G);
   syncOpsWin();
 }
 // The smaller k a large one combines like, or null: at or past the size of
