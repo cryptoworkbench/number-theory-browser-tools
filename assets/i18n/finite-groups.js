@@ -215,6 +215,7 @@
    button beside the settings window's own formula complexity slider, linked
    and unlinked), and fsetWinTitleGroup, fsetMenu, fsetTabMap,
    fsetCatSub and fsetCatScale (the headings of the Formulas tab's two categories), scaleForm, scaleFormOwn, scaleFormTip and scaleFormCurve (the second one's Notation setting),
+   fsetTabIso, isoMapIntro and isoMapLabel (the settings window's Isomorphism tab, choosing which isomorphism two locked rings are locked through),
    barSwapCols (its grid's swap of what the Size and Index columns hold), formulaGrip (the main area's drag grip beside each formula), logBaseFollow, logBaseFollowTip and logBaseFollowOff (the settings window's Follow expression slider button), flogMenu, flogTitle, flogShow, flogIntro, flogNoGen, flogWheel, flogFollowArrange, flogFollowArrangeTip and flogFollowArrangeOff (the Fixed logarithm window opened from the ring's right-click menu, its bottom-bar task, its sentence and its wheel switch), fsetDevViews, fsetViewStandard, fsetTabSliders, fsetShow and fsetHide (that window as one Formula
    settings window per group, the ring's and an open pane's, its right-click
    menu of developer views (its own, Sliders and Map),
@@ -1550,6 +1551,9 @@
       scaleFormCurve: 'The points of a curve have the general notation only',
       fsetTabWheel: 'Congruency wheel',
       fsetTabOptim: 'Optimization',
+      fsetTabIso: 'Isomorphism',
+      isoMapIntro: 'Where one generator goes settles the whole isomorphism. Send {g} to:',
+      isoMapLabel: 'Image of {g}',
       wheelEnable: 'Enable Congruency wheel:',
       wheelNameLabel: 'Preferred name for this feature:',
       wheelNameCongruency: 'Congruency wheel',
