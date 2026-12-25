@@ -3425,6 +3425,8 @@
      round ± button in small, lit as when pressed. */
   .fs-icon.is-sign{ display:grid; place-items:center; width:18px; min-width:18px; height:18px; margin:0 1px; box-sizing:border-box; font-family:inherit; font-size:.78rem; font-weight:600; border:1.5px solid var(--accent); border-radius:50%; background:color-mix(in srgb, var(--accent) 10%, var(--surface)); }
   .fs-icon.is-g{ font-family:var(--font-math); font-style:italic; font-size:1rem; }
+  /* E₊'s subscript in a bead's entry makes its row no taller. */
+  .ring-ctx-dh sub{ line-height:0; }
   /* Copy to clipboard: two sheets, the front one over the back one. */
   .fs-icon.is-copy{ display:grid; place-items:center; }
   .fs-icon.is-inv{ display:grid; place-items:center; }
@@ -14304,7 +14306,8 @@ function swapPaneGroup(a){
 // none while that is on Natural). A bead right-clicked has a section of its own
 // after Show, Selected bead 'x', holding what the bead offers: Diffie–Hellman
 // with it as g, focused first, then Set G equal to it (greyed, G is
-// already set to it, while it is G).
+// already set to it, while it is G), and for the identity Write the identity
+// as E.
 // The bases on offer, in order, leaving out the bead right-clicked (if any).
 function dhBases(G, bead){
   var bases = [];
@@ -14365,6 +14368,25 @@ function syncDhCtx(on, bead){
     if (drawn && drawn.G.els.indexOf(bead) !== -1){ panelGen = bead; pickGen(bead); }
   });
   ringCtxEl.insertBefore(set.item, head);
+  // The identity's bead (in hybrid mode 0's and 1's) written E, or as itself
+  // again: the No hover expression slider's E button.
+  var two = hybridOn(G) && G.n > 1;
+  if (bead === G.identity || (two && bead === 1)){
+    var idE = ctxItem('menuitemcheckbox', '');
+    idE.mark.textContent = 'E';
+    idE.mark.classList.add('is-g');
+    if (two) translateInto(idE.item.children[1], 'cyclicGroups.ctxBeadIdETwo', { add: identityE('+'), mul: identityE('×') });
+    else translateInto(idE.item.children[1], 'cyclicGroups.ctxBeadIdE', { e: identityE(G.pts ? 'EC' : G.mode === 'additive' ? '+' : '×') });
+    idE.item.setAttribute('aria-checked', state.idAsE ? 'true' : 'false');
+    idE.item.classList.add('ring-ctx-dh', 'is-tick-end');
+    idE.item.appendChild(svgEl('svg', { viewBox: '0 0 16 16', 'class': 'sub-ctx-tick', 'aria-hidden': 'true', focusable: 'false' })).appendChild(svgEl('path', { d: 'M3 8.5 6.5 12 13 4.5' }));
+    idE.item.addEventListener('pointerenter', function(){ setRingCopy(null); });
+    idE.item.addEventListener('click', function(){
+      setRingCtx(false);
+      toggleIdAsE();
+    });
+    ringCtxEl.insertBefore(idE.item, head);
+  }
   // Calculate Bezout identity: the search for gcd(bead, n) on the wheel
   // (askBezout), for a bead other than 0; in ℤ/nℤ under addition only.
   if (G.mode === 'additive' && !state.ec){
@@ -35839,15 +35861,16 @@ function setExprStop(i){
 }
 function toggleSigned(){ state.signed = !state.signed; render(); }
 function toggleSignedExp(){ state.signedExp = !state.signedExp; render(); }
+function toggleIdAsE(){ state.idAsE = !state.idAsE; render(); }
 function toggleEcMult(){ state.ecMult = !state.ecMult; render(); }
 function toggleEcName(){ state.ecName = ecByEquation() ? 'sub' : 'eq'; render(); }
 function toggleNatExp(){ state.natExpOff = !state.natExpOff; render(); }
 exprSignEl.addEventListener('click', toggleSigned);
 exprSignExpEl.addEventListener('click', toggleSignedExp);
-exprIdEEl.addEventListener('click', function(){ state.idAsE = !state.idAsE; render(); });
+exprIdEEl.addEventListener('click', toggleIdAsE);
 exprNatExpEl.addEventListener('click', toggleNatExp);
 exprHoverNatExpEl.addEventListener('click', function(){ if (state.revealOff){ toggleNatExp(); return; } state.revealNatExpOff = !state.revealNatExpOff; setRevealHot(null); render(); });
-exprHoverIdEEl.addEventListener('click', function(){ if (state.revealOff){ state.idAsE = !state.idAsE; render(); return; } state.revealIdAsE = !state.revealIdAsE; setRevealHot(null); render(); });
+exprHoverIdEEl.addEventListener('click', function(){ if (state.revealOff){ toggleIdAsE(); return; } state.revealIdAsE = !state.revealIdAsE; setRevealHot(null); render(); });
 exprHoverSignEl.addEventListener('click', function(){ if (state.revealOff){ toggleSigned(); return; } state.revealSigned = !state.revealSigned; setRevealHot(null); render(); });
 exprHoverSignExpEl.addEventListener('click', function(){ if (state.revealOff){ toggleSignedExp(); return; } state.revealSignedExp = !state.revealSignedExp; setRevealHot(null); render(); });
 exprTieEl.addEventListener('click', function(){

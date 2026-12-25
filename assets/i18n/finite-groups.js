@@ -279,7 +279,9 @@
    cardDivideWarnLockSame (Divide's warning when a group of the same
    operation with the divided cardinality would break the lock), swapHead (the
    ring menu's Swap section heading, {name} Swap with the group's name,
-   formerly swapIsoHead's Isomorphic swap)
+   formerly swapIsoHead's Isomorphic swap),
+   ctxBeadIdE and ctxBeadIdETwo (the identity's bead's entry in the ring menu,
+   {e} being E with its operation; in hybrid mode {add} and {mul}, E₊ and E×)
    ctxNamedFormulasHead ({name} formulas, the group's and the subgroup's
    headings in the subgroup row's menu, {name} written as the row writes it),
    ctxItemName, ctxItemCardinality, ctxItemOrder, ctxItemGens, ctxItemStructure, ctxItemSize,
@@ -1418,6 +1420,8 @@
       ctxBeadHead: "Selected bead '{bead}'",
       ctxBeadSetG: 'Set {g} equal to ⟨{bead}⟩',
       ctxBeadIsG: '{g} is already set to ⟨{bead}⟩',
+      ctxBeadIdE: 'Write the identity as {e}',
+      ctxBeadIdETwo: 'Write the identity as {add} and {mul}',
       ctxBeadExport: 'Export subgroup ⟨{bead}⟩',
       ctxBeadCopy: 'Copy',
       ctxBeadDownload: 'Download',
