@@ -216,7 +216,7 @@
    and unlinked), and fsetWinTitleGroup, fsetMenu, fsetTabMap,
    fsetCatSub and fsetCatScale (the headings of the Formulas tab's two categories), scaleForm, scaleFormOwn, scaleFormTip and scaleFormCurve (the second one's Notation setting),
    fsetTabIso, isoMapIntro and isoMapLabel (the settings window's Isomorphism tab, choosing which isomorphism two locked rings are locked through),
-   barSwapCols (its grid's swap of what the Size and Index columns hold), formulaGrip (the main area's drag grip beside each formula), logBaseFollow, logBaseFollowTip and logBaseFollowOff (the settings window's Follow expression slider button), flogMenu, flogTitle, flogShow, flogIntro, flogNoGen, flogWheel, flogFollowArrange, flogFollowArrangeTip and flogFollowArrangeOff (the Fixed logarithm window opened from the ring's right-click menu, its bottom-bar task, its sentence and its wheel switch), fsetDevViews, fsetViewStandard, fsetTabSliders, fsetShow and fsetHide (that window as one Formula
+   barSwapCols (its grid's swap of what the Size and Index columns hold), formulaGrip (the main area's drag grip beside each formula), logBaseFollow, logBaseFollowTip and logBaseFollowOff (the settings window's Follow expression slider button), flogMenu, flogTitle, flogShow, flogIntro, flogNoGen, flogWheel, flogFollowArrange, flogFollowArrangeTip and flogFollowArrangeOff (the Logarithm window opened from the ring's right-click menu, its bottom-bar task, its sentence and its wheel switch), fsetDevViews, fsetViewStandard, fsetTabSliders, fsetShow and fsetHide (that window as one Formula
    settings window per group, the ring's and an open pane's, its right-click
    menu of developer views (its own, Sliders and Map),
    and the menu items opening it from the ring, a formula and a row), fslTitleComplexity and
@@ -1678,12 +1678,12 @@
       logBaseFollow: 'Follow expression slider',
       logBaseFollowOff: 'Not every generator is a suitable base for this formula, so the base cannot follow the expression slider',
       logBaseFollowTip: 'Use the generator the expression slider is on as the base for the logarithm, following the slider as it moves',
-      flogMenu: 'Fixed logarithm',
+      flogMenu: 'Logarithm',
       flogKeys: 'Ctrl + l',
       exportKeys: 'Ctrl + Shift + e',
       exportPngKeys: 'Ctrl + Shift + d',
-      flogTitle: 'Fixed logarithm',
-      flogShow: 'Show the fixed logarithm',
+      flogTitle: 'Logarithm',
+      flogShow: 'Show the logarithm',
       flogIntro: 'The rightmost bead always shows its logarithm, to the base picked here:',
       flogNoGen: 'This group is not cyclic, so it has no generator to use as the base of a logarithm.',
       flogWheel: 'Scroll wheel: over these boxes, the wheel steps the base of the logarithm through the generators',
