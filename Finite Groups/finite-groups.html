@@ -17521,8 +17521,8 @@ window.addEventListener('keydown', function(e){
 /* ---------- Ring position mode ---------- */
 // Change position, in the ring's right-click menu, or Ctrl + P, turns on a
 // mode in which the ring's centre moves anywhere: dragged over the ring, or
-// with the arrow keys. Done in its bar, Esc, the menu item or Ctrl + P
-// again, turns it off. The height (ringLift, in the drawing's units, up
+// with the arrow keys. Done in its bar, Enter, Esc, the menu item or
+// Ctrl + P again, turns it off, the centre staying where it was moved. The height (ringLift, in the drawing's units, up
 // positive) and the shift (ringShift, right positive) move the view, so
 // they hold through every redraw.
 // The formulas under the ring have the same mode, from their own menu
@@ -17836,9 +17836,10 @@ function heardLift(d){
     else setRingPos(IS_ISOPANE ? -h : h, d.v);
   } finally { liftHeard = false; }
 }
-liftResetEl.addEventListener('click', function(){ setLiftAt(0, 0); });
-// Done turns the mode off, as Esc does where Esc is the browser's own (it
-// leaves full screen first).
+// Reset lets go of the focus, so Enter after it settles the place.
+liftResetEl.addEventListener('click', function(){ setLiftAt(0, 0); liftResetEl.blur(); });
+// Done turns the mode off, as Enter does, and as Esc does where Esc is the
+// browser's own (it leaves full screen first).
 $('lift-done').addEventListener('click', function(){ setLiftMode(false); });
 window.addEventListener('resize', function(){ fitCard(); syncLiftUi(); });
 // Registered before the window's other key handlers (the arrows' pick of
@@ -17846,6 +17847,15 @@ window.addEventListener('resize', function(){ fitCard(); syncLiftUi(); });
 window.addEventListener('keydown', function(e){
   if (liftMode && !e.ctrlKey && !e.metaKey && !e.altKey){
     if (e.key === 'Escape'){ e.preventDefault(); e.stopImmediatePropagation(); setLiftMode(false); return; }
+    // Enter settles it, wherever the focus was left (the modulus field, say),
+    // but on Reset it presses Reset. Held since the menu item it opened the
+    // mode from, it does nothing.
+    if (e.key === 'Enter' && e.target !== liftResetEl){
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (!e.repeat) setLiftMode(false);
+      return;
+    }
     var up = { ArrowUp: 1, ArrowDown: -1 }[e.key], across = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
     if (up || across){
       e.preventDefault();
