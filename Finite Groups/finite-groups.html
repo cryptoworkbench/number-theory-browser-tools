@@ -1979,6 +1979,14 @@
   .ops-pick > i{ font-style:italic; }
   .ops-pick > svg{ display:block; flex:none; }
   .ops-pick-none{ fill:none; stroke:var(--text-dim); stroke-width:1.3; stroke-dasharray:3 3; }
+  /* A bead pulled off the ring (see carryBead): the empty places light up
+     for it, the one it is over closed, and its own place on the ring fades. */
+  .ops-picks.is-awaiting .ops-pick-none{ stroke:var(--accent); }
+  .ops-pick.is-over .ops-pick-none{ stroke-width:2.4; stroke-dasharray:none; }
+  .ops-carried{ position:fixed; left:0; top:0; z-index:950; pointer-events:none; }
+  .ops-carried > svg{ position:absolute; display:block; overflow:visible; filter:drop-shadow(0 4px 6px var(--scrim)); transition:transform .12s; }
+  :is(.bead, .bead-label).is-carried{ opacity:.25; }
+  svg.ring-svg.is-carrying{ cursor:grabbing; }
   .ops-win .combine-mode{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 2px; }
   .ops-win .combine-mode-name{ display:none; }
   .ops-win .combine-stop{ order:1; }
@@ -15482,6 +15490,7 @@ if (IS_RINGWIN){
       if (IS_ISOPANE) openFlog();
       return;
     }
+    if (d.ringhost === 'beadplaces'){ if (IS_ISOPANE) hostPlaces = d.on === true; return; }
     if (d.ringhost === 'rootsprove'){
       if (drawn && Number.isInteger(d.k) && drawn.G.els.indexOf(d.el) !== -1) drawPower(d.el, d.k);
       return;
@@ -20517,6 +20526,12 @@ function runOpsStack(out, set, up, at){
 // other ring combines the images, its beads stand on a line of their own,
 // each line named by its group, as the paths are.
 var OPS_PICK_R = 17;
+function drawOpsBead(svg, x, label){
+  var look = drawn.paint(x), attrs = { 'class': 'bead ' + look.cls, cx: OPS_PICK_R + 1, cy: OPS_PICK_R + 1, r: OPS_PICK_R };
+  if (look.style) attrs.style = look.style;
+  svg.appendChild(svgEl('circle', attrs));
+  svg.appendChild(label);
+}
 function syncOpsPicks(G){
   var box = $('ops-picks');
   box.hidden = IS_PREVIEW || !ringDrawn(G);
@@ -20536,22 +20551,93 @@ function syncOpsPicks(G){
       el.appendChild(document.createElement('span')).textContent = '=';
       var svg = el.appendChild(svgEl('svg', { width: 2 * c, height: 2 * c, viewBox: '0 0 ' + 2 * c + ' ' + 2 * c }));
       if (y === undefined){
+        el.setAttribute('data-place', pick[0]);
         svg.setAttribute('aria-hidden', 'true');
         svg.appendChild(svgEl('circle', { 'class': 'ops-pick-none', cx: c, cy: c, r: OPS_PICK_R - 1 }));
         return;
       }
-      var look = drawn.paint(x), attrs = { 'class': 'bead ' + look.cls, cx: c, cy: c, r: OPS_PICK_R };
-      if (look.style) attrs.style = look.style;
       svg.setAttribute('role', 'img');
       svg.setAttribute('aria-label', elText(X, y));
-      svg.appendChild(svgEl('circle', attrs));
-      svg.appendChild(labelOf(y, [c, c]));
+      drawOpsBead(svg, x, labelOf(y, [c, c]));
     });
     out.push(row);
   };
   line(G, beadLabels(G, OPS_PICK_R), function(x){ return x; });
   if (paired) asPane(function(){ line(pane, beadLabels(pane, OPS_PICK_R), phi); });
   box.replaceChildren.apply(box, out);
+}
+// A bead pulled off the ring (see pullOff) comes along with the pointer, and
+// let go over an empty a or b in the Element operations window it is picked
+// for it; let go anywhere else it goes back to its place. Points are in the
+// page's px. A linked pane, whose picks this window shows too, says where
+// its bead is (tellCarried), and it is carried here.
+var carried = null; // { x, el, svg, r, place }
+var carriedTop = null; // what this ring was kept on as the pane's bead was pressed
+var CARRY_PULL = 40;
+function opsPlaces(){ return IS_MOBILE || IS_PREVIEW || !opsWinEl || opsWinEl.hidden ? [] : Array.from($('ops-picks').querySelectorAll('[data-place]')); }
+function opsPlaceAt(x, y){
+  var over = document.elementFromPoint(x * PAGE_ZOOM, y * PAGE_ZOOM);
+  return over && opsWinEl.contains(over) && opsPlaces().find(function(el){
+    var b = boxOf(el);
+    return x >= b.left - 8 && x <= b.right + 8 && y >= b.top - 6 && y <= b.bottom + 6;
+  }) || null;
+}
+function carryBead(x, at, r, ofPane){
+  if (!carried){
+    var c = OPS_PICK_R + 1, el = document.createElement('div');
+    var svg = el.appendChild(svgEl('svg', { width: 2 * c, height: 2 * c, viewBox: '0 0 ' + 2 * c + ' ' + 2 * c, 'aria-hidden': 'true' }));
+    el.className = 'ops-carried';
+    svg.style.left = svg.style.top = -c + 'px';
+    if (ofPane) asPane(function(){ var H = isoPaneGroup(); drawOpsBead(svg, x, beadLabels(H, OPS_PICK_R)(isoImage(drawn.G)(x), [c, c])); });
+    else drawOpsBead(svg, x, beadLabels(drawn.G, OPS_PICK_R)(x, [c, c]));
+    (document.fullscreenElement || document.body).appendChild(el);
+    carried = { x: x, el: el, svg: svg, r: r, place: null };
+  }
+  var place = opsPlaceAt(at[0], at[1]);
+  if (carried.place && carried.place !== place) carried.place.classList.remove('is-over');
+  if (place) place.classList.add('is-over');
+  carried.place = place;
+  $('ops-picks').classList.add('is-awaiting');
+  carried.el.style.transform = 'translate(' + num(at[0]) + 'px,' + num(at[1]) + 'px)';
+  // As large as on the ring, and over a place as large as that.
+  carried.svg.style.transform = 'scale(' + num(place ? 1 : carried.r / OPS_PICK_R) + ')';
+}
+// Let go: home is where its place on the ring is, drop false if it was called off.
+function dropCarried(home, drop){
+  if (!carried) return;
+  var was = carried, which = drop && was.place && was.place.isConnected && was.place.getAttribute('data-place');
+  carried = null;
+  $('ops-picks').classList.remove('is-awaiting');
+  if (was.place) was.place.classList.remove('is-over');
+  if (which){
+    was.el.remove();
+    pickFor(which, was.x);
+    return;
+  }
+  if (!home || !was.el.animate || (reducedMotion && reducedMotion.matches)){ was.el.remove(); return; }
+  var back = was.el.animate([{ transform: was.el.style.transform }, { transform: 'translate(' + num(home[0]) + 'px,' + num(home[1]) + 'px)' }], { duration: 220, easing: 'ease-in-out', fill: 'forwards' });
+  back.onfinish = back.oncancel = function(){ was.el.remove(); };
+}
+// x picked for the a or the b that is still empty, b before a too.
+function pickFor(which, x){
+  if (!drawn || drawn.G.els.indexOf(x) === -1) return;
+  finishSpin();
+  if (which === 'a' || comboLive(drawn.G)){ combineTap(x); return; }
+  combo = { a: null, b: x, k: null, key: comboKey(drawn.G) };
+  comboPicked();
+}
+// The pane's bead, in the pane's px: { i its exponent, x, y, r, w the pane's
+// width, end 'drop' or 'stop' once let go, home }.
+function takeCarried(d){
+  if (![d.i, d.x, d.y, d.r, d.w].every(Number.isFinite) || !(d.w > 0) || !drawn || !isoOrder()) return;
+  var x = isoPowers()[d.i], f = boxOf(isoPaneFrame), k = f.width / d.w;
+  if (x === undefined) return;
+  var here = function(p){ return [f.left + p[0] * k, f.top + p[1] * k]; };
+  if (!carried && (d.end || !opsPlaces().length)) return;
+  // Following the pane, this ring let go of its top too.
+  if (!carried && carriedTop){ topAgain(carriedTop); carriedTop = null; }
+  carryBead(x, here([d.x, d.y]), d.r * k, true);
+  if (d.end) dropCarried(Array.isArray(d.home) && d.home.every(Number.isFinite) ? here(d.home) : null, d.end === 'drop');
 }
 // fn run with the pane's own element expression, identity as E and natural
 // exponent, as its query reports them, in place of this ring's.
@@ -27280,6 +27366,62 @@ function stepComboK(by){ setCombineK(state.combineK + by); }
 // eases on to the nearest bead and lands there like a button turn. Turning
 // clockwise brings the bead before the top one up, so rot goes down.
 var turning = null; // { id, last, swept } while a drag is on
+// While the Element operations window has an empty a or b, a bead dragged
+// along the ring turns it as ever, but pulled off it, CARRY_PULL away from
+// where the beads lie, it comes loose: the ring goes back to how it stood
+// at the press, and the bead goes along with the pointer (see carryBead).
+var pulled = null; // { id, x, r, away } while one is loose
+// In a linked pane, whether the holder's window has such a place: asked as
+// the pointer comes over a bead, and at each press on one.
+var hostPlaces = false;
+function askPlaces(press){
+  if (!IS_ISOPANE) return;
+  if (opsWinEl.hidden && isoOrder()) tellHost({ isopane: 'beadask', press: press === true });
+  else hostPlaces = false;
+}
+ringSvgEl.addEventListener('pointerover', function(e){ if (!turning && !pulled && e.target.closest('.bead')) askPlaces(); });
+function ringDist(e){
+  var ctm = ringSvgEl.getScreenCTM(), box = ringBox();
+  if (!ctm) return null;
+  var c = new DOMPoint(box.cx, box.cy).matrixTransform(ctm);
+  return Math.hypot(e.clientX - c.x, e.clientY - c.y) / PAGE_ZOOM;
+}
+function beadSpot(x){
+  var bead = ringSvgEl.querySelector('.bead[data-el="' + x + '"]'), b = bead && boxOf(bead);
+  return b && [b.left + b.width / 2, b.top + b.height / 2, b.width / 2];
+}
+// The end the ring was kept on at the press, if the turn let go of it,
+// holds again.
+function topAgain(was){
+  if (state.top !== was[0]){
+    state.top = was[0];
+    syncKeepTop();
+    if (drawn) mirrorToUrl(drawn.G);
+  }
+  topHeld = was[1];
+  topRefused = was[2];
+}
+function pullOff(e){
+  var t = turning, spot = beadSpot(t.pick);
+  if (!spot || !(opsPlaces().length || hostPlaces)) return false;
+  turning = null;
+  ringSvgEl.classList.remove('is-turning');
+  ringSvgEl.classList.add('is-carrying');
+  topAgain(t.top);
+  landTurn(t.swept, t.from);
+  pulled = { id: e.pointerId, x: t.pick, r: spot[2], away: !opsPlaces().length };
+  movePulled(e, null);
+  return true;
+}
+function movePulled(e, end){
+  var p = pulled, at = [ptX(e), ptY(e)], home = end ? beadSpot(p.x) : null;
+  // A redraw of the ring draws its place anew.
+  ringSvgEl.querySelectorAll('.is-carried').forEach(function(el){ el.classList.remove('is-carried'); });
+  if (!end) ringSvgEl.querySelectorAll(':is(.bead, .bead-label)[data-el="' + p.x + '"]').forEach(function(el){ el.classList.add('is-carried'); });
+  if (p.away) tellHost({ isopane: 'beadcarry', i: isoPowers().indexOf(p.x), x: at[0], y: at[1], r: p.r, w: window.innerWidth / PAGE_ZOOM, end: end, home: home && home.slice(0, 2) });
+  else if (end) dropCarried(home, end === 'drop');
+  else carryBead(p.x, at, p.r, false);
+}
 ringSvgEl.addEventListener('pointerdown', function(e){
   if (e.button !== 0 || !drawn) return;
   // A press on the notes or the combination's lines selects their text,
@@ -27307,16 +27449,20 @@ ringSvgEl.addEventListener('pointerdown', function(e){
     });
   }
   if (nearBead) bead = nearBead;
-  turning = { id: e.pointerId, last: a, swept: autoAngle, x: ptX(e), y: ptY(e), moved: false, pick: bead ? +bead.getAttribute('data-el') : null };
+  turning = { id: e.pointerId, last: a, swept: autoAngle, x: ptX(e), y: ptY(e), moved: false, pick: bead ? +bead.getAttribute('data-el') : null, from: autoAngle, dist: ringDist(e), top: [state.top, topHeld, topRefused] };
+  if (bead) askPlaces(true);
   autoAngle = 0;
   ringSvgEl.setPointerCapture(e.pointerId);
   ringSvgEl.classList.add('is-turning');
   e.preventDefault();
 });
 ringSvgEl.addEventListener('pointermove', function(e){
-  if (!turning || e.pointerId !== turning.id || turning.refused) return;
+  if (pulled && e.pointerId === pulled.id){ movePulled(e, null); return; }
+  if (!turning || e.pointerId !== turning.id) return;
   if (!turning.moved && Math.hypot(ptX(e) - turning.x, ptY(e) - turning.y) < 5) return;
   turning.moved = true;
+  if (turning.pick !== null && turning.dist !== null && Math.abs(ringDist(e) - turning.dist) > CARRY_PULL && pullOff(e)) return;
+  if (turning.refused) return;
   var a = pointerAngle(e);
   if (a === null) return;
   var d = a - turning.last;
@@ -27328,6 +27474,12 @@ ringSvgEl.addEventListener('pointermove', function(e){
   spinAngle(turning.swept);
 });
 function endTurn(e){
+  if (pulled && e.pointerId === pulled.id){
+    ringSvgEl.classList.remove('is-carrying');
+    movePulled(e, e.type === 'pointerup' ? 'drop' : 'stop');
+    pulled = null;
+    return;
+  }
   if (!turning || e.pointerId !== turning.id) return;
   var swept = turning.swept;
   var tap = !turning.moved && e.type === 'pointerup';
@@ -27340,11 +27492,16 @@ function endTurn(e){
   if (cell) wheelCellTap(cell.x, cell.j);
   var picked = tap && !cell && elementTap(pick);
   if (tap && !picked) beadDoubleTap(pick);
-  var steps = -dirSign() * Math.round(swept / (360 / drawn.G.order));
+  landTurn(swept, swept, picked);
+}
+// The ring, let go at the angle swept, lands on the bead nearest the angle to.
+function landTurn(swept, to, picked){
+  var steps = -dirSign() * Math.round(to / (360 / drawn.G.order));
   // A linked pane stays where it was let go, and the ring holding it settles both.
   if (IS_ISOPANE && isoOrder() && isoTurnsTogether()){
     isoFollowing = true;
-    autoAngle = swept + dirSign() * steps * 360 / drawn.G.order;
+    autoAngle = to + dirSign() * steps * 360 / drawn.G.order;
+    if (to !== swept) spinAngle(to);
     if (!setRotChanged(state.rot + steps)) spinAngle(autoAngle);
     isoFollowing = false;
     isoTell({ iso: 'settle' });
@@ -33181,6 +33338,11 @@ window.addEventListener('message', function(e){
   } else if (d.isopane === 'flogmin'){
     isoPaneFlogMin = d.min === true;
     syncBarFormulas();
+  } else if (d.isopane === 'beadask'){
+    if (d.press) carriedTop = [state.top, topHeld, topRefused];
+    tellPane({ ringhost: 'beadplaces', on: opsPlaces().length > 0 });
+  } else if (d.isopane === 'beadcarry'){
+    takeCarried(d);
   } else if (d.isopane === 'rootsprove'){
     takeRootProof(d);
   } else if (d.isopane === 'rootsmin'){
