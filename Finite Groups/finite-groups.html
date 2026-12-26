@@ -1979,6 +1979,10 @@
   .ops-pick > i{ font-style:italic; }
   .ops-pick > svg{ display:block; flex:none; }
   .ops-pick-none{ fill:none; stroke:var(--text-dim); stroke-width:1.3; stroke-dasharray:3 3; }
+  /* Between them the button that swaps them, on either ring's line. */
+  .ops-swap{ align-self:center; width:26px; height:24px; min-width:0; margin:0 -5px; padding:0; }
+  .ops-swap > svg{ display:block; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; }
+  .ops-swap:disabled{ opacity:.45; color:var(--text-dim); border-color:var(--panel-border); cursor:default; }
   /* A bead pulled off the ring (see carryBead): the empty places light up
      for it, the one it is over closed, and its own place on the ring fades. */
   .ops-picks.is-awaiting .ops-pick-none{ stroke:var(--accent); }
@@ -20526,6 +20530,27 @@ function runOpsStack(out, set, up, at){
 // other ring combines the images, its beads stand on a line of their own,
 // each line named by its group, as the paths are.
 var OPS_PICK_R = 17;
+// Between a and b: a click makes a b and b a, one picked alone moving to the
+// other's place; on the other ring's line too, whose picks are the images of
+// these. The same two buttons for all redraws, so they keep their focus.
+var opsPicksDrew = null, opsSwapEls = [0, 1].map(function(){
+  var btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'letter-btn ops-swap';
+  btn.appendChild(svgEl('svg', { viewBox: '0 0 16 16', width: 16, height: 16, 'aria-hidden': 'true', focusable: 'false' }))
+    .appendChild(svgEl('path', { d: 'M2.5 5H13.5M10.8 2.3 13.5 5 10.8 7.7M13.5 11H2.5M5.2 8.3 2.5 11 5.2 13.7' }));
+  btn.addEventListener('click', swapPicks);
+  return btn;
+});
+function swapPicks(){
+  if (!drawn || scalarMode()) return;
+  var G = drawn.G, a = comboLive(G) ? combo.a : null;
+  var b = (a !== null || comboBOnly(G)) && combo.k === null && G.els.indexOf(combo.b) !== -1 ? combo.b : null;
+  if (a === null && b === null) return;
+  finishSpin();
+  combo = { a: b, b: a, k: null, key: comboKey(G) };
+  comboPicked();
+}
 function drawOpsBead(svg, x, label){
   var look = drawn.paint(x), attrs = { 'class': 'bead ' + look.cls, cx: OPS_PICK_R + 1, cy: OPS_PICK_R + 1, r: OPS_PICK_R };
   if (look.style) attrs.style = look.style;
@@ -20538,13 +20563,16 @@ function syncOpsPicks(G){
   if (box.hidden) return;
   var a = comboLive(G) ? combo.a : null;
   var b = (a !== null || comboBOnly(G)) && combo.k === null && G.els.indexOf(combo.b) !== -1 ? combo.b : null;
-  var pane = !IS_ISOPANE && a !== null && pathShared() ? isoPaneGroup() : null, phi = pane ? isoImage(G) : null;
-  var paired = !!pane && phi(a) !== undefined, out = [], c = OPS_PICK_R + 1;
+  // b picked alone is told to the other ring as a is (tellCombine).
+  var shared = a !== null ? pathShared() : b !== null && twoRings() && !!isoOrder() && !timesOn(G);
+  var pane = !IS_ISOPANE && shared ? isoPaneGroup() : null, phi = pane ? isoImage(G) : null;
+  var paired = !!pane && phi(a !== null ? a : b) !== undefined, out = [], c = OPS_PICK_R + 1;
   var line = function(X, labelOf, to){
     if (paired) out.push(Object.assign(document.createElement('p'), { textContent: X.label }));
     var row = document.createElement('div');
     row.className = 'ops-picks-row';
     (scalarMode() ? [['a', a]] : [['a', a], ['b', b]]).forEach(function(pick){
+      if (pick[0] === 'b') row.appendChild(document.createElement('span')).className = 'ops-swap';
       var el = row.appendChild(document.createElement('span')), x = pick[1], y = x === null ? undefined : to(x);
       el.className = 'ops-pick';
       el.appendChild(document.createElement('i')).textContent = pick[0];
@@ -20562,9 +20590,23 @@ function syncOpsPicks(G){
     });
     out.push(row);
   };
+  var focused = opsSwapEls.indexOf(document.activeElement);
+  opsSwapEls.forEach(function(btn){
+    btn.disabled = a === null && b === null;
+    btn.title = translate('cyclicGroups.opsSwap');
+    btn.setAttribute('aria-label', btn.title);
+  });
   line(G, beadLabels(G, OPS_PICK_R), function(x){ return x; });
   if (paired) asPane(function(){ line(pane, beadLabels(pane, OPS_PICK_R), phi); });
+  // Drawn anew only when something in it changed: the ring's own redraws
+  // would take the buttons from under a click on them.
+  var drew = out.map(function(el){ return el.outerHTML; }).join('');
+  if (drew === opsPicksDrew) return;
+  opsPicksDrew = drew;
   box.replaceChildren.apply(box, out);
+  box.querySelectorAll('.ops-swap').forEach(function(room, i){ room.replaceWith(opsSwapEls[i]); });
+  // Where the other ring's line is gone, its button is too.
+  if (focused !== -1) (opsSwapEls[focused].isConnected ? opsSwapEls[focused] : opsSwapEls[0]).focus({ preventScroll: true });
 }
 // A bead pulled off the ring (see pullOff) comes along with the pointer, and
 // let go over an empty a or b in the Element operations window it is picked

@@ -40,7 +40,8 @@
    and introKeys (the right-click menu's entry bringing it back, and its
    shortcut), introAgain (the only ring's × doing the same), clockFull and
    clockFullExit (the corner clock's tooltip, a click on it going into full
-   screen or back out of it), introQrLabel
+   screen or back out of it), opsSwap (the button between a and b in the
+   Element operations window), introQrLabel
    and introQrCaption (the QR code of the page's own address beside the
    intro), and
    nightOnly (the site header's theme switch, which cannot be flipped on
@@ -983,6 +984,7 @@
       combineModePower: 'Combine \'{a}\' with itself {k} times, using multiplication.\n\nWhen \'{a}\' is an element of {group}, then this is called "scaling the element \'{a}\' within {group}".',
       opsWinShow: 'Show the Element operations window',
       opsPathHead: 'Path summary',
+      opsSwap: 'Swap a and b',
       opsPathSteps: { one: '{count} step', other: '{count} steps' },
       opsPathLaps: '{k} steps: {laps} × the full lap of {lap}',
       opsPathLapsMore: '{k} steps: {laps} × the full lap of {lap}, then {more} more',
