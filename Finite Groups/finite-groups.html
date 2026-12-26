@@ -242,7 +242,7 @@
      which fades, and only then are they let go. The rows are covered so a
      click reaches neither the field nor the switch. */
   .group-controls > li{ position:relative; }
-  .group-controls.is-locked > li:not(.fs-row-label) > :not(.group-lock, .op-tri, .op-id, .ring-wheel-btns), .group-controls.is-locked .op-tri > :not(.op-tri-shape), .group-controls.is-locked .op-tri-shape > :not(.group-lock){ opacity:.45; }
+  .group-controls.is-locked > li:not(.fs-row-label) > :not(.group-lock, .op-tri, .units-switch, .op-id, .ring-wheel-btns), .group-controls.is-locked .units-switch > .gen-switch-track, .group-controls.is-locked .op-tri > :not(.op-tri-shape), .group-controls.is-locked .op-tri-shape > :not(.group-lock){ opacity:.45; }
   /* Under the padlock the modulus' number, its box with it, fades with
      the rest and lights up to the text's full colour under the pointer. */
   .group-controls.is-locked > li:not(.fs-row-label) > .n-spin{ transition:opacity .15s; }
@@ -474,9 +474,14 @@
   /* Off (at × and on a curve) it is not shown but keeps its room, so E
      stays put as the operation changes. */
   .units-switch.is-off{ visibility:hidden; pointer-events:none; }
-  /* Locked to the other ring, hybrid mode cannot be turned on. */
-  .units-switch[aria-disabled="true"]{ opacity:.4; cursor:not-allowed; }
-  .units-switch[aria-disabled="true"]:hover .gen-switch-track{ border-color:var(--panel-border); }
+  /* Locked to the other ring, hybrid mode cannot be turned on: the switch
+     wears a padlock of its own, fades and lights up under the pointer as the
+     modulus does, and a double-click on it opens the padlocks as well. */
+  .units-switch{ position:relative; }
+  .group-controls .units-switch > .group-lock, .fs-win-body.is-ring .group-controls .units-switch > .group-lock{ top:-4px; right:-9px; width:16px; height:16px; }
+  .units-switch > .group-lock svg{ width:11px; height:11px; }
+  .group-controls.is-locked .units-switch > .gen-switch-track{ transition:opacity .15s; }
+  .group-controls.is-locked .units-switch:hover > .gen-switch-track{ opacity:1; border-color:var(--panel-border); }
   .op-tri-unit{ display:none; position:absolute; left:25px; top:22px; box-sizing:border-box; width:7px; height:7px; margin:-3.5px 0 0 -3.5px; border:1.5px solid var(--role-warn); border-radius:50%; pointer-events:none; }
   .op-tri.is-units .op-tri-unit{ display:block; }
   /* A unit of ℤ/nℤ, a member of the multiplicative group: a red halo round
@@ -34954,13 +34959,15 @@ function syncOpTri(){
   unitsSwitchEl.disabled = unitsOff;
   unitsSwitchEl.setAttribute('aria-hidden', unitsOff ? 'true' : 'false');
   unitsSwitchEl.setAttribute('aria-checked', state.unitHalos ? 'true' : 'false');
+  // Locked, its tooltip is the other locked parameters'; its name says why.
   var barred = relLocked(), unitsKey = barred ? 'cyclicGroups.unitsSwitchLocked' : 'cyclicGroups.unitsSwitch';
+  var unitsTip = barred ? 'cyclicGroups.groupLockTitle' : 'cyclicGroups.unitsSwitch';
   if (barred) unitsSwitchEl.setAttribute('aria-disabled', 'true'); else unitsSwitchEl.removeAttribute('aria-disabled');
-  if (unitsSwitchEl.getAttribute('data-i18n-title') !== unitsKey){
-    unitsSwitchEl.setAttribute('data-i18n-title', unitsKey);
+  if (unitsSwitchEl.getAttribute('data-i18n-aria-label') !== unitsKey){
+    unitsSwitchEl.setAttribute('data-i18n-title', unitsTip);
     unitsSwitchEl.setAttribute('data-i18n-aria-label', unitsKey);
-    unitsSwitchEl.title = translate(unitsKey);
-    unitsSwitchEl.setAttribute('aria-label', unitsSwitchEl.title);
+    unitsSwitchEl.title = translate(unitsTip);
+    unitsSwitchEl.setAttribute('aria-label', translate(unitsKey));
   }
   opTriEl.classList.toggle('is-units', k === 'additive' && state.unitHalos);
   document.documentElement.classList.toggle('is-unit-halos', k === 'additive' && state.unitHalos);
@@ -35798,6 +35805,14 @@ var groupLockIcons = Array.prototype.map.call(groupControlsEl.querySelectorAll('
   (li.querySelector('.op-tri-shape') || li).appendChild(icon);
   return icon;
 });
+// The hybrid mode switch, on the operation's row, wears one of its own.
+(function(){
+  var icon = document.createElement('span');
+  icon.className = 'group-lock';
+  icon.setAttribute('aria-hidden', 'true');
+  unitsSwitchEl.appendChild(icon);
+  groupLockIcons.push(icon);
+})();
 function drawGroupLocks(){
   groupLockIcons.forEach(function(icon){ icon.replaceChildren(drawLockIcon()); });
 }
@@ -36147,9 +36162,10 @@ groupControlsEl.addEventListener('click', function(e){
   if (!groupControlsEl.classList.contains('is-locked')) return;
   var li = e.target.closest('#group-controls > li');
   if (!li || li.classList.contains('fs-row-label')) return;
-  // On the operation's row only the pyramid is locked.
-  if (li.classList.contains('op-toggle-row') && !e.target.closest('.op-tri')) return;
-  var icon = li.querySelector('.group-lock');
+  // On the operation's row only the pyramid and the hybrid mode switch are
+  // locked, each under its own padlock.
+  var at = li.classList.contains('op-toggle-row') ? e.target.closest('.op-tri, .units-switch') : li;
+  var icon = at && at.querySelector('.group-lock');
   if (!icon) return;
   if (padFlashing(icon)) openGroupLock(false);
   else flashPad(icon);
