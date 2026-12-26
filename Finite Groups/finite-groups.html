@@ -4005,9 +4005,13 @@
   :root.is-isopane .ring-corner > *{ display:none; }
   .zoom-wrap{ flex:none; display:flex; align-items:center; gap:6px; }
   /* Last in the corner, the time of day, on a 12- or a 24-hour clock (the
-     settings window's Look and feel picks which, or none, state.clock). */
-  .ring-clock{ flex:none; align-self:center; padding:0 4px 0 2px; font-size:.8rem; line-height:24px; color:var(--text-dim); font-variant-numeric:tabular-nums; white-space:nowrap; }
+     settings window's Look and feel picks which, or none, state.clock): a
+     button into full screen and back out of it. */
+  .ring-clock{ flex:none; align-self:center; padding:0 4px 0 2px; border:0; border-radius:6px; background:none; cursor:pointer; transition:color var(--ease-ctl); font:inherit; font-size:.8rem; line-height:24px; color:var(--text-dim); font-variant-numeric:tabular-nums; white-space:nowrap; }
   .ring-clock[hidden]{ display:none; }
+  .ring-clock:hover:not(:disabled){ color:var(--text); }
+  .ring-clock:disabled{ cursor:default; }
+  .ring-clock:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; }
   /* Beside a pane whose ring turns with this one, the one zoom pill in the
      window's corner zooms both rings. While they turn apart each ring has
      its own, at its drawing's bottom right (placeZoom): this ring's leaves
@@ -4916,7 +4920,7 @@
         <button type="button" class="fs-win-btn key-corner" id="zoom-wheel" aria-pressed="false" title="Zoom with the scroll wheel" aria-label="Zoom with the scroll wheel" data-i18n-title="cyclicGroups.zoomWheel" data-i18n-aria-label="cyclicGroups.zoomWheel"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><rect x="3" y="1.2" width="6" height="9.6" rx="3"/><line x1="6" y1="3" x2="6" y2="5"/></svg></button>
         <button type="button" class="fs-win-btn key-corner" id="zoom-fit" aria-pressed="false" title="Keep every arrow in sight" aria-label="Keep every arrow in sight" data-i18n-title="cyclicGroups.zoomFit" data-i18n-aria-label="cyclicGroups.zoomFit"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M1.2 3.6V1.2H3.6M8.4 1.2H10.8V3.6M10.8 8.4V10.8H8.4M3.6 10.8H1.2V8.4"/><circle cx="6" cy="6" r="2.4"/></svg></button>
         </div>
-        <time class="ring-clock" id="ring-clock"></time>
+        <button type="button" class="ring-clock" id="ring-clock-btn" title="Click to fullscreen" data-i18n-title="cyclicGroups.clockFull"><time id="ring-clock"></time></button>
       </div>
 
       <section class="panel" id="export-panel">
@@ -9327,12 +9331,40 @@ function syncHeadSwitches(){
 
 /* ---------- full screen ---------- */
 
-// The diagram goes full screen from the intro's Begin in fullscreen, and
-// leaves it with the last ring's close button (see openIntro).
+// The diagram goes full screen from the intro's Begin in fullscreen and from
+// the clock in the corner, and leaves it with the last ring's close button
+// (see openIntro) and the clock again.
 function fullscreenEl(){ return document.fullscreenElement || document.webkitFullscreenElement || null; }
+function canFullscreen(){ return !!(diagramFrameEl.requestFullscreen || diagramFrameEl.webkitRequestFullscreen) && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled); }
+function enterFullscreen(){
+  if (fullscreenEl() || !canFullscreen()) return;
+  try {
+    var p = (diagramFrameEl.requestFullscreen || diagramFrameEl.webkitRequestFullscreen).call(diagramFrameEl);
+    if (p && p.catch) p.catch(function(){ /* refused: the ring fills the window instead */ });
+  } catch (e) { /* refused: the ring fills the window instead */ }
+}
+function leaveFullscreen(){
+  if (!fullscreenEl()) return;
+  try {
+    var p = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    if (p && p.catch) p.catch(function(){ /* already out of full screen */ });
+  } catch (e) { /* already out of full screen */ }
+}
+// The clock's tooltip says what a click on it does now.
+var clockBtnEl = $('ring-clock-btn');
+function syncClockTip(){
+  var key = fullscreenEl() ? 'cyclicGroups.clockFullExit' : 'cyclicGroups.clockFull';
+  clockBtnEl.disabled = !canFullscreen();
+  if (clockBtnEl.disabled){ clockBtnEl.removeAttribute('data-i18n-title'); clockBtnEl.removeAttribute('title'); return; }
+  clockBtnEl.setAttribute('data-i18n-title', key);
+  clockBtnEl.title = translate(key);
+}
+clockBtnEl.addEventListener('click', function(){ if (fullscreenEl()) leaveFullscreen(); else enterFullscreen(); });
+syncClockTip();
 // Whether the ring's body fills the diagram: always on the page, and in full screen.
 function desktopOn(){ return IS_DESKTOP || fullscreenEl() === diagramFrameEl; }
 function onFullscreenChange(){
+  syncClockTip();
   syncPanes();
   syncHeadSwitches();
   if (drawn && !IS_PREVIEW) drawMath(drawn.G, lastSubs);
@@ -9402,13 +9434,7 @@ function closeIntro(full){
   toolOpen = true;
   document.documentElement.classList.remove('is-intro');
   placeIntro();
-  var go = full && !fullscreenEl() && (diagramFrameEl.requestFullscreen || diagramFrameEl.webkitRequestFullscreen);
-  if (go && (document.fullscreenEnabled || document.webkitFullscreenEnabled)){
-    try {
-      var p = go.call(diagramFrameEl);
-      if (p && p.catch) p.catch(function(){ /* refused: the ring fills the window instead */ });
-    } catch (e) { /* refused: the ring fills the window instead */ }
-  }
+  if (full) enterFullscreen();
   // The focus goes back to where it was, the first time into the ring's
   // controls.
   var to = introReturn && introReturn.isConnected ? introReturn : ringBody && Array.prototype.filter.call(ringBody.querySelectorAll('input, select, button, [tabindex]:not([tabindex="-1"])'), function(el){
@@ -9436,12 +9462,7 @@ window.addEventListener('keydown', function(e){
 });
 // The last ring's close button: full screen ends and the intro shows again.
 ringExitEl.addEventListener('click', function(){
-  if (fullscreenEl()){
-    try {
-      var p = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-      if (p && p.catch) p.catch(function(){ /* already out of full screen */ });
-    } catch (e) { /* already out of full screen */ }
-  }
+  leaveFullscreen();
   openIntro();
 });
 
@@ -12360,8 +12381,8 @@ var clockEl = $('ring-clock'), clockTimer = null;
 function syncClock(){
   clearTimeout(clockTimer);
   clockTimer = null;
-  clockEl.hidden = state.clock === 'off';
-  if (clockEl.hidden) return;
+  clockBtnEl.hidden = state.clock === 'off';
+  if (clockBtnEl.hidden) return;
   var now = new Date(), two = function(v){ return String(v).padStart(2, '0'); };
   var h = now.getHours(), min = two(now.getMinutes()), hm = two(h) + ':' + min;
   clockEl.textContent = state.clock === '12' ? translate(h < 12 ? 'cyclicGroups.clockAm' : 'cyclicGroups.clockPm', { time: (h % 12 || 12) + ':' + min }) : hm;

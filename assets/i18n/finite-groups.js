@@ -38,7 +38,9 @@
    introBeginFull (the intro lying over the tool on every visit: what the tool
    does, why it is a full-screen application, and its two buttons), introItem
    and introKeys (the right-click menu's entry bringing it back, and its
-   shortcut), introAgain (the only ring's × doing the same), introQrLabel
+   shortcut), introAgain (the only ring's × doing the same), clockFull and
+   clockFullExit (the corner clock's tooltip, a click on it going into full
+   screen or back out of it), introQrLabel
    and introQrCaption (the QR code of the page's own address beside the
    intro), and
    nightOnly (the site header's theme switch, which cannot be flipped on
@@ -1625,6 +1627,8 @@
       lookClock24: 'Yes 24 hour format',
       clockAm: '{time} AM',
       clockPm: '{time} PM',
+      clockFull: 'Click to fullscreen',
+      clockFullExit: 'Click to exit fullscreen',
       lookCentreShow: 'Show % in the centre',
       lookHopShow: 'Show hop numbers for aᵏ, ∑, and ∏',
       lookCentreMod: 'Keep the mention of % in the centre upright?',
