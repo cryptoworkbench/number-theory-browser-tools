@@ -1986,7 +1986,8 @@
   .ops-win.is-tall-set > .ops-path{ flex:1 1 0; min-height:0; }
   .ops-win > .ops-path-head{ margin:12px 0 4px; }
   .ops-path-head[hidden]{ display:none; }
-  .ops-path{ overflow:hidden auto; overscroll-behavior:contain; font-size:.84rem; line-height:1.45; color:var(--text-dim); }
+  .ops-path{ overflow:hidden auto; overscroll-behavior:contain; }
+  .ops-path, .ops-stack{ font-size:.84rem; line-height:1.45; color:var(--text-dim); }
   .ops-path[hidden], .ops-path [hidden]{ display:none; }
   .ops-path > p{ margin:0; }
   .ops-path-group{ font-size:.78rem; }
@@ -2017,6 +2018,24 @@
   /* A cycle, summed up or written out: a click turns it into the other. */
   .ops-path-list.is-cycle{ cursor:pointer; }
   .ops-path-list.is-cycle:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; }
+  /* Turning from the one into the other, the laps written out are stacked
+     onto one another until they are the set, or lifted off it again
+     (runOpsStack): copies of them (.ops-stack), over the lists themselves,
+     which keep their place unseen. Their colour hides what they cover. */
+  .ops-path.is-stacking{ overflow:hidden; }
+  .ops-path.is-stacking.is-whole{ overflow:visible; }
+  .ops-path.is-stacking > .ops-path-walk > :nth-child(n+4){ opacity:0; }
+  .ops-stack{ position:absolute; z-index:1; pointer-events:none; }
+  .ops-stack.is-cut{ overflow:hidden; }
+  .ops-stack > .ops-path-walk, .ops-stack-laps, .ops-stack-lap, .ops-stack-tile, .ops-stack-tile > *, .ops-stack-sign, .ops-stack-set{ position:absolute; margin:0; }
+  .ops-stack > .ops-path-walk{ padding:0; }
+  .ops-stack-laps, .ops-stack-lap{ inset:0; }
+  .ops-path-list.ops-stack-lap{ padding:0; background:none; }
+  .ops-stack-tile{ background:color-mix(in srgb, var(--walk) 48%, var(--surface)); }
+  .ops-stack-tile.is-start{ border-start-start-radius:.4em; border-end-start-radius:.4em; }
+  .ops-stack-tile.is-end{ border-start-end-radius:.4em; border-end-end-radius:.4em; }
+  .ops-stack-sign{ white-space:pre; }
+  .ops-stack-set > :not(:nth-child(4)){ visibility:hidden; }
   .lap-tip-hint{ margin:6px 0 0; color:var(--text-dim); }
   .ops-win .combine-seg > button{ min-width:72px; min-height:36px; }
   /* With Follow element clicks on, a click picks G instead of combining:
@@ -20304,8 +20323,187 @@ function cycleTip(sw, laps, only){
 // there: past that the laps in the middle make way for an ellipsis.
 var opsLapsOut = false, OPS_LAPS_MAX = 300;
 function turnOpsLaps(){
+  // Turned back while the laps are still under way, they go back from where
+  // they are.
+  var at = stopOpsStack(), show = drawn && !opsWinEl.hidden && !!opsWinEl.animate && !(reducedMotion && reducedMotion.matches);
+  var was = show ? opsStackShot() : null;
   opsLapsOut = !opsLapsOut;
   if (drawn) syncOpsPath(drawn.G);
+  if (!was) return;
+  var is = opsStackShot();
+  if (opsLapsOut) runOpsStack(is, was, false, at);
+  else runOpsStack(was, is, true, at);
+}
+/* The laps stacked. Written out, every lap but the first leaves its place in
+   turn and lands on the pile where the set is to be, each a little further
+   down and to the right, as cards on a deck; a member goes to where the set
+   has it, so a lap that wraps, or that the set writes in another order,
+   sorts itself on its way. Then the pile is pressed together, the window
+   closes round it, and the brackets give way to the set's braces. The last
+   whole lap lies over the others, and the lap under way over that, which is
+   how the set is coloured. Written out again it all runs backwards. */
+var OPS_FLY_MS = 460, OPS_PRESS_MS = 340, opsStack = null;
+// Where everything stands now, in the window's own px: the lists as they are
+// written out, taken apart into their members, or the set.
+function opsStackShot(){
+  var box = boxOf(opsPathEl), win = boxOf(opsWinEl);
+  var shot = { w: win.width, h: win.height, boxW: box.width, boxH: box.height, cut: opsPathEl.scrollHeight > opsPathEl.clientHeight + 1, tops: [], walks: {} };
+  Array.prototype.forEach.call(opsPathEl.children, function(p, i){
+    var at = boxOf(p);
+    shot.tops.push(at.top - box.top);
+    if (p.hidden || !p.classList.contains('ops-path-walk') || !p.children[3]) return;
+    var walk = shot.walks[i] = { el: p, left: at.left - box.left, top: at.top - box.top, laps: [], signs: [], spots: {} };
+    var rel = function(b){ return { left: b.left - at.left, top: b.top - at.top, w: b.width, h: b.height }; };
+    var spot = function(node){ return rel(boxOf(node.querySelector('math') || node)); };
+    var idOf = function(key){ return key.split(' ')[0]; };
+    if (!opsLapsOut){
+      var set = p.children[3];
+      set.opsNodes.forEach(function(ns, j){ walk.spots[idOf(set.opsKeys[j])] = spot(ns[0]); });
+      walk.copy = p.cloneNode(true);
+      walk.w = at.width;
+      return;
+    }
+    for (var n = 3; n < p.children.length; n += 2){
+      var el = p.children[n], plus = n > 3 ? p.children[n - 1] : null;
+      if (el.hidden) continue;
+      [plus, el.classList.contains('ops-path-gap') ? el : null].forEach(function(sign){
+        if (!sign) return;
+        var text = sign.firstChild, i0 = text.data.search(/\S/), range = document.createRange();
+        range.setStart(text, i0);
+        range.setEnd(text, i0 + 1);
+        var b = range.getBoundingClientRect();
+        walk.signs.push({ text: text.data.charAt(i0), lap: walk.laps.length, at: rel(new DOMRect(b.x / PAGE_ZOOM, b.y / PAGE_ZOOM, b.width / PAGE_ZOOM, b.height / PAGE_ZOOM)) });
+      });
+      if (el.classList.contains('ops-path-gap')) continue;
+      var rows = Array.prototype.map.call(el.getClientRects(), function(b){ return rel(new DOMRect(b.x / PAGE_ZOOM, b.y / PAGE_ZOOM, b.width / PAGE_ZOOM, b.height / PAGE_ZOOM)); });
+      var tiles = el.opsNodes.map(function(ns, j){
+        var m = spot(ns[0]), mid = m.top + m.h / 2, row = 0;
+        rows.forEach(function(b, q){ if (Math.abs(b.top + b.h / 2 - mid) < Math.abs(rows[row].top + rows[row].h / 2 - mid)) row = q; });
+        return { x: idOf(el.opsKeys[j]), node: ns[0], spot: m, row: row };
+      });
+      tiles.forEach(function(t, j){
+        var b = rows[t.row];
+        t.start = !j || tiles[j - 1].row !== t.row;
+        t.end = j === tiles.length - 1 || tiles[j + 1].row !== t.row;
+        t.left = t.start ? b.left : t.spot.left;
+        t.right = t.end ? b.left + b.w : tiles[j + 1].spot.left;
+        t.top = b.top;
+        t.h = b.h;
+      });
+      walk.laps.push({ color: Array.prototype.find.call(el.classList, function(c){ return /^lap-c/.test(c); }), tiles: tiles, open: el.opsOpen, openAt: spot(el.opsOpen) });
+    }
+  });
+  return shot;
+}
+// Ends it at once, the lists then standing as they are: how far it was, in
+// ms from the laps written out, or null when none was under way.
+function stopOpsStack(){
+  var run = opsStack;
+  if (!run) return null;
+  opsStack = null;
+  var t = run.anims[0].currentTime || 0;
+  run.anims.forEach(function(a){ a.onfinish = null; a.cancel(); });
+  run.el.remove();
+  opsPathEl.classList.remove('is-stacking', 'is-whole');
+  return run.up ? t : run.ms - t;
+}
+// out and set: the two as opsStackShot saw them; up from out to set, else
+// back; from ms at into it.
+function runOpsStack(out, set, up, at){
+  var walks = Object.keys(out.walks).filter(function(i){ return set.walks[i] && out.walks[i].laps.length > 1; });
+  if (!walks.length) return;
+  var count = out.walks[walks[0]].laps.length, gap = Math.min(170, 1000 / (count - 1)), off = Math.min(3, 9 / (count - 1));
+  var leaves = function(n){ return Math.max(0, n - 1) * gap; };
+  var land = leaves(count - 1) + OPS_FLY_MS, pressed = land + OPS_PRESS_MS * .6, ms = land + OPS_PRESS_MS;
+  var ease = 'cubic-bezier(.45, .05, .25, 1)', anims = [], dom = up ? set : out;
+  var start = at === null ? 0 : up ? at : ms - at;
+  // Frames as [ms, styles, eased on from there].
+  var go = function(el, frames){
+    var a = el.animate(frames.map(function(k){ return Object.assign({ offset: Math.min(1, k[0] / ms), easing: k[2] ? ease : 'linear' }, k[1]); }), { duration: ms, direction: up ? 'normal' : 'reverse', fill: 'both' });
+    a.currentTime = start;
+    anims.push(a);
+  };
+  var move = function(x, y){ return { transform: 'translate(' + num(x) + 'px, ' + num(y) + 'px)' }; };
+  var layer = document.createElement('div');
+  layer.className = 'ops-stack';
+  layer.classList.toggle('is-cut', out.cut);
+  layer.setAttribute('aria-hidden', 'true');
+  layer.inert = true;
+  layer.style.cssText = 'left:0;top:0;width:' + num(Math.max(out.boxW, set.boxW)) + 'px;height:' + num(out.boxH) + 'px';
+  layer.style.setProperty('--path-hang', opsPathEl.style.getPropertyValue('--path-hang'));
+  go(layer, [[0, { opacity: 1 }], [ms, { opacity: 1 }]]);
+  var add = function(box, cls, spot){
+    var el = box.appendChild(document.createElement('span'));
+    el.className = cls;
+    if (spot) el.style.cssText = 'left:' + num(spot.left) + 'px;top:' + num(spot.top) + 'px;width:' + num(spot.w) + 'px;height:' + num(spot.h) + 'px';
+    return el;
+  };
+  walks.forEach(function(i){
+    var from = out.walks[i], to = set.walks[i], rise = to.top - from.top;
+    var box = layer.appendChild(document.createElement('div'));
+    box.className = from.el.className;
+    box.dir = 'ltr';
+    box.style.cssText = 'left:' + num(from.left) + 'px;top:' + num(from.top) + 'px;width:' + num(Math.max(out.boxW, set.boxW)) + 'px;height:1px';
+    // The other ring's path moves up under the first one's when the window
+    // closes; out of a list that scrolls, each lap goes there by itself.
+    var direct = out.cut ? rise : 0;
+    if (!out.cut && rise) go(box, [[0, move(0, 0)], [land, move(0, 0), true], [pressed, move(0, rise)], [ms, move(0, rise)]]);
+    // The set itself, last in sight as the pile over it fades.
+    var copy = box.appendChild(to.copy);
+    copy.classList.add('ops-stack-set');
+    copy.style.cssText = 'left:0;top:' + num(direct) + 'px;width:' + num(to.w) + 'px';
+    go(copy, [[0, { opacity: 0 }], [pressed, { opacity: 0 }], [pressed, { opacity: 1 }], [ms, { opacity: 1 }]]);
+    var pile = add(box, 'ops-stack-laps');
+    go(pile, [[0, { opacity: 1 }], [pressed, { opacity: 1 }], [ms, { opacity: 0 }]]);
+    from.signs.forEach(function(sign){
+      var el = add(pile, 'ops-stack-sign', sign.at), t = leaves(sign.lap);
+      el.textContent = sign.text;
+      el.style.lineHeight = num(sign.at.h) + 'px';
+      go(el, [[0, { opacity: 1 }], [t, { opacity: 1 }], [t + OPS_FLY_MS * .35, { opacity: 0 }], [ms, { opacity: 0 }]]);
+    });
+    from.laps.forEach(function(lap, n){
+      var el = add(pile, 'ops-path-list ops-stack-lap ' + lap.color), t = leaves(n), ends = t + OPS_FLY_MS;
+      var way = lap.tiles.map(function(tile){ var g = to.spots[tile.x] || tile.spot; return [g.left - tile.spot.left, g.top - tile.spot.top + direct]; });
+      var x = way[0][0], y = way[0][1], lie = n * off;
+      go(el, [[0, move(0, 0)], [t, move(0, 0), true], [ends, move(x + lie, y + lie)], [land, move(x + lie, y + lie), true], [pressed, move(x, y)], [ms, move(x, y)]]);
+      // Lifted, it throws a shadow; on the pile, a thin one.
+      if (n && count <= 24){
+        var shade = function(dy, blur){ return { filter: 'drop-shadow(0 ' + dy + 'px ' + blur + 'px var(--scrim))' }; };
+        go(el, [[0, shade(0, 0)], [t, shade(0, 0)], [t + OPS_FLY_MS * .45, shade(5, 6)], [ends, shade(0, 1)], [land, shade(0, 1)], [pressed, shade(0, 0)], [ms, shade(0, 0)]]);
+      }
+      lap.tiles.forEach(function(tile, j){
+        var piece = add(el, 'ops-stack-tile' + (tile.start ? ' is-start' : '') + (tile.end ? ' is-end' : ''), { left: tile.left, top: tile.top, w: tile.right - tile.left + (tile.end ? 0 : .6), h: tile.h });
+        var put = function(node, spot){
+          var c = piece.appendChild(node.cloneNode(true));
+          c.style.left = num(spot.left - tile.left) + 'px';
+          c.style.top = num(spot.top - tile.top) + 'px';
+        };
+        if (!j) put(lap.open, lap.openAt);
+        put(tile.node, tile.spot);
+        var dx = way[j][0] - x, dy = way[j][1] - y;
+        if (Math.abs(dx) + Math.abs(dy) > .5) go(piece, [[0, move(0, 0)], [t, move(0, 0), true], [ends, move(dx, dy)], [ms, move(dx, dy)]]);
+      });
+    });
+  });
+  // The window closes, and what stands under the laps moves up with it.
+  Array.prototype.forEach.call(opsPathEl.children, function(p, i){
+    var a = out.tops[i] - dom.tops[i], b = set.tops[i] - dom.tops[i];
+    if (!p.hidden && Math.abs(a - b) > .5) go(p, [[0, move(0, a)], [land, move(0, a), true], [pressed, move(0, b)], [ms, move(0, b)]]);
+  });
+  if (Math.abs(out.w - set.w) + Math.abs(out.h - set.h) > .5){
+    // A hair wider than measured, or the rounding wraps the row of buttons.
+    var size = function(o){ return { width: num(o.w + .05) + 'px', height: num(o.h) + 'px', maxWidth: 'none' }; };
+    go(opsWinEl, [[0, size(out)], [land, size(out), true], [pressed, size(set)], [ms, size(set)]]);
+  }
+  opsPathEl.classList.add('is-stacking');
+  opsPathEl.classList.toggle('is-whole', !out.cut && !set.cut);
+  opsWinEl.appendChild(layer);
+  // Laid right over the path, whatever the window's border measures.
+  var here = boxOf(layer), there = boxOf(opsPathEl);
+  layer.style.left = num(there.left - here.left) + 'px';
+  layer.style.top = num(there.top - here.top) + 'px';
+  opsStack = { el: layer, anims: anims, ms: ms, up: up };
+  anims[0].onfinish = stopOpsStack;
 }
 // First in the Element operations window, which beads a and b are: each
 // letter, an equals sign and the picked bead as the ring draws it, or an
@@ -20545,6 +20743,7 @@ function opsPathList(el, G, members, H, ends, again, cls){
 // A width or a height the grips gave it (opsSize) is kept instead, within
 // the room: with a width alone it still grows downwards.
 function fitOpsPath(){
+  stopOpsStack();
   if (!opsWin || opsWinEl.hidden) return;
   var brace = opsPathEl.querySelector('.ops-path-walk:not([hidden]) > .is-first .ops-open');
   if (brace && !opsPathEl.hidden) opsPathEl.style.setProperty('--path-hang', num(boxOf(brace).width) + 'px');
