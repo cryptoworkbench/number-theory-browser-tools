@@ -359,7 +359,7 @@
    choices: the arrows drawn at once, or each growing along its path),
    and zoomFit (the switch beside the zoom pill keeping every arrow, the
    raw results' included, in sight), and the opsPath* keys (the Combine
-   elements window's count of the steps and laps of the path aᵏ walks:
+   elements window's count of the steps and laps of the path aᵏ walks, under its head opsPathHead:
    opsPathStays and opsPathCycle for hybrid mode's powers of a non-unit,
    coming to rest on one element or in a cycle, opsPathWriteOut and
    opsPathSumUp for what a click on its cycle does, and opsPathMoreLaps over
@@ -982,6 +982,7 @@
       combineModeTimes: 'Combine \'{a}\' and \'{b}\' using multiplication',
       combineModePower: 'Combine \'{a}\' with itself {k} times, using multiplication.\n\nWhen \'{a}\' is an element of {group}, then this is called "scaling the element \'{a}\' within {group}".',
       opsWinShow: 'Show the Element operations window',
+      opsPathHead: 'Path summary',
       opsPathSteps: { one: '{count} step', other: '{count} steps' },
       opsPathLaps: '{k} steps: {laps} × the full lap of {lap}',
       opsPathLapsMore: '{k} steps: {laps} × the full lap of {lap}, then {more} more',

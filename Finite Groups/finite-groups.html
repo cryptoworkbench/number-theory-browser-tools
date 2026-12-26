@@ -1978,13 +1978,15 @@
   .ops-win .combine-mode-name{ display:none; }
   .ops-win .combine-stop{ order:1; }
   .ops-win .combine-k-mod.is-idle{ display:none; }
-  /* Under them the path aᵏ walks on the ring (syncOpsPath): the beads it
+  /* Under them, headed Path summary, the path aᵏ walks on the ring (syncOpsPath): the beads it
      lands on, coloured as they are, and its steps counted. The window
      grows with it, as wide as --ops-w and then in height (fitOpsPath);
      given a height by its grips (is-tall-set), it scrolls in what is left. */
-  .ops-win.is-tall-set > :is(.lap-key-head, .ops-picks, .combine-mode){ flex:none; }
+  .ops-win.is-tall-set > :is(.lap-key-head, .ops-picks, .combine-mode, .ops-path-head){ flex:none; }
   .ops-win.is-tall-set > .ops-path{ flex:1 1 0; min-height:0; }
-  .ops-path{ margin-top:8px; overflow:hidden auto; overscroll-behavior:contain; font-size:.84rem; line-height:1.45; color:var(--text-dim); }
+  .ops-win > .ops-path-head{ margin:12px 0 4px; }
+  .ops-path-head[hidden]{ display:none; }
+  .ops-path{ overflow:hidden auto; overscroll-behavior:contain; font-size:.84rem; line-height:1.45; color:var(--text-dim); }
   .ops-path[hidden], .ops-path [hidden]{ display:none; }
   .ops-path > p{ margin:0; }
   .ops-path-group{ font-size:.78rem; }
@@ -3515,7 +3517,7 @@
   .wheel-mark .wheel-mark-pivot{ fill:currentColor; stroke:none; }
   .fs-menu{ position:absolute; left:4px; bottom:calc(100% + 6px); min-width:260px; padding:6px; background:var(--surface); border:1px solid var(--panel-border-strong); border-radius:8px; box-shadow:0 8px 24px var(--scrim); }
   .fs-menu[hidden]{ display:none; }
-  .fs-menu-head{ margin:4px 8px 6px; font-size:.72rem; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--text-dim); }
+  .fs-menu-head, .ops-path-head{ margin:4px 8px 6px; font-size:.72rem; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--text-dim); }
   /* A name in a heading keeps the heading's look, but not its upper case
      (a curve by its equation would read Y² = X³ …); a curve's +_EC has its
      capital E set small and low. */
@@ -4560,7 +4562,8 @@
         <section class="curve-plot ops-win" id="ops-win" aria-labelledby="ops-win-title" hidden>
           <div class="lap-key-head"><h2 id="ops-win-title" data-i18n="cyclicGroups.combineModeLabel">Element operations</h2><button type="button" class="fs-win-btn lap-key-min" id="ops-win-min" title="Minimize" aria-label="Minimize" data-i18n-title="cyclicGroups.lapKeyMin" data-i18n-aria-label="cyclicGroups.lapKeyMin"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="6" x2="9" y2="6"/></svg></button></div>
           <div class="ops-picks" id="ops-picks" dir="ltr" hidden></div>
-          <div class="ops-path" id="ops-path" hidden></div><div class="curve-grip" id="ops-grip" aria-hidden="true" title="Drag to resize; double-click to reset" data-i18n-title="cyclicGroups.resizeTitle"></div>
+          <h3 class="ops-path-head" id="ops-path-head" data-i18n="cyclicGroups.opsPathHead" hidden>Path summary</h3>
+          <div class="ops-path" id="ops-path" role="group" aria-labelledby="ops-path-head" hidden></div><div class="curve-grip" id="ops-grip" aria-hidden="true" title="Drag to resize; double-click to reset" data-i18n-title="cyclicGroups.resizeTitle"></div>
         </section>
         <section class="curve-plot combine-win" id="combine-win" aria-labelledby="combine-win-title" hidden>
           <div class="lap-key-head"><h2 id="combine-win-title"></h2><button type="button" class="fs-win-btn lap-key-min" id="combine-win-dock" title="Put it back in its place under the ring" aria-label="Put it back in its place under the ring" data-i18n-title="cyclicGroups.combineCardDock" data-i18n-aria-label="cyclicGroups.combineCardDock"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M10.5 1.5 6 6"/><path d="M6 2.5V6h3.5"/><path d="M4.5 2.5H2v7.5h7.5V7.5"/></svg></button><button type="button" class="fs-win-btn lap-key-min" id="combine-win-min" title="Minimize" aria-label="Minimize" data-i18n-title="cyclicGroups.lapKeyMin" data-i18n-aria-label="cyclicGroups.lapKeyMin"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="6" x2="9" y2="6"/></svg></button></div>
@@ -20355,7 +20358,8 @@ function asPane(fn){
   state.natExpOff = q.get('natexp') !== '1';
   try { return fn(); } finally { state.expr = was[0]; state.idAsE = was[1]; state.natExpOff = was[2]; }
 }
-// The path scalarWalk draws, summed up in the Element operations window: the
+// The path scalarWalk draws, summed up in the Element operations window under
+// its own head, Path summary: the
 // beads it lands on from the identity to the result, and its steps and laps
 // counted. A stretch it goes through once is a sequence, [x, y, …], a cycle
 // it completes a set, {x, y, …}, written once however often it goes round,
@@ -20368,12 +20372,13 @@ function asPane(fn){
 // the other ring walking the image of a, that ring's path stands under this
 // one's, each named by its group. quiet (a redraw of the subgroups window)
 // fits the window again only when something was written anew.
+var opsPathHeadEl = $('ops-path-head');
 function syncOpsPath(G, quiet){
   syncOpsPicks(G);
   var box = $('ops-path'), off = IS_PREVIEW || !ringDrawn(G), live = comboLive(G);
   var still = !off && (live ? combo.k === 0 : scalarMode() && state.combineK === 0 && !combineModeEl.classList.contains('is-out'));
   var P = kGroup(G), sw = off ? null : still ? { walk: [P.identity], per: 1 } : scalarWalk(G);
-  box.hidden = !sw;
+  opsPathHeadEl.hidden = box.hidden = !sw;
   if (!sw) return;
   var K = still ? 0 : Math.abs(combo.k), a = still ? P.identity : combo.a, m0 = sw.walk.length, fresh = false, by = combo.k < 0 ? P.inv[a] : a;
   // The cycle begins at step tail and is per steps long; around, how often
@@ -25155,7 +25160,7 @@ function opsFoot(){
   var cs = getComputedStyle(opsWinEl);
   return (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
 }
-function opsMinH(){ return Math.ceil(boxOf($('combine-mode')).bottom - boxOf(opsWinEl).top + opsFoot() + (opsPathEl.hidden ? 2 : 74)); }
+function opsMinH(){ return Math.ceil(boxOf($('combine-mode')).bottom - boxOf(opsWinEl).top + opsFoot() + (opsPathEl.hidden ? 2 : 94)); }
 opsWin.minH = opsMinH;
 opsWin.minW = function(){
   var cs = getComputedStyle(opsWinEl), seg = opsWinEl.querySelector('.combine-seg');
@@ -25167,7 +25172,7 @@ function syncOpsWin(){
   var inWin = !IS_MOBILE && !IS_PREVIEW, box = $('combine-mode');
   if (inWin !== opsWinEl.contains(box)){
     box.style.left = box.style.top = '';
-    if (inWin) opsWinEl.insertBefore(box, opsPathEl);
+    if (inWin) opsWinEl.insertBefore(box, opsPathHeadEl);
     else document.querySelector('#arrange-field .arrange-controls').prepend(box);
   }
   var on = inWin && !box.hidden, spawned = opsWinEl.hidden && on && opsWinOpen;
