@@ -4301,23 +4301,30 @@
      while Keep E₊ and Keep E× (.gear-ghost) fade and Keep E then comes. Drawn solid
      and faded as one, the arms do not darken where they cross. */
   .gear-gate{ position:absolute; inset:0; pointer-events:none; }
-  .gearbox.is-folding{ --gear-fold:.35s ease; }
-  .gearbox.is-folding .gear-gate{ opacity:.35; }
-  .gearbox.is-folding :is(.gear-slot, .gear-arm){ background:var(--text); }
-  .gearbox.is-folding .gear-arm.is-id{ --gear-from:-52.1deg; animation:gear-fold var(--gear-fold) both; }
-  .gearbox.is-folding .gear-arm.is-idmul{ --gear-from:52.1deg; animation:gear-fold var(--gear-fold) both; }
-  .gearbox.is-folding .gear-label.is-id{ animation:gear-label-in var(--gear-fold) both; }
+  /* Turned on (is-forking), the same backwards: the arms open out of the
+     slot's top and Keep E gives way to Keep E₊ and Keep E×. */
+  .gearbox:is(.is-folding, .is-forking){ --gear-fold:.35s ease; }
+  .gearbox:is(.is-folding, .is-forking) .gear-gate{ opacity:.35; }
+  .gearbox:is(.is-folding, .is-forking) :is(.gear-slot, .gear-arm){ background:var(--text); }
+  .gearbox .gear-arm.is-id{ --gear-from:-52.1deg; }
+  .gearbox .gear-arm.is-idmul{ --gear-from:52.1deg; }
+  .gearbox.is-folding .gear-arm{ animation:gear-fold var(--gear-fold) both; }
+  .gearbox.is-forking .gear-arm{ animation:gear-fork var(--gear-fold) both; }
+  .gearbox.is-forking .gear-label.is-id{ --gear-come:-9px; }
+  .gearbox.is-folding .gear-label.is-id, .gearbox.is-forking .gear-label:is(.is-id, .is-idmul){ animation:gear-label-in var(--gear-fold) both; }
   .gear-ghost{ top:calc(50% - var(--gear-slot)); left:calc(50% + 21px); max-width:calc(50% - 23px); --gear-to:-9px; animation:gear-label-out var(--gear-fold) both; }
   .gear-ghost.is-plus{ left:auto; right:calc(50% + 21px); text-align:right; --gear-to:9px; }
+  .gear-ghost.is-one{ left:calc(50% + 12px); max-width:calc(50% - 14px); --gear-to:9px; }
   .gear-ghost.is-on{ color:var(--text); }
   @keyframes gear-fold{ from{ transform:rotate(var(--gear-from)); } to{ transform:rotate(0deg); } }
-  @keyframes gear-label-in{ 0%, 35%{ opacity:0; transform:translate(9px, -50%); } }
+  @keyframes gear-fork{ from{ transform:rotate(0deg); } to{ transform:rotate(var(--gear-from)); } }
+  @keyframes gear-label-in{ 0%, 35%{ opacity:0; transform:translate(var(--gear-come, 9px), -50%); } }
   @keyframes gear-label-out{ 45%, 100%{ opacity:0; transform:translate(var(--gear-to), -50%); } }
   .gearbox input{ pointer-events:none; }
   .gearbox input::-webkit-slider-thumb{ opacity:0; }
   .gearbox input::-moz-range-thumb{ opacity:0; }
   .gear-knob{ position:absolute; left:calc(10px + (100% - 20px) * (var(--gx, 0) + 3) / 6 + var(--gxo, 0px)); top:calc(50% + var(--gy, 0) * var(--gear-slot)); width:18px; height:18px; box-sizing:border-box; margin:-9px 0 0 -9px; border-radius:50%; background:var(--accent); border:2px solid var(--panel); box-shadow:0 1px 3px rgba(0,0,0,.3); pointer-events:none; transition:left .15s ease, top .15s ease; }
-  .gearbox.is-folding .gear-knob{ transition:left var(--gear-fold), top var(--gear-fold); }
+  .gearbox:is(.is-folding, .is-forking) .gear-knob{ transition:left var(--gear-fold), top var(--gear-fold); }
   .gearbox.is-dragging .gear-knob{ transition:none; }
   /* In (ℤ/nℤ)* with no generator chosen, the subgroup formula's place asks
      for one, or for the formula to be turned off again. */
@@ -27755,30 +27762,33 @@ function placeKnob(x, y, ox){
   gearKnobEl.style.setProperty('--gxo', (ox || 0) + 'px');
 }
 var gearWasHybrid = null;
-// Out of hybrid mode the gearbox's fork folds into its straight slot (on),
-// copies of its two labels as they were fading out over the one that comes;
-// anything else ends a fold under way.
+// Out of hybrid mode the gearbox's fork folds into its straight slot (how
+// 'is-folding'), into it the slot opens into the fork ('is-forking'), copies
+// of the labels as they were fading out before the new ones come. Without
+// how, a fold under way ends. Not on the page's first draw (gearWasDrawn).
+var gearWasDrawn = false;
 var GEAR_FOLD = 350, gearFoldId = null;
-function foldGearbox(on){
+function foldGearbox(how){
   clearTimeout(gearFoldId);
-  gearboxEl.classList.remove('is-folding');
+  gearboxEl.classList.remove('is-folding', 'is-forking');
   gearboxEl.querySelectorAll('.gear-ghost').forEach(function(el){ el.remove(); });
-  if (!on || (reducedMotion && reducedMotion.matches)) return;
+  if (!how || (reducedMotion && reducedMotion.matches)) return;
   var at = gearboxEl.getAttribute('data-at');
-  [['id', 'is-plus'], ['idmul', 'is-times']].forEach(function(arm){
+  (how === 'is-forking' ? [['id', 'is-one']] : [['id', 'is-plus'], ['idmul', 'is-times']]).forEach(function(arm){
     var label = gearboxEl.querySelector('.gear-label.is-' + arm[0]), ghost = label.cloneNode(true);
     ghost.className = 'gear-label gear-ghost ' + arm[1] + (at === arm[0] ? ' is-on' : '');
     ghost.removeAttribute('data-i18n');
     gearboxEl.insertBefore(ghost, label);
   });
-  gearboxEl.classList.add('is-folding');
-  gearFoldId = setTimeout(function(){ foldGearbox(false); }, GEAR_FOLD + 30);
+  gearboxEl.classList.add(how);
+  gearFoldId = setTimeout(function(){ foldGearbox(''); }, GEAR_FOLD + 30);
 }
 function syncGearbox(){
   var hybrid = gearHybrid();
   // Out of hybrid mode, 1 kept on top goes back to the identity, 0.
   if (!hybrid && drawn && state.top === 'idmul'){ setKeepTop('id'); return; }
-  if (hybrid !== gearWasHybrid) foldGearbox(gearWasHybrid && !hybrid);
+  if (hybrid !== gearWasHybrid) foldGearbox(!gearWasDrawn ? '' : hybrid ? 'is-forking' : 'is-folding');
+  gearWasDrawn = !!drawn;
   gearboxEl.classList.toggle('is-hybrid', hybrid);
   if (hybrid !== gearWasHybrid){ gearWasHybrid = hybrid; syncKeepTopIdLabels(); }
   gearboxEl.setAttribute('data-at', state.top);
