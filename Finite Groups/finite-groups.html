@@ -21309,12 +21309,13 @@ function fitOpsPath(){
     row.style.width = '';
   }
   if (opsSize.w !== null){
-    opsWinEl.style.setProperty('--ops-room', wide);
+    // Smashed into an edge or a corner, it has its tile's own width.
+    opsWinEl.style.setProperty('--ops-room', opsWin.max ? opsSize.w + 'px' : wide);
     opsWinEl.style.setProperty('--ops-w', opsSize.w + 'px');
     opsWinEl.style.width = opsSize.w + 'px';
   }
   if (opsSize.h !== null){
-    opsWinEl.style.height = Math.max(opsMinH(), Math.min(opsSize.h, Math.floor(room))) + 'px';
+    opsWinEl.style.height = Math.max(opsMinH(), opsWin.max ? opsSize.h : Math.min(opsSize.h, Math.floor(room))) + 'px';
     opsWinEl.classList.add('is-tall-set');
     opsPathEl.scrollTop = opsPathEl.scrollHeight;
     return;
@@ -26058,7 +26059,25 @@ opsWin.sizeBy = function(w, h){
   if (h !== null) opsSize.h = h;
   fitOpsPath();
 };
-opsWin.size = function(){ opsSize = { w: null, h: null }; fitOpsPath(); };
+// Smashed into an edge or a corner while dragged, it takes the settings
+// window's tiles, under the top rows. The size it had goes with what the
+// tile puts back (win.max), as its own.
+opsWin.tiles = true;
+opsWin.underRows = true;
+opsWin.size = function(w, h){
+  if (opsWin.max && !opsWin.max.ops) opsWin.max.ops = opsSize;
+  opsSize = w === null ? { w: null, h: null } : { w: w, h: h };
+  fitOpsPath();
+};
+var opsUntile = opsWin.restore;
+opsWin.restore = function(){
+  var m = opsUntile();
+  if (m){
+    opsSize = m.ops || { w: null, h: null };
+    fitOpsPath();
+  }
+  return m;
+};
 // Never narrower than the choice, nor lower than the choice with k (under
 // it, in a narrow one) and the result, a line of the path and its count.
 function opsFoot(){
@@ -26088,6 +26107,8 @@ function syncOpsWin(){
     else syncBarFormulas();
   }
   if (!spawned) return;
+  // Back from the bar it takes its tile again.
+  if (opsWin.max){ opsWin.fill(opsWin.max.kind); return; }
   fitOpsPath();
   opsWin.place(opsWin.at.x, opsWin.at.y);
   ringWins().forEach(function(w){ if (w !== opsWinEl) unstack(opsWinEl, opsWin, w); });
