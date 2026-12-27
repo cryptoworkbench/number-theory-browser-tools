@@ -2037,7 +2037,15 @@
   .ops-pick-open > svg{ display:block; fill:currentColor; }
   .ops-pick-open:hover:not(:disabled), .ops-pick-open[aria-expanded="true"]{ color:var(--role-result); border-color:var(--role-result); }
   .ops-pick-open:disabled{ cursor:default; }
-  .prime-pop.ops-pop{ position:fixed; }
+  /* As wide as its five beads in a row. Its rows scroll as the subgroup
+     list's do: no scrollbar, a fade at an edge with more rows beyond it, and
+     over it a count of those rows (syncOpsMore). */
+  .prime-pop.ops-pop{ position:fixed; width:min(278px, calc(100vw - 16px)); }
+  .ops-pop > .prime-pop-grid{ scrollbar-width:none; }
+  .ops-pop > .prime-pop-grid::-webkit-scrollbar{ display:none; }
+  .ops-pop > .prime-pop-grid.is-more-below{ -webkit-mask-image:linear-gradient(to bottom, var(--ink) calc(100% - 28px), transparent); mask-image:linear-gradient(to bottom, var(--ink) calc(100% - 28px), transparent); }
+  .ops-pop > .prime-pop-grid.is-more-above{ -webkit-mask-image:linear-gradient(to bottom, transparent, var(--ink) 28px); mask-image:linear-gradient(to bottom, transparent, var(--ink) 28px); }
+  .ops-pop > .prime-pop-grid.is-more-above.is-more-below{ -webkit-mask-image:linear-gradient(to bottom, transparent, var(--ink) 28px, var(--ink) calc(100% - 28px), transparent); mask-image:linear-gradient(to bottom, transparent, var(--ink) 28px, var(--ink) calc(100% - 28px), transparent); }
   .prime-pop.ops-pop i{ font-family:var(--font-math); font-size:1.15em; }
   .prime-pop.ops-pop .prime-pop-chip.ops-chip, .prime-pop.ops-pop .prime-pop-chip.ops-chip:hover:not(:disabled){ width:44px; padding:0; border:0; background:none; }
   /* The page shows no focus rings; here they tell where the arrow keys are,
@@ -20693,7 +20701,21 @@ function openOpsPop(btn, which, ofPane){
   letter.textContent = which;
   translateInto(head, 'cyclicGroups.opsPickHead', { x: letter });
   grid.className = 'prime-pop-grid';
-  el.append(head, grid);
+  // The counts of the rows past either edge, a click on one scrolling there.
+  var more = [-0.8, 0.8].map(function(by){
+    var pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = 'sub-more';
+    pill.tabIndex = -1;
+    pill.setAttribute('aria-hidden', 'true');
+    pill.hidden = true;
+    // The focus stays on the bead it is on.
+    pill.addEventListener('mousedown', function(e){ e.preventDefault(); });
+    pill.addEventListener('click', function(){ grid.scrollBy({ top: by * grid.clientHeight, behavior: 'smooth' }); });
+    return pill;
+  });
+  grid.addEventListener('scroll', syncOpsMore, { passive: true });
+  el.append(head, grid, more[0], more[1]);
   var fill = function(X, to){
     var labelOf = beadLabels(X, OPS_CHIP_R);
     G.els.map(function(x){ return [x, to(x)]; }).filter(function(p){ return p[1] !== undefined; })
@@ -20719,11 +20741,23 @@ function openOpsPop(btn, which, ofPane){
     if (e.relatedTarget && !el.contains(e.relatedTarget) && e.relatedTarget !== btn) closeOpsPop(false);
   });
   (document.fullscreenElement || document.body).appendChild(el);
-  opsPop = { el: el, btn: btn, key: comboKey(G) };
+  opsPop = { el: el, btn: btn, key: comboKey(G), grid: grid, more: more };
   btn.setAttribute('aria-expanded', 'true');
   btn.setAttribute('aria-controls', el.id);
   placeOpsPop();
   focusOpsChip(grid.querySelector('[aria-current]') || grid.firstChild);
+  syncOpsMore();
+}
+// How many beads its rows have.
+function opsPopCols(chips){
+  var n = 0;
+  while (n < chips.length && chips[n].offsetTop === chips[0].offsetTop) n++;
+  return Math.max(1, n);
+}
+function syncOpsMore(){
+  if (!opsPop) return;
+  var chips = Array.from(opsPop.grid.children), cols = opsPopCols(chips);
+  syncMoreLabels(opsPop.grid, opsPop.more[0], opsPop.more[1], 2, chips.filter(function(x, i){ return i % cols === 0; }));
 }
 // Under its place in the window, or over it where there is more room.
 function placeOpsPop(){
@@ -20742,10 +20776,11 @@ function closeOpsPop(refocus){
   was.el.remove();
   if (refocus && was.btn.isConnected) was.btn.focus({ preventScroll: true });
 }
-// Focused, a chip scrolls into sight in the panel alone.
+// Focused, a chip scrolls into sight in the panel alone, clear of the fades
+// and the counts at its edges.
 function focusOpsChip(chip){
   if (!chip) return;
-  var grid = chip.parentNode, top = chip.offsetTop - 4, bottom = chip.offsetTop + chip.offsetHeight + 4;
+  var grid = chip.parentNode, top = chip.offsetTop - 30, bottom = chip.offsetTop + chip.offsetHeight + 30;
   chip.focus({ preventScroll: true });
   if (top < grid.scrollTop) grid.scrollTop = top;
   else if (bottom > grid.scrollTop + grid.clientHeight) grid.scrollTop = bottom - grid.clientHeight;
@@ -20755,7 +20790,7 @@ function opsPopKey(e){
   e.stopPropagation();
   if (e.key === 'Escape' || e.key === 'Tab'){ e.preventDefault(); closeOpsPop(true); return; }
   var chips = Array.from(opsPop.el.querySelectorAll('.ops-chip')), i = chips.indexOf(document.activeElement);
-  var cols = chips.filter(function(x){ return x.offsetTop === chips[0].offsetTop; }).length;
+  var cols = opsPopCols(chips);
   var to = { ArrowRight: i + 1, ArrowLeft: i - 1, ArrowDown: i + cols, ArrowUp: i - cols, Home: 0, End: chips.length - 1 }[e.key];
   if (to === undefined) return;
   e.preventDefault();
