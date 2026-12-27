@@ -2205,6 +2205,7 @@
   /* a ∗ b's and aᵏ's lines can be selected and copied, as plain text. */
   svg.ring-svg .ring-combine{ user-select:text; -webkit-user-select:text; cursor:text; }
   .ring-combine .is-sub{ font-size:0.68em; baseline-shift:sub; }
+  .ring-combine .is-ec{ font-family:var(--font-math); font-style:italic; baseline-shift:-.26em; }
   .ring-combine .is-bigop{ font-size:1.3em; font-weight:400; }
   /* The captions can be selected and copied; a press on one never turns
      the ring. */
@@ -26237,6 +26238,9 @@ function curveReduce(G, row, e, cell){
   row.push(cell(signed(e) + ' % |' + curveName(G) + '|'), [null, '≡']);
   row.push(cell(signed(e) + ' % ' + G.order), [null, '≡']);
 }
+// Point addition's sign, +_EC as the group's name writes it, as a cell of
+// its own, and with its spaces, as parts inside one.
+var PT_PLUS = [[null, '+'], [null, 'EC', 'ec']], PT_PLUS_IN = [[null, ' +'], [null, 'EC', 'ec'], [null, ' ']];
 // A curve's combination, written out: P + Q with the slope λ of the chord
 // (or, for P + P, the tangent) and the sum's coordinates from it, or k·P
 // with k reduced mod |⟨P⟩| first. Coordinates count mod p.
@@ -26288,7 +26292,7 @@ function curveRows(G, y, mod){
     return out;
   }
   var b = combo.b, c = G.combine(a, b), P = pts[a], Q = pts[b];
-  var r0 = [['a', elText(G, a)], [null, '+'], ['b', elText(G, b)], [null, '≡']], rows = [r0];
+  var r0 = [['a', elText(G, a)], PT_PLUS, ['b', elText(G, b)], [null, '≡']], rows = [r0];
   // As multiples of P: iP + jP ≡ (i + j)P, the sum reduced mod |E|; as
   // powers of P: Pⁱ + Pʲ ≡ Pⁱ⁺ʲ, the exponents added. As with aᵏ, P stays
   // plain wherever it is written: a's part yellow, b's blue, their sum
@@ -26297,7 +26301,7 @@ function curveRows(G, y, mod){
   if (log && !ecMult(G)){
     var Pb = baseText(G, g), i2 = balExp(G, log[a]), j2 = balExp(G, log[b]), m3 = balExp(G, log[c]);
     var pw = function(e){ return [[null, Pb], ['c', supSigned(e)]]; };
-    ep = [[[null, Pb], ['a', supSigned(i2)]], [null, '+'], [[null, Pb], ['b', supSigned(j2)]], [null, '≡'],
+    ep = [[[null, Pb], ['a', supSigned(i2)]], PT_PLUS, [[null, Pb], ['b', supSigned(j2)]], [null, '≡'],
       [[null, Pb], ['a', supSigned(i2)], [null, j2 < 0 ? '⁻' : '⁺'], ['b', superscript(Math.abs(j2))]], [null, '≡']];
     if (i2 + j2 !== m3) ep.push(pw(i2 + j2), [null, '≡']);
     // Past |E|, the sum is reduced by it in steps of its own.
@@ -26306,7 +26310,7 @@ function curveRows(G, y, mod){
   } else if (log){
     var i = balExp(G, log[a]), j = balExp(G, log[b]), m2 = balExp(G, log[c]);
     var mp = function(e){ return [['c', signed(e)], [null, 'P']]; };
-    ep = [[['a', signed(i)], [null, 'P']], [null, '+'], j < 0 ? [[null, '('], ['b', signed(j)], [null, 'P)']] : [['b', String(j)], [null, 'P']], [null, '≡'],
+    ep = [[['a', signed(i)], [null, 'P']], PT_PLUS, j < 0 ? [[null, '('], ['b', signed(j)], [null, 'P)']] : [['b', String(j)], [null, 'P']], [null, '≡'],
       [[null, '('], ['a', signed(i)], [null, ' + '], ['b', sub(j)], [null, ')P']], [null, '≡']];
     if (i + j !== m2) ep.push(mp(i + j), [null, '≡']);
     if (i + j !== m2) curveReduce(G, ep, i + j, function(e){ return [[null, '('], ['c', e], [null, ')P']]; });
@@ -26337,7 +26341,7 @@ function curveRows(G, y, mod){
     }
     G.parts.forEach(function(H, k){
       var s1 = G.split[a][k], s2 = G.split[b][k];
-      rows.push([['a', elText(H, s1)], [null, '+'], ['b', elText(H, s2)], [null, '≡'], ['c', elText(H, H.combine(s1, s2))], [null, '(% ' + H.n + ')']]);
+      rows.push([['a', elText(H, s1)], PT_PLUS, ['b', elText(H, s2)], [null, '≡'], ['c', elText(H, H.combine(s1, s2))], [null, '(% ' + H.n + ')']]);
     });
     return rows;
   }
@@ -26424,10 +26428,10 @@ function sqmRows(G, mod){
     var res = [i === bits.length - 1 ? 'c' : null, E(y)], row;
     if (!i) row = [pw(1), [null, ''], [null, ''], [null, ''], [null, ''], [null, ''], [null, ''], [null, '≡'], res, [null, mod]];
     else {
-      var step = mult ? [[null, '2 · ']].concat(pw(p), d ? [[null, ' + '], ['a', sym]] : [])
+      var step = mult ? [[null, '2 · ']].concat(pw(p), d ? PT_PLUS_IN.concat([['a', sym]]) : [])
         : [[null, '(']].concat(pw(p), [[null, ')²']], d ? [[null, ' ∗ '], ['a', sym]] : []);
       var arith, raw = null;
-      if (curve) arith = [[null, '2 · ' + E(x)]].concat(d ? [[null, ' + '], ['a', E(base)]] : []);
+      if (curve) arith = [[null, '2 · ' + E(x)]].concat(d ? PT_PLUS_IN.concat([['a', E(base)]]) : []);
       else if (mul){
         arith = [[null, R(V(x)) + '²']].concat(d ? [[null, ' × '], ['a', R(V(base))]] : []);
         raw = V(x) * V(x) * (d ? V(base) : 1);
@@ -26476,13 +26480,13 @@ function sqmRowsRtl(G, mod, head, bits, pw, sym, base){
     groups.push(1);
   }
   if (many){
-    var join = mult ? ' + ' : ' ∗ ', c = scalarOf(P, combo.a, combo.k);
+    var join = mult ? PT_PLUS_IN : [[null, ' ∗ ']], c = scalarOf(P, combo.a, combo.k);
     var step2 = [], arith2 = [], raw2 = mul ? 1 : 0;
     used.forEach(function(j, n){
-      if (n) step2.push([null, join]);
+      if (n) step2 = step2.concat(join);
       step2 = step2.concat(pw(1 << j));
       var v = powers[j];
-      if (n) arith2.push([null, curve ? ' + ' : mul ? ' × ' : ' + ']);
+      if (n) arith2 = arith2.concat(curve ? PT_PLUS_IN : [[null, mul ? ' × ' : ' + ']]);
       arith2.push([null, curve ? E(v) : R(V(v))]);
       if (!curve) raw2 = mul ? raw2 * V(v) : raw2 + V(v);
     });
@@ -26495,7 +26499,7 @@ function sqmRowsRtl(G, mod, head, bits, pw, sym, base){
 }
 // A line's plain text, as copying it gives: its cells apart by spaces, a
 // raised part (an exponent still to work out, a big operator's upper
-// limit) as ^(…), a lowered one as _(…).
+// limit) as ^(…), a lowered one as _(…), +_EC as +EC.
 function combinePlain(row){
   var wrap = function(t){ return /^[0-9A-Za-z]+$/.test(t) ? t : '(' + t + ')'; };
   return row.map(function(cell){
@@ -26798,8 +26802,9 @@ function drawCombineLine(G, y){
   var built = rows.map(function(row, r){
     var t = svgEl('text', { 'class': 'ring-combine', x: 0, y: rowY[r], direction: 'ltr', style: 'text-anchor:start' });
     // A part's third entry sets it small: 'sup' raised, a big operator's
-    // limits 'hi' over and 'lo' under it, stacked; 'bigop' sets ∑ or ∏ large.
-    var SHAPE = { sup: ' is-sup', hi: ' is-sup', lo: ' is-sub', bigop: ' is-bigop' };
+    // limits 'hi' over and 'lo' under it, stacked; 'bigop' sets ∑ or ∏ large;
+    // 'ec' is the lowered, italic EC of +_EC.
+    var SHAPE = { sup: ' is-sup', hi: ' is-sup', lo: ' is-sub', ec: ' is-sub is-ec', bigop: ' is-bigop' };
     var cells = row.map(function(cell){
       var parts = Array.isArray(cell[0]) ? cell : [cell];
       var spans = parts.map(function(part){
