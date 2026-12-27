@@ -1426,6 +1426,7 @@
   .flog-side path.is-sign{ opacity:1; }
   .flog-side path.is-halo{ stroke:var(--half); stroke-width:4.5; opacity:1; }
   .flog-side text{ fill:currentColor; font-family:var(--font-math); font-style:normal; font-size:16px; dominant-baseline:central; paint-order:stroke; stroke:var(--half); stroke-width:2px; stroke-linejoin:round; }
+  .flog-side .froot-index{ font-size:9.2px; dominant-baseline:auto; }
   /* Under them, in every group, Reset, greyed out while all of the window's
      settings are at their defaults (syncFlogReset). */
   .flog-foot{ display:flex; justify-content:center; margin:10px 0 4px; }
@@ -22135,7 +22136,7 @@ function syncFrootWin(G){
   if (frootEl.hidden) return;
   if (document.activeElement !== frootDegEl) frootDegEl.value = String(frootDeg);
   frootResetEl.disabled = frootDeg === 2 && frootSide === 'right';
-  var sideFor = [getLang(), G.order, frootSide].join('|');
+  var sideFor = [getLang(), G.order, frootSide, frootDeg].join('|');
   if (sideFor !== frootSideBuilt){
     frootSideBuilt = sideFor;
     var was = frootEl.querySelector('.flog-side'), held = !!was && was.contains(document.activeElement);
@@ -22232,7 +22233,7 @@ function frootLabel(G, pt, beadR){
   var d = frootSign(pt, fs, half);
   g.appendChild(svgEl('path', { 'class': 'froot-halo', d: d, 'stroke-width': num(fs * 0.2) }));
   g.appendChild(svgEl('path', { 'class': 'froot-sign', d: d, 'stroke-width': num(fs * 0.055) }));
-  g.appendChild(svgEl('text', { 'class': 'froot-index', x: num(pt[0] - half - fs * 0.26), y: num(pt[1] - fs * 0.14), 'font-size': num(fs * 0.46), 'text-anchor': 'end' })).textContent = String(frootDeg);
+  g.appendChild(frootIndex(pt, fs, half));
   return g;
 }
 // The radical round a bead at pt, its line half over and past the bead's
@@ -22241,8 +22242,16 @@ function frootSign(pt, fs, half){
   var l = pt[0] - half, at = function(x, y){ return num(x) + ' ' + num(y); };
   return 'M' + at(l - fs * 0.56, pt[1] + fs * 0.1) + 'L' + at(l - fs * 0.42, pt[1] + fs * 0.02) + 'L' + at(l - fs * 0.24, pt[1] + half) + 'L' + at(l, pt[1] - half) + 'H' + num(pt[0] + half);
 }
+// The degree in its crook.
+function frootIndex(pt, fs, half){
+  var text = svgEl('text', { 'class': 'froot-index', x: num(pt[0] - half - fs * 0.26), y: num(pt[1] - fs * 0.14), 'font-size': num(fs * 0.46), 'text-anchor': 'end' });
+  text.textContent = String(frootDeg);
+  return text;
+}
+// Both in small, for the side control's icons.
 function frootSideSign(svg, pt){
   ['is-halo', 'is-sign'].forEach(function(cls){ svg.appendChild(svgEl('path', { 'class': cls, d: frootSign(pt, 20, 9) })); });
+  svg.appendChild(frootIndex(pt, 20, 9));
 }
 // The roots' beads after =, as the Element operations window draws a and b's,
 // or the word none; and, for the PNG export, = and none in plain text. Each
