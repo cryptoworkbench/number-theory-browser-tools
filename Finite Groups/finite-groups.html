@@ -22149,26 +22149,30 @@ function frootLabel(G, pt, beadR){
 // or the word none; and, for the PNG export, = and none in plain text. Each
 // is a button that proves it, as in the root relations' table.
 function fillFroot(lab, list){
-  var had = lab.contains(document.activeElement) ? document.activeElement.getAttribute('data-root') : null;
   var f = lab.froot, hybrid = hybridOn(f.G), x = flogShown.el, none = lab.querySelector('.froot-none');
-  lab.querySelectorAll('.froot-plain, .froot-beads').forEach(function(el){ el.remove(); });
+  // The same roots drawn again keep their buttons: a button keeps the focus,
+  // and, pressed, its tooltip away until the pointer has left it.
+  var g = lab.querySelector('.froot-beads'), key = x + ':' + list.join(' ');
+  if (g && g.getAttribute('data-key') !== key){ g.remove(); g = null; }
+  lab.querySelectorAll('.froot-plain').forEach(function(el){ el.remove(); });
   var plain = function(x, size, text){
     lab.appendChild(svgEl('text', { 'class': 'flog-label is-plain froot-plain', x: num(x), y: num(f.pt[1]), 'font-size': num(size), 'text-anchor': 'start', 'stroke-width': num(size * 0.16) })).textContent = text;
   };
   plain(f.pt[0] + f.half + f.fs * 0.28, f.fs, '=');
   none.textContent = list.length ? '' : translate('cyclicGroups.rootsNone');
   if (!list.length){ plain(f.x, parseFloat(none.style.fontSize), none.textContent); return; }
-  var g = lab.appendChild(svgEl('g', { 'class': 'froot-beads' })), labelOf = beadLabels(f.G, f.r), step = frootStep(f), rows = Math.ceil(list.length / f.cols);
+  var old = g && Array.from(g.children);
+  if (!g) g = lab.appendChild(svgEl('g', { 'class': 'froot-beads', 'data-key': key }));
+  var labelOf = beadLabels(f.G, f.r), step = frootStep(f), rows = Math.ceil(list.length / f.cols);
   list.forEach(function(y, i){
     var p = [f.x + f.r + (i % f.cols) * step, f.pt[1] + (Math.floor(i / f.cols) - (rows - 1) / 2) * step];
     var look = drawn.paint(y), attrs = { 'class': 'bead ' + look.cls, cx: num(p[0]), cy: num(p[1]), r: num(f.r), 'data-el': y };
     if (look.style) attrs.style = look.style;
     var say = translate(hybrid ? 'cyclicGroups.rootsProveMul' : 'cyclicGroups.rootsProve', { y: elText(f.G, y), d: frootDeg, el: elText(f.G, x) });
-    var btn = g.appendChild(svgEl('g', { 'class': 'froot-bead', role: 'button', tabindex: 0, 'data-root': y, 'aria-label': say }));
-    btn.appendChild(svgEl('title', {})).textContent = say;
-    btn.appendChild(svgEl('circle', attrs));
-    btn.appendChild(labelOf(y, p));
-    if (had === String(y)) btn.focus({ preventScroll: true });
+    var btn = old ? old[i] : g.appendChild(svgEl('g', { 'class': 'froot-bead', role: 'button', tabindex: 0, 'data-root': y }));
+    btn.setAttribute('data-title', say);
+    btn.setAttribute('aria-label', say);
+    btn.replaceChildren(svgEl('circle', attrs), labelOf(y, p));
   });
 }
 flogLayerEl.addEventListener('click', function(e){ proveFroot(e.target.closest('.froot-bead')); });
