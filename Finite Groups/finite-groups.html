@@ -9770,7 +9770,7 @@ var RING_CTX_ITEMS = [
   // is on (open, or minimized to the taskbar).
   { key: 'cyclicGroups.flogMenu', icon: '\u33d2', keys: 'cyclicGroups.flogKeys', on: function(){ return flogOn; }, run: function(){ openFlog(); } },
   // The Nth degree root's, which takes the logarithm's place (one at a time).
-  { key: 'cyclicGroups.frootMenu', icon: '\u221a', on: function(){ return frootOn; }, run: function(){ openFroot(); } },
+  { key: 'cyclicGroups.frootMenu', icon: '\u221a', keys: 'cyclicGroups.frootKeys', on: function(){ return frootOn; }, run: function(){ openFroot(); } },
   // The position mode (see setLiftMode), ticked while it is on.
   { key: 'cyclicGroups.liftMenu', icon: '\u2725', keys: 'cyclicGroups.liftKeys', on: function(){ return liftMode && liftOf === 'ring'; }, run: function(){ setLiftMode(!(liftMode && liftOf === 'ring'), 'ring'); } },
   // Show, just above the Swap section (Diffie–Hellman is put in above it,
@@ -17684,7 +17684,7 @@ window.addEventListener('keydown', function(e){
 // Reduce to structure's option for it and the ring menu's Reduce to do, once
 // the ring is up, wherever the focus is: taken before the focused control
 // sees it, so no field or dropdown steps on it as well. With G already its
-// own structure, it does nothing. Ctrl + R is the browser's own, to reload.
+// own structure, it does nothing.
 window.addEventListener('keydown', function(e){
   if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key !== 'ArrowDown') return;
   if (IS_PREVIEW || IS_MOBILE || !drawn || !toolOpen) return;
@@ -17913,16 +17913,20 @@ window.addEventListener('keydown', function(e){
   setLiftMode(!(liftMode && liftOf === 'ring'), 'ring');
 });
 // Ctrl + S opens and closes the formula settings window (the pane's in the
-// ring holding it), and Ctrl + L the logarithm's (a minimized one
-// opens again), once the ring is up, in place of the browser's Save and
-// address bar.
+// ring holding it), Ctrl + L the logarithm's and Ctrl + R the Nth degree
+// root's (a minimized one opens again), once the ring is up, in place of the
+// browser's Save, address bar and reload; on the intro it reloads as ever.
 window.addEventListener('keydown', function(e){
-  if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || (e.code !== 'KeyS' && e.code !== 'KeyL')) return;
+  if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || (e.code !== 'KeyS' && e.code !== 'KeyL' && e.code !== 'KeyR')) return;
   if (IS_PREVIEW || IS_MOBILE || !drawn || !toolOpen) return;
   e.preventDefault();
   // The pane's window is in the host, which alone knows whether it shows.
   if (e.code === 'KeyS' && IS_ISOPANE) tellHost({ isopane: 'fsetopen', toggle: true });
   else if (e.code === 'KeyS') toggleFset(0);
+  else if (e.code === 'KeyR'){
+    if (frootOn && frootOpen) closeFroot();
+    else openFroot();
+  }
   else if (flogOn && flogOpen) closeFlog();
   else openFlog();
 });
@@ -22102,14 +22106,15 @@ function openFroot(){
   blinkLinked(frootEl);
   mirrorToUrl(G);
 }
-$('froot-close').addEventListener('click', function(){
+function closeFroot(){
   frootOn = frootOpen = false;
   flogAt = null;
   if (!drawn) return;
   syncFrootWin(drawn.G);
   redrawRing();
   mirrorToUrl(drawn.G);
-});
+}
+$('froot-close').addEventListener('click', closeFroot);
 $('froot-min').addEventListener('click', function(){
   frootOpen = false;
   if (!drawn) return;
