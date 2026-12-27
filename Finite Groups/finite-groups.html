@@ -1428,6 +1428,11 @@
   .flog-math-box > math{ display:inline math; white-space:nowrap; color:var(--text); font-family:var(--font-math); font-weight:400; text-shadow:0 0 .08em var(--bg-1), 0 0 .08em var(--bg-1), 0 0 .16em var(--bg-1), 0 0 .16em var(--bg-1); }
   .flog-math-box > math{ justify-self:start; }
   .flog-math-box > math.is-left{ justify-self:end; }
+  /* Its background, a window's card with a hole round the bead (see
+     paintFlogCard); on it the text needs no halo. */
+  .flog-card{ fill:var(--surface); stroke:var(--panel-border); stroke-width:1; pointer-events:none; }
+  .flog.has-card .flog-math-box > math{ text-shadow:none; }
+  .flog.has-card .flog-label{ stroke:none; }
   .flog-label{ fill:var(--text); font-family:var(--font-sans); font-weight:600; dominant-baseline:central; pointer-events:none; paint-order:stroke; stroke:var(--bg-1); stroke-linejoin:round; }
   .fs-win-body.is-ring > .dh-plot{ width:min(430px, 46%); }
   /* Exploring cosets: a pizza of [G : ⟨h⟩] equal slices, each red once its
@@ -21268,6 +21273,8 @@ var flogOn = false, flogOpen = false, flogTaskShown = false, flogBuilt = null;
 var flogBase = null, flogFollow = null, flogWheelOn = false;
 // The side of the circle the label stands on, 'right' or 'left'.
 var flogSide = 'right';
+// Whether the label stands on a background of its own.
+var flogBg = false;
 // The ring the label is drawn on (flogCtx), and the bead it is on with
 // every bead's last angle from the label's place (flogAt).
 // The label lives in its own layer, which the ring's redraws leave alone;
@@ -21335,12 +21342,12 @@ function syncFlogWin(G){
   if (flogFollow === 'arrange' && flogArrangeBase(G) === null) flogFollow = null;
   if (flogEl.hidden){ flogBuilt = null; return; }
   var base = G.generators.length ? flogBaseOf(G) : null;
-  var built = [G.key, G.generators.join(','), base, flogFollow, flogArrangeBase(G) !== null, flogWheelOn, flogSide, getLang()].join('|');
+  var built = [G.key, G.generators.join(','), base, flogFollow, flogArrangeBase(G) !== null, flogWheelOn, flogSide, flogBg, getLang()].join('|');
   if (built === flogBuilt) return;
   flogBuilt = built;
   // Focus inside comes back to the same control.
   var held = flogEl.contains(document.activeElement) ? document.activeElement : null;
-  var heldAt = !held ? null : held.closest('.flog-side') ? '.flog-side [aria-pressed="true"]' : held.closest('.lb-follow-expr') ? '.lb-follow-expr' : held.closest('.lb-follow-arrange') ? '.lb-follow-arrange' : held.closest('.lb-scroll') ? '.lb-scroll' : held.closest('.lb-box') ? '.lb-list input:checked' : null;
+  var heldAt = !held ? null : held.closest('.flog-side') ? '.flog-side [aria-pressed="true"]' : held.closest('.flog-bg') ? '.flog-bg' : held.closest('.lb-follow-expr') ? '.lb-follow-expr' : held.closest('.lb-follow-arrange') ? '.lb-follow-arrange' : held.closest('.lb-scroll') ? '.lb-scroll' : held.closest('.lb-box') ? '.lb-list input:checked' : null;
   var ctl = document.createElement('div');
   ctl.className = 'fset-gen';
   var note = document.createElement('p');
@@ -21352,6 +21359,7 @@ function syncFlogWin(G){
     ctl.appendChild(flogFollowButton(G, 'expr'));
     ctl.appendChild(flogFollowButton(G, 'arrange'));
     ctl.appendChild(flogSideSeg(G));
+    ctl.appendChild(flogBgButton());
   }
   flogBodyEl.replaceChildren(ctl);
   var back = heldAt && flogBodyEl.querySelector(heldAt);
@@ -21408,6 +21416,23 @@ function setFlogSide(side){
   syncFlogWin(drawn.G);
   placeFlog();
   mirrorToUrl(drawn.G);
+}
+// Under it, Background: pressed, the label stands on a card.
+function flogBgButton(){
+  var btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'lb-skip lb-anyway lb-follow flog-bg';
+  btn.setAttribute('aria-pressed', flogBg ? 'true' : 'false');
+  btn.textContent = translate('cyclicGroups.flogBg');
+  btn.title = translate('cyclicGroups.flogBgTip');
+  btn.addEventListener('click', function(){
+    if (!drawn) return;
+    flogBg = !flogBg;
+    syncFlogWin(drawn.G);
+    placeFlog();
+    mirrorToUrl(drawn.G);
+  });
+  return btn;
 }
 // The boxes, one per generator, written as the formulas' subscripts write it.
 function flogBaseRow(G, base){
@@ -21782,12 +21807,14 @@ function placeFlog(){
   var pt = polar(c.box.cx, c.box.cy, c.box.R, T), base = flogBaseOf(G);
   // Built once for its place, size and base; a bead landing only changes k,
   // so the ring's redraw on each landing leaves it be.
-  var lab = flogLayerEl.firstChild, built = [c.key, base, num(pt[0]), num(pt[1]), num(c.beadR)].join('|');
+  var lab = flogLayerEl.firstChild, built = [c.key, base, num(pt[0]), num(pt[1]), num(c.beadR), flogBg].join('|');
   if (!lab || lab.getAttribute('data-built') !== built){
     lab = flogLabel(G, base, pt, c.beadR);
     lab.setAttribute('data-built', built);
     flogLayerEl.replaceChildren(lab);
     flogShown = null;
+    if (flogCardWatch) flogCardWatch.disconnect();
+    if (flogBg) watchFlogCard(lab, pt, c.beadR, String(G.order - 1).length);
   }
   if (!flogShown || flogShown.el !== el){
     var k = String(lap(G, base, G.order).indexOf(el));
@@ -21801,6 +21828,10 @@ function placeFlog(){
 function flogLabel(G, base, pt, beadR){
   var g = svgEl('g', { 'class': 'flog' });
   var fs = Math.max(18, Math.min(44, beadR * 2.1)), gap = fs * 0.1;
+  if (flogBg){
+    g.classList.add('has-card');
+    g.appendChild(svgEl('path', { 'class': 'flog-card', 'fill-rule': 'evenodd' }));
+  }
   g.appendChild(flogMath(G, base, pt, fs, beadR + gap));
   var attrs = function(x, anchor){ return { 'class': 'flog-label is-plain', x: num(x), y: num(pt[1]), 'font-size': num(fs), 'text-anchor': anchor, 'stroke-width': num(fs * 0.16) }; };
   var left = svgEl('text', attrs(pt[0] - beadR - gap, 'end'));
@@ -21816,6 +21847,35 @@ function flogLabel(G, base, pt, beadR){
   g.appendChild(left);
   g.appendChild(right);
   return g;
+}
+// The label's card is drawn to the typeset text's size, taken once that is
+// laid out, and again when it changes (the math font arriving, a hidden
+// ring shown).
+var flogCardWatch = null;
+function watchFlogCard(lab, pt, beadR, digits){
+  flogCardWatch = new ResizeObserver(function(){ paintFlogCard(lab, pt, beadR, digits); });
+  flogCardWatch.observe(lab.querySelector('.flog-math-box > math'));
+}
+// The card, with a hole at the place where the bead under the label shows,
+// and the beads pass by as the ring turns. It has room for the group's
+// longest k, so it stays as it is from bead to bead.
+function paintFlogCard(lab, pt, beadR, digits){
+  var fo = lab.querySelector('.flog-math'), sides = fo.querySelectorAll('.flog-math-box > math'), kEl = fo.querySelector('.flog-k');
+  var foBox = fo.getBoundingClientRect();
+  if (!foBox.width) return;
+  var unit = +fo.getAttribute('width') / foBox.width, k = kEl.textContent;
+  var fs = parseFloat(fo.querySelector('.flog-math-box').style.fontSize), gap = fs * 0.1, pad = fs * 0.35;
+  kEl.textContent = '0'.repeat(digits);
+  var x0 = pt[0] - beadR - gap - sides[0].getBoundingClientRect().width * unit - pad;
+  var x1 = pt[0] + beadR + gap + sides[1].getBoundingClientRect().width * unit + pad;
+  kEl.textContent = k;
+  var h = Math.max(fs * 1.1, beadR + pad), y0 = pt[1] - h, y1 = pt[1] + h, c = Math.min(12, h / 2), hole = beadR + 0.5;
+  var corner = function(x, y){ return 'A' + num(c) + ' ' + num(c) + ' 0 0 1 ' + num(x) + ' ' + num(y); };
+  var half = function(x){ return 'A' + num(hole) + ' ' + num(hole) + ' 0 0 1 ' + num(x) + ' ' + num(pt[1]); };
+  lab.querySelector('.flog-card').setAttribute('d',
+    'M' + num(x0 + c) + ' ' + num(y0) + 'H' + num(x1 - c) + corner(x1, y0 + c) + 'V' + num(y1 - c) + corner(x1 - c, y1) +
+    'H' + num(x0 + c) + corner(x0, y1 - c) + 'V' + num(y0 + c) + corner(x0 + c, y0) + 'Z' +
+    'M' + num(pt[0] - hole) + ' ' + num(pt[1]) + half(pt[0] + hole) + half(pt[0] - hole) + 'Z');
 }
 // log_b( and ) = k in MathML, as mapLog writes a logarithm (a curve's base
 // a point), the first ending and the second starting half a gap (the
@@ -30595,6 +30655,7 @@ function isoHref(mode, n, gen, curve){
   q.delete('flogbase');
   q.delete('flogfollow');
   q.delete('flogside');
+  q.delete('flogbg');
   q.delete('roots');
   q.delete('rootsmin');
   q.delete('skiplog');
@@ -34156,7 +34217,7 @@ function stateQuery(){
   else q.delete('roots');
   if (rootsEl !== null && !rootsOpen) q.set('rootsmin', '1');
   else q.delete('rootsmin');
-  // The logarithm: on (open or minimized), its base and its side.
+  // The logarithm: on (open or minimized), its base, side and background.
   if (flogOn) q.set('flog', flogOpen ? 'open' : 'min');
   else q.delete('flog');
   if (flogOn && flogFollow) q.set('flogfollow', flogFollow === 'expr' ? '1' : 'arrange');
@@ -34165,6 +34226,8 @@ function stateQuery(){
   else q.delete('flogbase');
   if (flogOn && flogSide === 'left') q.set('flogside', 'left');
   else q.delete('flogside');
+  if (flogOn && flogBg) q.set('flogbg', '1');
+  else q.delete('flogbg');
   q.delete('fmapopen');
   q.delete('fmapmin');
   if (state.subFormulaRowR !== 'none') q.set('subformularowr', state.subFormulaRowR);
@@ -37575,6 +37638,7 @@ function loadState(query, link){
   flogOpen = query.get('flog') === 'open';
   flogFollow = query.get('flogfollow') === '1' ? 'expr' : query.get('flogfollow') === 'arrange' ? 'arrange' : null;
   flogSide = query.get('flogside') === 'left' ? 'left' : 'right';
+  flogBg = query.get('flogbg') === '1';
   var flogQ = intOrNull(query.get('flogbase'));
   flogBase = flogQ !== null && flogQ >= 0 ? flogQ : null;
   syncSolidWins();

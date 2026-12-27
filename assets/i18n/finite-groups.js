@@ -219,7 +219,7 @@
    and unlinked), and fsetWinTitleGroup, fsetMenu, fsetTabMap,
    fsetCatSub and fsetCatScale (the headings of the Formulas tab's two categories), scaleForm, scaleFormOwn, scaleFormTip and scaleFormCurve (the second one's Notation setting),
    fsetTabIso, isoMapIntro and isoMapLabel (the settings window's Isomorphism tab, choosing which isomorphism two locked rings are locked through),
-   barSwapCols (its grid's swap of what the Size and Index columns hold), formulaGrip (the main area's drag grip beside each formula), logBaseFollow, logBaseFollowTip and logBaseFollowOff (the settings window's Follow expression slider button), flogMenu, flogTitle, flogShow, flogIntro, flogIntroLeft, flogSide, flogSideLeftTip, flogSideRightTip, flogNoGen, flogWheel, flogFollowArrange, flogFollowArrangeTip and flogFollowArrangeOff (the Logarithm window opened from the ring's right-click menu, its bottom-bar task, its sentence and its wheel switch), fsetDevViews, fsetViewStandard, fsetTabSliders, fsetShow and fsetHide (that window as one Formula
+   barSwapCols (its grid's swap of what the Size and Index columns hold), formulaGrip (the main area's drag grip beside each formula), logBaseFollow, logBaseFollowTip and logBaseFollowOff (the settings window's Follow expression slider button), flogMenu, flogTitle, flogShow, flogIntro, flogIntroLeft, flogSide, flogBg, flogBgTip, flogSideLeftTip, flogSideRightTip, flogNoGen, flogWheel, flogFollowArrange, flogFollowArrangeTip and flogFollowArrangeOff (the Logarithm window opened from the ring's right-click menu, its bottom-bar task, its sentence and its wheel switch), fsetDevViews, fsetViewStandard, fsetTabSliders, fsetShow and fsetHide (that window as one Formula
    settings window per group, the ring's and an open pane's, its right-click
    menu of developer views (its own, Sliders and Map),
    and the menu items opening it from the ring, a formula and a row), fslTitleComplexity and
@@ -1694,6 +1694,8 @@
       flogIntro: 'The rightmost bead always shows its logarithm, to the base picked here:',
       flogIntroLeft: 'The leftmost bead always shows its logarithm, to the base picked here:',
       flogSide: 'Side of the circle',
+      flogBg: 'Background',
+      flogBgTip: 'Put a background behind the logarithm, with a hole that keeps its bead in view',
       flogSideLeftTip: 'Show the logarithm over the leftmost bead of the circle',
       flogSideRightTip: 'Show the logarithm over the rightmost bead of the circle',
       flogNoGen: 'This group is not cyclic, so it has no generator to use as the base of a logarithm.',
