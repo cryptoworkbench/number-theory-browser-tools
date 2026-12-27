@@ -1446,14 +1446,14 @@
   /* On it the text needs no halo, but see-through. */
   .flog.has-card:is(.is-rest-frost, .is-rest-solid, .is-hot) .flog-math-box math{ text-shadow:none; }
   /* The Nth degree root's label (see frootLabel): the radical is drawn, its
-     line over the bead, and after = stand the roots, in rows when many. */
+     line over the bead, and after = stand the roots' beads, in rows when many. */
   .froot-sign, .froot-halo{ fill:none; stroke:var(--text); stroke-linecap:round; stroke-linejoin:round; pointer-events:none; }
   .froot-halo{ stroke:var(--bg-1); }
   .flog.has-card .froot-halo{ stroke:none; }
   .froot-index{ fill:var(--text); font-family:var(--font-math); pointer-events:none; }
   .flog.is-root .flog-math-box{ grid-template-rows:100%; }
   .froot-out{ justify-self:start; display:flex; align-items:center; gap:.28em; padding-inline-start:.28em; color:var(--text); }
-  .froot-set{ display:grid; justify-items:start; align-items:baseline; gap:.2em .3em; white-space:nowrap; }
+  .froot-beads{ pointer-events:none; }
   .froot-none{ font-family:var(--font-sans); color:var(--text-dim); }
   #froot-degree{ font:inherit; color:var(--text); background:var(--bg-1); border:1px solid var(--panel-border-strong); border-radius:var(--radius-ctl); }
   .froot-degree{ display:flex; align-items:center; justify-content:center; gap:8px; margin:2px 0; font-size:.85rem; color:var(--text); }
@@ -22089,10 +22089,6 @@ frootResetEl.addEventListener('click', function(e){
   // Greyed out now, it hands a keyboard's focus to the degree.
   if (e.detail === 0) frootDegEl.focus();
 });
-// A root as the beads write it, its zeros in front with the padding on.
-function frootText(G, y){
-  return G.pts ? elText(G, y) : padNum(balEl(G, y), G.els.reduce(function(m, x){ return Math.max(m, Math.abs(balEl(G, x))); }, 0));
-}
 // Every element's roots of the degree, and how many the most of them are.
 var frootTable = null;
 function frootRoots(G){
@@ -22109,13 +22105,13 @@ function frootRoots(G){
 }
 // The label, its roots left for fillFroot: the radical drawn, its line over
 // the bead's room, the degree in its crook (a square root's is left out, as
-// it is written), then =. The more roots an element has, the smaller they
-// are written, in rows.
+// it is written), then =. The more roots an element has, the smaller their
+// beads, in rows; never too small to read, however small the ring's are.
 function frootLabel(G, pt, beadR){
   var g = svgEl('g', { 'class': 'flog is-root' });
   var fs = Math.max(18, Math.min(44, beadR * 2.1)), gap = fs * 0.1, half = beadR + gap;
-  var most = frootRoots(G).most, step = most < 2 ? [1, 1] : most < 3 ? [0.8, 2] : most < 4 ? [0.64, 3] : most < 5 ? [0.7, 2] : most <= 12 ? [0.5, 4] : most <= 24 ? [0.42, 6] : [0.34, 10];
-  g.froot = { G: G, pt: pt, fs: fs, half: half, size: Math.max(Math.min(fs, 11), fs * step[0] * (G.pts ? 0.75 : 1)), cols: G.pts ? Math.max(2, step[1] / 2) : step[1] };
+  var most = frootRoots(G).most, step = most <= 3 ? [21, 13, 3] : most <= 4 ? [17, 13, 2] : most <= 12 ? [14, 12, 4] : most <= 24 ? [12, 11, 6] : [10, 10, 8];
+  g.froot = { G: G, pt: pt, fs: fs, half: half, r: Math.max(step[1], G.pts ? 14 : 0, Math.min(step[0], beadR)), cols: step[2], x: pt[0] + half + fs * 1.22 };
   if (labelCard(G)){
     g.classList.add('has-card');
     g.appendChild(svgEl('path', { 'class': 'flog-card', 'fill-rule': 'evenodd' }));
@@ -22132,9 +22128,9 @@ function frootLabel(G, pt, beadR){
   var out = box.appendChild(document.createElement('div'));
   out.className = 'froot-out';
   out.appendChild(mEl('math', [mo('=', true)], { dir: 'ltr' }));
-  var set = out.appendChild(document.createElement('div'));
-  set.className = 'froot-set';
-  set.style.fontSize = num(g.froot.size) + 'px';
+  var none = out.appendChild(document.createElement('span'));
+  none.className = 'froot-none';
+  none.style.fontSize = num(Math.max(11, fs * 0.55)) + 'px';
   var l = pt[0] - half, r = pt[0] + half, t = pt[1] - half, at = function(x, y){ return num(x) + ' ' + num(y); };
   var d = 'M' + at(l - fs * 0.56, pt[1] + fs * 0.1) + 'L' + at(l - fs * 0.42, pt[1] + fs * 0.02) + 'L' + at(l - fs * 0.24, pt[1] + half) + 'L' + at(l, t) + 'H' + num(r);
   g.appendChild(svgEl('path', { 'class': 'froot-halo', d: d, 'stroke-width': num(fs * 0.2) }));
@@ -22145,52 +22141,40 @@ function frootLabel(G, pt, beadR){
   }
   return g;
 }
-// The roots written after =, and their plain text for the PNG export.
+// The roots' beads after =, as the Element operations window draws a and b's,
+// or the word none; and, for the PNG export, = and none in plain text.
 function fillFroot(lab, list){
-  var f = lab.froot, set = lab.querySelector('.froot-set'), cols = Math.min(f.cols, list.length) || 1;
-  set.style.gridTemplateColumns = 'repeat(' + cols + ', max-content)';
-  set.replaceChildren();
-  lab.querySelectorAll('.froot-plain').forEach(function(t){ t.remove(); });
-  var plain = function(x, y, size, text){
-    lab.appendChild(svgEl('text', { 'class': 'flog-label is-plain froot-plain', x: num(x), y: num(y), 'font-size': num(size), 'text-anchor': 'start', 'stroke-width': num(size * 0.16) })).textContent = text;
+  var f = lab.froot, none = lab.querySelector('.froot-none');
+  lab.querySelectorAll('.froot-plain, .froot-beads').forEach(function(el){ el.remove(); });
+  var plain = function(x, size, text){
+    lab.appendChild(svgEl('text', { 'class': 'flog-label is-plain froot-plain', x: num(x), y: num(f.pt[1]), 'font-size': num(size), 'text-anchor': 'start', 'stroke-width': num(size * 0.16) })).textContent = text;
   };
-  var x0 = f.pt[0] + f.half + f.fs * 0.28;
-  plain(x0, f.pt[1], f.fs, '=');
-  if (!list.length){
-    var none = set.appendChild(document.createElement('span'));
-    none.className = 'froot-none';
-    var small = Math.max(11, f.fs * 0.55);
-    none.style.fontSize = num(small) + 'px';
-    none.textContent = translate('cyclicGroups.rootsNone');
-    plain(x0 + f.fs * 0.86, f.pt[1], small, none.textContent);
-    return;
-  }
-  var texts = list.map(function(y, i){ return frootText(f.G, y) + (i < list.length - 1 ? ',' : ''); });
+  plain(f.pt[0] + f.half + f.fs * 0.28, f.fs, '=');
+  none.textContent = list.length ? '' : translate('cyclicGroups.rootsNone');
+  if (!list.length){ plain(f.x, parseFloat(none.style.fontSize), none.textContent); return; }
+  var g = lab.appendChild(svgEl('g', { 'class': 'froot-beads' })), labelOf = beadLabels(f.G, f.r), step = frootStep(f), rows = Math.ceil(list.length / f.cols);
   list.forEach(function(y, i){
-    var el = f.G.pts ? mPoint(f.G.pts[y]) : mn(frootText(f.G, y));
-    set.appendChild(mEl('math', [i < list.length - 1 ? mrow(el, mo(',', true)) : el], { dir: 'ltr' }));
+    var p = [f.x + f.r + (i % f.cols) * step, f.pt[1] + (Math.floor(i / f.cols) - (rows - 1) / 2) * step];
+    var look = drawn.paint(y), attrs = { 'class': 'bead ' + look.cls, cx: num(p[0]), cy: num(p[1]), r: num(f.r) };
+    if (look.style) attrs.style = look.style;
+    g.appendChild(svgEl('circle', attrs));
+    // Not the ring's own bead, which is looked up by its element.
+    var label = g.appendChild(labelOf(y, p));
+    label.removeAttribute('data-el');
   });
-  for (var i = 0, rows = Math.ceil(list.length / cols); i < rows; i++)
-    plain(x0 + f.fs * 0.86, f.pt[1] + (i - (rows - 1) / 2) * f.size * 1.3, f.size, texts.slice(i * cols, (i + 1) * cols).join(' '));
 }
+// From one bead's centre to the next one's.
+function frootStep(f){ return 2 * f.r + Math.max(3, f.r * 0.3); }
 // The room its card needs, for the longest list of roots in the group, so it
 // stays as it is from bead to bead.
 function frootRoom(lab, unit, pad){
-  var f = lab.froot, table = frootRoots(f.G), long = [], len = -1;
-  table.of.forEach(function(l){
-    var n = l.length === table.most ? l.map(function(y){ return frootText(f.G, y); }).join(' ').length : -1;
-    if (n > len){ len = n; long = l; }
-  });
-  var set = lab.querySelector('.froot-set'), out = lab.querySelector('.froot-out'), w = 0, h = 0;
-  [[], long].forEach(function(l){
-    fillFroot(lab, l);
-    w = Math.max(w, out.getBoundingClientRect().width * unit);
-    h = Math.max(h, set.getBoundingClientRect().height * unit);
-  });
-  fillFroot(lab, table.of.get(flogShown ? flogShown.el : null) || []);
+  var f = lab.froot, table = frootRoots(f.G), step = frootStep(f), none = lab.querySelector('.froot-none'), was = none.textContent;
+  none.textContent = translate('cyclicGroups.rootsNone');
+  var beads = 2 * f.r - step, w = Math.max(none.getBoundingClientRect().width * unit, beads + step * Math.min(f.cols, table.most));
+  none.textContent = was;
   var index = lab.querySelector('.froot-index'), x0 = f.pt[0] - f.half - f.fs * 0.6;
   if (index) x0 = Math.min(x0, index.getBBox().x);
-  return { x0: x0 - pad, x1: f.pt[0] + f.half + w + pad, h: h / 2 + pad * 0.6 };
+  return { x0: x0 - pad, x1: f.x + w + pad, h: (beads + step * Math.ceil(table.most / f.cols)) / 2 + pad * 0.6 };
 }
 
 /* ---------- the root relations ---------- */
@@ -22435,9 +22419,9 @@ if (window.ResizeObserver) new ResizeObserver(syncRootsMore).observe(rootsBodyEl
 // Called as the ring is drawn: the label goes over it, outside the turning
 // ring, so it never moves.
 function drawFlog(G, beads, box, beadR){
-  flogCtx = { G: G, beads: beads, box: box, beadR: beadR, key: [G.key, dirSign(), arrangement(G).join(',')].join('|'),
-    // The roots are written as the elements are now.
-    text: frootOn ? [hybridOn(G), getLang()].concat(G.els.map(function(y){ return frootText(G, y); })).join(' ') : '' };
+  flogCtx = { G: G, beads: beads, box: box, beadR: beadR, key: [G.key, dirSign(), arrangement(G).join(',')].join('|') };
+  // The roots' beads are drawn as the ring's now are.
+  if (frootOn) flogShown = null;
   placeFlog();
 }
 // The label's place on a side of a ring of m beads, clockwise from the top.
@@ -22476,7 +22460,7 @@ function placeFlog(){
   var pt = polar(c.box.cx, c.box.cy, c.box.R, T), base = log ? flogBaseOf(G) : null;
   // Built once for its place, size and base; a bead landing only changes k,
   // so the ring's redraw on each landing leaves it be.
-  var lab = flogLayerEl.firstChild, built = [c.key, log ? 'log ' + base : 'root ' + frootDeg + ' ' + c.text, num(pt[0]), num(pt[1]), num(c.beadR), labelCard(G)].join('|');
+  var lab = flogLayerEl.firstChild, built = [c.key, log ? 'log ' + base : 'root ' + frootDeg + ' ' + hybridOn(G) + ' ' + getLang(), num(pt[0]), num(pt[1]), num(c.beadR), labelCard(G)].join('|');
   if (!lab || lab.getAttribute('data-built') !== built){
     lab = log ? flogLabel(G, base, pt, c.beadR) : frootLabel(G, pt, c.beadR);
     lab.setAttribute('data-built', built);
@@ -35428,7 +35412,7 @@ function snapshotRing(){
   // A long list of roots runs past the square: the image grows as much on
   // both sides, so the ring stays in its middle.
   var past = 0;
-  flogLayerEl.querySelectorAll('.is-root > :is(.flog-card, .froot-plain)').forEach(function(el){
+  flogLayerEl.querySelectorAll('.is-root > :is(.flog-card, .froot-plain, .froot-beads)').forEach(function(el){
     var b = el.getBBox();
     past = Math.max(past, Math.ceil(b.x + b.width + 12 - SIZE));
   });
