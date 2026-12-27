@@ -2041,7 +2041,22 @@
      list's do: no scrollbar, a fade at an edge with more rows beyond it, and
      over it a count of those rows (syncOpsMore). */
   .prime-pop.ops-pop{ position:fixed; width:min(278px, calc(100vw - 16px)); }
-  .ops-pop > .prime-pop-grid{ scrollbar-width:none; }
+  .ops-pop > .prime-pop-grid{ scrollbar-width:none; justify-content:space-between; align-content:start; }
+  /* Pulled to a height of its own (fitOpsPop), its rows fill it. */
+  .prime-pop.ops-pop.is-sized{ display:flex; flex-direction:column; }
+  .ops-pop.is-sized > .prime-pop-title{ flex:none; }
+  .ops-pop.is-sized > .prime-pop-grid{ flex:1 1 auto; min-height:0; max-height:none; }
+  /* Its edges and corners resize it, as a window's do. */
+  .ops-pop-grip{ position:absolute; z-index:3; touch-action:none; }
+  .ops-pop-grip:is([data-edge="t"], [data-edge="b"]){ left:12px; right:12px; height:5px; cursor:ns-resize; }
+  .ops-pop-grip:is([data-edge="l"], [data-edge="r"]){ top:12px; bottom:12px; width:5px; cursor:ew-resize; }
+  .ops-pop-grip:is([data-edge="tl"], [data-edge="tr"], [data-edge="bl"], [data-edge="br"]){ width:12px; height:12px; }
+  .ops-pop-grip:is([data-edge="tl"], [data-edge="br"]){ cursor:nwse-resize; }
+  .ops-pop-grip:is([data-edge="tr"], [data-edge="bl"]){ cursor:nesw-resize; }
+  .ops-pop-grip[data-edge^="t"]{ top:0; }
+  .ops-pop-grip[data-edge^="b"]{ bottom:0; }
+  .ops-pop-grip:is([data-edge="l"], [data-edge="tl"], [data-edge="bl"]){ left:0; }
+  .ops-pop-grip:is([data-edge="r"], [data-edge="tr"], [data-edge="br"]){ right:0; }
   .ops-pop > .prime-pop-grid::-webkit-scrollbar{ display:none; }
   .ops-pop > .prime-pop-grid.is-more-below{ -webkit-mask-image:linear-gradient(to bottom, var(--ink) calc(100% - 28px), transparent); mask-image:linear-gradient(to bottom, var(--ink) calc(100% - 28px), transparent); }
   .ops-pop > .prime-pop-grid.is-more-above{ -webkit-mask-image:linear-gradient(to bottom, transparent, var(--ink) 28px); mask-image:linear-gradient(to bottom, transparent, var(--ink) 28px); }
@@ -20716,6 +20731,20 @@ function openOpsPop(btn, which, ofPane){
   });
   grid.addEventListener('scroll', syncOpsMore, { passive: true });
   el.append(head, grid, more[0], more[1]);
+  ['t', 'b', 'l', 'r', 'tl', 'tr', 'bl', 'br'].forEach(function(edge){
+    var grip = el.appendChild(document.createElement('div'));
+    grip.className = 'ops-pop-grip';
+    grip.setAttribute('data-edge', edge);
+    grip.setAttribute('aria-hidden', 'true');
+    grip.title = translate('cyclicGroups.resizeTitle');
+    grip.addEventListener('mousedown', function(e){ e.preventDefault(); });
+    grip.addEventListener('pointerdown', pullOpsPop);
+    grip.addEventListener('dblclick', function(){
+      opsPopSize = { w: null, h: null };
+      placeOpsPop();
+      syncOpsMore();
+    });
+  });
   var fill = function(X, to){
     var labelOf = beadLabels(X, OPS_CHIP_R);
     G.els.map(function(x){ return [x, to(x)]; }).filter(function(p){ return p[1] !== undefined; })
@@ -20748,6 +20777,48 @@ function openOpsPop(btn, which, ofPane){
   focusOpsChip(grid.querySelector('[aria-current]') || grid.firstChild);
   syncOpsMore();
 }
+// The size its edges were pulled to, for a's and b's alike until the page
+// goes; null as it comes. A double click on an edge puts that back.
+var opsPopSize = { w: null, h: null };
+var OPS_POP_MIN_W = 174, OPS_POP_MIN_H = 118; // three beads wide, a row in full
+// Given that size, within the room there is and no taller than its rows.
+function fitOpsPop(maxW, maxH){
+  var el = opsPop.el, w = opsPopSize.w, h = opsPopSize.h, scrolled = opsPop.grid.scrollTop;
+  el.style.width = w === null ? '' : num(Math.max(OPS_POP_MIN_W, Math.min(w, maxW))) + 'px';
+  el.style.height = '';
+  el.classList.toggle('is-sized', h !== null);
+  if (h !== null) el.style.height = num(Math.min(el.offsetHeight, Math.max(OPS_POP_MIN_H, Math.min(h, maxH)))) + 'px';
+  // Measured in full, it had nothing to scroll.
+  opsPop.grid.scrollTop = scrolled;
+}
+// Pulled by an edge or a corner, the opposite one stays where it is.
+function pullOpsPop(e){
+  if (e.button !== 0 || !opsPop) return;
+  var grip = e.currentTarget, edge = grip.getAttribute('data-edge'), el = opsPop.el;
+  var x = ptX(e), y = ptY(e), left = el.offsetLeft, top = el.offsetTop, w = el.offsetWidth, h = el.offsetHeight;
+  var west = edge.indexOf('l') !== -1, east = edge.indexOf('r') !== -1, north = edge.charAt(0) === 't', south = edge.charAt(0) === 'b';
+  var move = function(ev){
+    if (!opsPop || opsPop.el !== el) return;
+    if (west || east) opsPopSize.w = w + (west ? x - ptX(ev) : ptX(ev) - x);
+    if (north || south) opsPopSize.h = h + (north ? y - ptY(ev) : ptY(ev) - y);
+    fitOpsPop(west ? left + w - 8 : window.innerWidth / PAGE_ZOOM - left - 8, north ? top + h - 8 : window.innerHeight / PAGE_ZOOM - top - 8);
+    // Kept as it came out, so it never opens larger than it was seen.
+    if (west || east) opsPopSize.w = el.offsetWidth;
+    if (north || south) opsPopSize.h = el.offsetHeight;
+    if (west) el.style.left = num(left + w - el.offsetWidth) + 'px';
+    if (north) el.style.top = num(top + h - el.offsetHeight) + 'px';
+    syncOpsMore();
+  };
+  var end = function(){
+    grip.removeEventListener('pointermove', move);
+    grip.removeEventListener('pointerup', end);
+    grip.removeEventListener('pointercancel', end);
+  };
+  grip.setPointerCapture(e.pointerId);
+  grip.addEventListener('pointermove', move);
+  grip.addEventListener('pointerup', end);
+  grip.addEventListener('pointercancel', end);
+}
 // How many beads its rows have.
 function opsPopCols(chips){
   var n = 0;
@@ -20762,6 +20833,7 @@ function syncOpsMore(){
 // Under its place in the window, or over it where there is more room.
 function placeOpsPop(){
   var el = opsPop.el, at = boxOf(opsPop.btn.closest('.ops-pick')), w = window.innerWidth / PAGE_ZOOM, h = window.innerHeight / PAGE_ZOOM;
+  fitOpsPop(w - 16, Math.max(h - at.bottom, at.top) - 14);
   var above = h - at.bottom < el.offsetHeight + 14 && at.top > h - at.bottom;
   el.classList.toggle('is-above', above);
   el.style.left = num(Math.max(8, Math.min(at.left, w - el.offsetWidth - 8))) + 'px';
