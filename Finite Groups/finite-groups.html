@@ -2026,7 +2026,7 @@
   .ops-pick-none{ fill:none; stroke:var(--text-dim); stroke-width:1.3; stroke-dasharray:3 3; }
   /* The swap button and b = beside a while a is taken k times, which has no
      b: crossed out, as the choice is where it does not apply. */
-  .ops-rest{ position:relative; --out-line:color-mix(in srgb, var(--role-warn) 75%, var(--pointer-ink)); display:inline-flex; gap:18px; cursor:default; }
+  .ops-rest{ position:relative; --out-line:color-mix(in srgb, var(--role-warn) 75%, var(--pointer-ink)); display:inline-flex; cursor:default; }
   .ops-rest > *{ opacity:.4; filter:grayscale(1); pointer-events:none; }
   .ops-rest::after{ content:""; position:absolute; inset:0; opacity:1; filter:none; pointer-events:none; background:linear-gradient(to top right, transparent calc(50% - 0.75px), var(--out-line) calc(50% - 0.75px), var(--out-line) calc(50% + 0.75px), transparent calc(50% + 0.75px)), linear-gradient(to bottom right, transparent calc(50% - 0.75px), var(--out-line) calc(50% - 0.75px), var(--out-line) calc(50% + 0.75px), transparent calc(50% + 0.75px)); }
   /* Between them the button that swaps them, on either ring's line. */
@@ -20637,10 +20637,19 @@ var opsPicksDrew = null, opsSwapEls = [0, 1].map(function(){
   return btn;
 });
 function swapPicks(){
-  if (!drawn || scalarMode()) return;
-  var G = drawn.G, now = opsNow(G), a = now.a, b = now.b;
+  if (!drawn) return;
+  var G = drawn.G, now = opsNow(G), a = now.a, b = scalarMode() ? keptB(G) : now.b;
   if (a === null && b === null) return;
   finishSpin();
+  // With a taken k times, the b out of use becomes a, and a the b kept.
+  if (scalarMode()){
+    opsKept = a === null ? null : { b: a, key: comboKey(G) };
+    if (b !== null){ combineTap(b); return; }
+    combo = { a: null, b: null, k: null, key: null };
+    slowStop();
+    comboPicked();
+    return;
+  }
   combo = { a: b, b: a, k: null, key: comboKey(G) };
   comboPicked();
 }
@@ -20862,12 +20871,13 @@ function syncOpsPicks(G){
     var labelOf = beadLabels(X, OPS_PICK_R), row = line(X, given);
     [['a', a], ['b', scalarMode() ? keptB(G) : b]].forEach(function(p){
       var out = p[0] === 'b' && scalarMode();
+      // The swap between them is never out of use with b.
+      if (p[0] === 'b') row.appendChild(document.createElement('span')).className = 'ops-swap';
       if (out){
         row = row.appendChild(document.createElement('span'));
         row.className = 'ops-rest';
         row.setAttribute('aria-disabled', 'true');
       }
-      if (p[0] === 'b') row.appendChild(document.createElement('span')).className = 'ops-swap';
       var el = pick(row);
       el.appendChild(document.createElement('i')).textContent = p[0];
       el.appendChild(document.createElement('span')).textContent = '=';
@@ -20883,7 +20893,7 @@ function syncOpsPicks(G){
   if (paired) asPane(function(){ both(pane, phi, true); });
   var kept = opsSwapEls.concat(opsOpenEls), focused = kept.indexOf(document.activeElement);
   opsSwapEls.forEach(function(btn){
-    btn.disabled = scalarMode() || (a === null && b === null);
+    btn.disabled = a === null && (scalarMode() ? keptB(G) : b) === null;
     btn.title = translate('cyclicGroups.opsSwap');
     btn.setAttribute('aria-label', btn.title);
   });
@@ -26234,7 +26244,7 @@ function combineRoles(G){
 function combinePick(x){
   if (!drawn) return;
   if (x === null){
-    if (combo.a === null && combo.b === null) return;
+    if (combo.a === null && combo.b === null && keptB(drawn.G) === null) return;
     combo = { a: null, b: null, k: null, key: null };
     opsKept = null;
     // With the result gone, so is keeping it on top.
@@ -27138,7 +27148,7 @@ function patchCombineRoots(old, fresh){
   return map;
 }
 document.addEventListener('keydown', function(e){
-  if (e.key !== 'Escape' || (combo.a === null && combo.b === null) || e.defaultPrevented) return;
+  if (e.key !== 'Escape' || (combo.a === null && combo.b === null && !(drawn && keptB(drawn.G) !== null)) || e.defaultPrevented) return;
   if (e.target.closest && e.target.closest('input, select, textarea, [contenteditable]')) return;
   combinePick(null);
 });
@@ -27350,6 +27360,10 @@ function setCombineMode(mode){
       }
     // From a + b to a × b or back, the same two elements combined anew.
     } else if (combo.b !== null) comboPicked();
+  // No a picked, b alone comes back.
+  } else if (kept !== null && !scalarMode()){
+    combo = { a: null, b: kept, k: null, key: comboKey(drawn.G) };
+    comboPicked();
   }
   mirrorToUrl(drawn && drawn.G);
 }
