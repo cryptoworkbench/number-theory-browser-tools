@@ -220,7 +220,7 @@
    and unlinked), and fsetWinTitleGroup, fsetMenu, fsetTabMap,
    fsetCatSub and fsetCatScale (the headings of the Formulas tab's two categories), scaleForm, scaleFormOwn, scaleFormTip and scaleFormCurve (the second one's Notation setting),
    fsetTabIso, isoMapIntro and isoMapLabel (the settings window's Isomorphism tab, choosing which isomorphism two locked rings are locked through),
-   barSwapCols (its grid's swap of what the Size and Index columns hold), formulaGrip (the main area's drag grip beside each formula), logBaseFollow, logBaseFollowTip and logBaseFollowOff (the settings window's Follow expression slider button), flogMenu, flogTitle, flogShow, flogIntro, flogIntroLeft, flogSide, flogResetTitle, flogSideLeftTip, flogSideRightTip, flogNoGen, flogWheel, flogFollowArrange, flogFollowArrangeTip and flogFollowArrangeOff (the Logarithm window opened from the ring's right-click menu, its bottom-bar task, its sentence and its wheel switch), frootMenu, frootKeys, frootTitle, frootShow, frootIntro, frootIntroHybrid, frootIntroLeft, frootIntroHybridLeft, frootDegree, frootSideLeftTip, frootSideRightTip and frootResetTitle (the Nth degree root window opened from the same menu, and its bottom-bar task), fsetDevViews, fsetViewStandard, fsetTabSliders, fsetShow and fsetHide (that window as one Formula
+   barSwapCols (its grid's swap of what the Size and Index columns hold), formulaGrip (the main area's drag grip beside each formula), logBaseFollow, logBaseFollowTip and logBaseFollowOff (the settings window's Follow expression slider button), flogMenu, flogTitle, flogShow, flogIntro, flogIntroLeft, flogSide, flogSideLeftTip, flogSideRightTip, flogSideTaken, flogNoGen, flogWheel, flogFollowArrange, flogFollowArrangeTip and flogFollowArrangeOff (the Logarithm window opened from the ring's right-click menu, its bottom-bar task, its sentence and its wheel switch), frootMenu, frootKeys, frootTitle, frootShow, frootIntro, frootIntroHybrid, frootIntroLeft, frootIntroHybridLeft, frootDegree, frootSideLeftTip, frootSideRightTip and frootSideTaken (the Nth degree root window opened from the same menu, and its bottom-bar task), fsetDevViews, fsetViewStandard, fsetTabSliders, fsetShow and fsetHide (that window as one Formula
    settings window per group, the ring's and an open pane's, its right-click
    menu of developer views (its own, Sliders and Map),
    and the menu items opening it from the ring, a formula and a row), fslTitleComplexity and
@@ -1697,9 +1697,9 @@
       flogIntro: 'The rightmost bead always shows its logarithm, to the base picked here:',
       flogIntroLeft: 'The leftmost bead always shows its logarithm, to the base picked here:',
       flogSide: 'Side of the circle',
-      flogResetTitle: 'Set every Logarithm setting back to its default',
       flogSideLeftTip: 'Show the logarithm over the leftmost bead of the circle',
       flogSideRightTip: 'Show the logarithm over the rightmost bead of the circle',
+      flogSideTaken: 'The Nth degree root is on this side of the circle. Close it to move the logarithm here',
       flogNoGen: 'This group is not cyclic, so it has no generator to use as the base of a logarithm.',
       flogWheel: 'Scroll wheel: over these boxes, the wheel steps the base of the logarithm through the generators',
       flogFollowArrange: 'Follow circle arrangement',
@@ -1715,7 +1715,7 @@
       frootDegree: 'Degree',
       frootSideLeftTip: 'Show the roots over the leftmost bead of the circle',
       frootSideRightTip: 'Show the roots over the rightmost bead of the circle',
-      frootResetTitle: 'Set every Nth degree root setting back to its default',
+      frootSideTaken: 'The logarithm is on this side of the circle. Close it to move the roots here',
       flogFollowArrangeOff: 'The beads are arranged low to high, not by the powers of a generator, so there is no base to follow',
       fsetViewStandard: 'Standard',
       fsetSplitMap: 'Master control in splitview',
