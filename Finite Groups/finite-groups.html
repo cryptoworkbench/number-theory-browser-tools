@@ -2006,12 +2006,14 @@
   .combine-mode.is-hybrid .combine-seg > button:nth-child(n+3){ border-top:1px solid var(--panel-border); }
   /* k and its buttons level with the row whose operation takes it, ∑'s or,
      under it, ∏'s: centred beside the grid with a row's height of margin on
-     the other row's side. Wrapped under the grid (is-k-under, syncKRow)
-     they have no row to be level with. */
+     the other row's side. Wrapped under the grid (is-k-under, or the
+     reduction alone, is-mod-under: syncKRow) they have no row to be level
+     with. */
   .combine-mode.is-hybrid{ --k-row:29px; }
   .ops-win .combine-mode.is-hybrid{ --k-row:36px; }
   .combine-mode.is-hybrid:not(.is-k-under) > :is(.combine-k-spin, .combine-top, .combine-k-mod, .combine-stop){ margin-bottom:var(--k-row); }
   .combine-mode.is-hybrid.is-power:not(.is-k-under) > :is(.combine-k-spin, .combine-top, .combine-k-mod, .combine-stop){ margin-top:var(--k-row); margin-bottom:0; }
+  .combine-mode.is-hybrid.is-mod-under > .combine-k-mod.combine-k-mod{ margin-block:0; }
   /* The window for that choice (see syncOpsWin): k and its own buttons to the
      right of the choice, the stop button last. A phone keeps it in the row. */
   :root.is-mobile .ops-win{ display:none !important; }
@@ -2096,6 +2098,9 @@
   .ops-win .combine-mode-name{ display:none; }
   .ops-win .combine-stop{ order:1; }
   .ops-win .combine-k-mod.is-idle{ display:none; }
+  /* Where the line has no room for all of the reduction it breaks before a
+     ≡, and stays beside k. */
+  .ops-win .combine-k-mod{ flex:1 1 min-content; max-width:max-content; white-space:normal; text-align:start; line-height:1.15; }
   /* Under them, headed Path summary, the path aᵏ walks on the ring (syncOpsPath): the beads it
      lands on, coloured as they are, and its steps counted. The window
      grows with it, as wide as --ops-w and then in height (fitOpsPath);
@@ -21447,6 +21452,7 @@ function sizeOpsPath(){
     opsWinEl.style.setProperty('--ops-w', opsSize.w + 'px');
     opsWinEl.style.width = opsSize.w + 'px';
   }
+  syncKRow();
   if (opsSize.h !== null){
     opsWinEl.style.height = Math.max(opsMinH(), opsWin.max ? opsSize.h : Math.min(opsSize.h, Math.floor(room))) + 'px';
     opsWinEl.classList.add('is-tall-set');
@@ -27705,11 +27711,14 @@ function combineOwnOp(){
   return state.mode === 'multiplicative' ? 'multiplicative' : 'additive';
 }
 // Whether k has wrapped under the hybrid grid, in a row or window too narrow
-// for both: its margin beside the grid (see the CSS) does not change that.
+// for both, or its reduction alone has: their margin beside the grid (see the
+// CSS) does not change that.
 function syncKRow(){
   var box = $('combine-mode'), spin = $('combine-k').parentNode;
   if (!box.classList.contains('is-hybrid') || !spin.offsetParent) return;
-  box.classList.toggle('is-k-under', boxOf(spin).top >= boxOf(box.querySelector('.combine-seg')).bottom);
+  var foot = boxOf(box.querySelector('.combine-seg')).bottom, mod = $('combine-k-mod');
+  box.classList.toggle('is-k-under', boxOf(spin).top >= foot);
+  box.classList.toggle('is-mod-under', !!mod.offsetParent && boxOf(mod).top >= foot);
 }
 if (window.ResizeObserver) new ResizeObserver(syncKRow).observe(combineModeEl);
 // Called from syncControls, which may run before the lines above have.
@@ -27811,9 +27820,11 @@ function syncCombineKMod(G){
   var text = '';
   if (on && power && red.tail) text = '≡ ' + red.tail + ' + (' + (k - red.tail) + ' % ' + red.per + ') ≡ ' + red.tail + ' + ' + (red.to - red.tail) + ' ≡ ' + red.to;
   else if (on) text = '≡ ' + (power ? k + ' % ' + red.per + ' ≡ ' : '') + red.to;
+  // It may break before a ≡ only.
+  text = text.replace(/ (?!≡)/g, '\u00a0');
   var changed = shown.textContent !== text;
   setTextData(shown, text);
-  setTextData(size, power ? text : '≡ ' + (n - 1));
+  setTextData(size, power ? text : '≡\u00a0' + (n - 1));
   // The window makes room for it on the one line.
   if (changed) fitOpsPath();
   if (!on){ el.removeAttribute('title'); el.removeAttribute('aria-label'); return; }
