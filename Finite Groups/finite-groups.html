@@ -2006,8 +2006,10 @@
   .ops-win .lap-key-head > h2{ flex:1 1 auto; min-width:0; }
   /* First in it, a = and b =, their letters as the buttons under them write
      them, each with the bead picked for it (syncOpsPicks), an empty place
-     until one is, and c =, what they combine to; a line for either ring where the other combines too. */
+     until one is; a line for either ring where the other combines too. Under
+     the choice of operation, c =, what they combine to, in the same way. */
   .ops-picks{ margin:4px 0 10px; }
+  .ops-picks.is-result{ margin:10px 0 2px; }
   .ops-picks[hidden]{ display:none; }
   .ops-picks > p{ margin:0; font-size:.78rem; color:var(--text-dim); }
   .ops-picks-row{ display:flex; flex-wrap:wrap; gap:4px 18px; }
@@ -4636,6 +4638,7 @@
         <section class="curve-plot ops-win" id="ops-win" aria-labelledby="ops-win-title" hidden>
           <div class="lap-key-head"><h2 id="ops-win-title" data-i18n="cyclicGroups.combineModeLabel">Element operations</h2><button type="button" class="fs-win-btn lap-key-min" id="ops-win-min" title="Minimize" aria-label="Minimize" data-i18n-title="cyclicGroups.lapKeyMin" data-i18n-aria-label="cyclicGroups.lapKeyMin"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="6" x2="9" y2="6"/></svg></button></div>
           <div class="ops-picks" id="ops-picks" dir="ltr" hidden></div>
+          <div class="ops-picks is-result" id="ops-result" dir="ltr" hidden></div>
           <h3 class="ops-path-head" id="ops-path-head" data-i18n="cyclicGroups.opsPathHead" hidden>Path summary</h3>
           <div class="ops-path" id="ops-path" role="group" aria-labelledby="ops-path-head" hidden></div><div class="curve-grip" id="ops-grip" aria-hidden="true" title="Drag to resize; double-click to reset" data-i18n-title="cyclicGroups.resizeTitle"></div>
         </section>
@@ -20590,8 +20593,9 @@ function runOpsStack(out, set, up, at){
 }
 // First in the Element operations window, which beads a and b are: each
 // letter, an equals sign and the picked bead as the ring draws it, or an
-// empty place while none is picked; for a taken k times, a alone. After them
-// c, the result: a ∗ b or aᵏ, empty until there is one. While the
+// empty place while none is picked; for a taken k times, a alone. Under the
+// choice of operation (#ops-result) c, the result: a ∗ b or aᵏ, empty until
+// there is one. While the
 // other ring combines the images, its beads stand on a line of their own,
 // each line named by its group, as the paths are.
 var OPS_PICK_R = 17;
@@ -20623,8 +20627,8 @@ function drawOpsBead(svg, x, label){
   svg.appendChild(label);
 }
 function syncOpsPicks(G){
-  var box = $('ops-picks');
-  box.hidden = IS_PREVIEW || !ringDrawn(G);
+  var box = $('ops-picks'), resBox = $('ops-result');
+  box.hidden = resBox.hidden = IS_PREVIEW || !ringDrawn(G);
   if (box.hidden) return;
   var a = comboLive(G) ? combo.a : null;
   var b = (a !== null || comboBOnly(G)) && combo.k === null && G.els.indexOf(combo.b) !== -1 ? combo.b : null;
@@ -20632,12 +20636,12 @@ function syncOpsPicks(G){
   // b picked alone is told to the other ring as a is (tellCombine).
   var shared = a !== null ? pathShared() : b !== null && twoRings() && !!isoOrder() && !timesOn(G);
   var pane = !IS_ISOPANE && shared ? isoPaneGroup() : null, phi = pane ? isoImage(G) : null;
-  var paired = !!pane && phi(a !== null ? a : b) !== undefined, out = [], c = OPS_PICK_R + 1;
-  var line = function(X, labelOf, to){
+  var paired = !!pane && phi(a !== null ? a : b) !== undefined, given = [], result = [], c = OPS_PICK_R + 1;
+  var line = function(X, labelOf, to, out, picks){
     if (paired) out.push(Object.assign(document.createElement('p'), { textContent: X.label }));
     var row = document.createElement('div');
     row.className = 'ops-picks-row';
-    (scalarMode() ? [['a', a], ['c', res]] : [['a', a], ['b', b], ['c', res]]).forEach(function(pick){
+    picks.forEach(function(pick){
       if (pick[0] === 'b') row.appendChild(document.createElement('span')).className = 'ops-swap';
       var el = row.appendChild(document.createElement('span')), x = pick[1], y = x === null ? undefined : to(x);
       el.className = 'ops-pick';
@@ -20663,14 +20667,20 @@ function syncOpsPicks(G){
     btn.title = translate('cyclicGroups.opsSwap');
     btn.setAttribute('aria-label', btn.title);
   });
-  line(G, beadLabels(G, OPS_PICK_R), function(x){ return x; });
-  if (paired) asPane(function(){ line(pane, beadLabels(pane, OPS_PICK_R), phi); });
+  var both = function(X, to){
+    var labelOf = beadLabels(X, OPS_PICK_R);
+    line(X, labelOf, to, given, scalarMode() ? [['a', a]] : [['a', a], ['b', b]]);
+    line(X, labelOf, to, result, [['c', res]]);
+  };
+  both(G, function(x){ return x; });
+  if (paired) asPane(function(){ both(pane, phi); });
   // Drawn anew only when something in it changed: the ring's own redraws
   // would take the buttons from under a click on them.
-  var drew = out.map(function(el){ return el.outerHTML; }).join('');
+  var drew = given.concat(result).map(function(el){ return el.outerHTML; }).join('');
   if (drew === opsPicksDrew) return;
   opsPicksDrew = drew;
-  box.replaceChildren.apply(box, out);
+  box.replaceChildren.apply(box, given);
+  resBox.replaceChildren.apply(resBox, result);
   box.querySelectorAll('.ops-swap').forEach(function(room, i){ room.replaceWith(opsSwapEls[i]); });
   // Where the other ring's line is gone, its button is too.
   if (focused !== -1) (opsSwapEls[focused].isConnected ? opsSwapEls[focused] : opsSwapEls[0]).focus({ preventScroll: true });
@@ -25716,12 +25726,12 @@ opsWin.sizeBy = function(w, h){
 };
 opsWin.size = function(){ opsSize = { w: null, h: null }; fitOpsPath(); };
 // Never narrower than the choice, nor lower than the choice with k (under
-// it, in a narrow one), a line of the path and its count.
+// it, in a narrow one) and the result, a line of the path and its count.
 function opsFoot(){
   var cs = getComputedStyle(opsWinEl);
   return (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
 }
-function opsMinH(){ return Math.ceil(boxOf($('combine-mode')).bottom - boxOf(opsWinEl).top + opsFoot() + (opsPathEl.hidden ? 2 : 94)); }
+function opsMinH(){ return Math.ceil(boxOf($($('ops-result').hidden ? 'combine-mode' : 'ops-result')).bottom - boxOf(opsWinEl).top + opsFoot() + (opsPathEl.hidden ? 2 : 94)); }
 opsWin.minH = opsMinH;
 opsWin.minW = function(){
   var cs = getComputedStyle(opsWinEl), seg = opsWinEl.querySelector('.combine-seg');
@@ -25733,7 +25743,7 @@ function syncOpsWin(){
   var inWin = !IS_MOBILE && !IS_PREVIEW, box = $('combine-mode');
   if (inWin !== opsWinEl.contains(box)){
     box.style.left = box.style.top = '';
-    if (inWin) opsWinEl.insertBefore(box, opsPathHeadEl);
+    if (inWin) opsWinEl.insertBefore(box, $('ops-result'));
     else document.querySelector('#arrange-field .arrange-controls').prepend(box);
   }
   var on = inWin && !box.hidden, spawned = opsWinEl.hidden && on && opsWinOpen;
