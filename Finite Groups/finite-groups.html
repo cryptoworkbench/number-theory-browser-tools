@@ -2031,6 +2031,20 @@
   .ops-rest::after{ content:""; position:absolute; inset:0; opacity:1; filter:none; pointer-events:none; background:linear-gradient(to top right, transparent calc(50% - 0.75px), var(--out-line) calc(50% - 0.75px), var(--out-line) calc(50% + 0.75px), transparent calc(50% + 0.75px)), linear-gradient(to bottom right, transparent calc(50% - 0.75px), var(--out-line) calc(50% - 0.75px), var(--out-line) calc(50% + 0.75px), transparent calc(50% + 0.75px)); }
   /* Between them the button that swaps them, on either ring's line. */
   .ops-swap{ align-self:center; width:26px; height:24px; min-width:0; margin:0 -5px; padding:0; }
+  /* After either bead the button that opens the elements to pick from, the
+     prime picker's (site.css, .prime-pop-*) with this group's beads in it. */
+  .ops-open{ align-self:center; width:26px; height:24px; min-width:0; padding:0; }
+  .ops-open > svg{ display:block; fill:currentColor; }
+  .ops-open:hover:not(:disabled), .ops-open[aria-expanded="true"]{ color:var(--role-result); border-color:var(--role-result); }
+  .ops-open:disabled{ cursor:default; }
+  .prime-pop.ops-pop{ position:fixed; }
+  .prime-pop.ops-pop i{ font-family:var(--font-math); font-size:1.15em; }
+  .prime-pop.ops-pop .prime-pop-chip.ops-chip, .prime-pop.ops-pop .prime-pop-chip.ops-chip:hover:not(:disabled){ width:44px; padding:0; border:0; background:none; }
+  /* The page shows no focus rings; here they tell where the arrow keys are,
+     and the one picked now keeps its own, as in the prime picker. */
+  .prime-pop.ops-pop .prime-pop-chip.ops-chip:focus-visible{ box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 60%, transparent); }
+  .prime-pop.ops-pop .prime-pop-chip.ops-chip[aria-current]{ box-shadow:0 0 0 2px var(--surface), 0 0 0 4px var(--role-active); }
+  .ops-chip > svg{ display:block; pointer-events:none; }
   .ops-swap > svg{ display:block; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; }
   .ops-swap:disabled{ opacity:.45; color:var(--text-dim); border-color:var(--panel-border); cursor:default; }
   /* A bead pulled off the ring (see carryBead): the empty places light up
@@ -20623,11 +20637,134 @@ var opsPicksDrew = null, opsSwapEls = [0, 1].map(function(){
 });
 function swapPicks(){
   if (!drawn || scalarMode()) return;
-  var G = drawn.G, a = comboLive(G) ? combo.a : null;
-  var b = (a !== null || comboBOnly(G)) && combo.k === null && G.els.indexOf(combo.b) !== -1 ? combo.b : null;
+  var G = drawn.G, now = opsNow(G), a = now.a, b = now.b;
   if (a === null && b === null) return;
   finishSpin();
   combo = { a: b, b: a, k: null, key: comboKey(G) };
+  comboPicked();
+}
+// The buttons that open the elements to pick a or b from, on this ring's
+// line and on the other's: the same ones for all redraws, as the swap's are.
+var opsOpenEls = [0, 1, 2, 3].map(function(n){
+  var btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = 'ops-open-' + n;
+  btn.className = 'letter-btn ops-open';
+  btn.setAttribute('aria-haspopup', 'dialog');
+  btn.setAttribute('aria-expanded', 'false');
+  var svg = btn.appendChild(svgEl('svg', { viewBox: '0 0 20 20', width: 16, height: 16, 'aria-hidden': 'true', focusable: 'false' }));
+  [7, 13].forEach(function(y){ [4, 10, 16].forEach(function(x){ svg.appendChild(svgEl('circle', { cx: x, cy: y, r: 2.4 })); }); });
+  btn.addEventListener('click', function(){
+    if (opsPop && opsPop.btn === btn) closeOpsPop(true);
+    else openOpsPop(btn, n % 2 ? 'b' : 'a', n > 1);
+  });
+  return btn;
+});
+// Those elements, in a panel modelled after RSA's prime picker (NT.picker):
+// the group's beads as they are on the ring, on the other ring's line (ofPane)
+// as they are there. A click picks one and closes it; the arrow keys go
+// through them, Escape, Tab and a press outside close it.
+var OPS_CHIP_R = 21;
+var opsPop = null; // while open, { el, btn, key }
+function opsNow(G){
+  var a = comboLive(G) ? combo.a : null;
+  return { a: a, b: (a !== null || comboBOnly(G)) && combo.k === null && G.els.indexOf(combo.b) !== -1 ? combo.b : null };
+}
+function openOpsPop(btn, which, ofPane){
+  closeOpsPop(false);
+  if (!drawn) return;
+  var G = drawn.G, now = opsNow(G)[which], c = OPS_CHIP_R + 1;
+  var el = document.createElement('div'), head = document.createElement('p'), grid = document.createElement('div'), letter = document.createElement('i');
+  el.className = 'prime-pop ops-pop';
+  el.id = 'ops-pop';
+  el.tabIndex = -1;
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-labelledby', 'ops-pop-title');
+  head.className = 'prime-pop-title';
+  head.id = 'ops-pop-title';
+  letter.textContent = which;
+  translateInto(head, 'cyclicGroups.opsPickHead', { x: letter });
+  grid.className = 'prime-pop-grid';
+  el.append(head, grid);
+  var fill = function(X, to){
+    var labelOf = beadLabels(X, OPS_CHIP_R);
+    G.els.map(function(x){ return [x, to(x)]; }).filter(function(p){ return p[1] !== undefined; })
+      .sort(function(p, q){ return X.els.indexOf(p[1]) - X.els.indexOf(q[1]); })
+      .forEach(function(p){
+        var chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'prime-pop-chip ops-chip';
+        chip.setAttribute('aria-label', elText(X, p[1]));
+        if (p[0] === now) chip.setAttribute('aria-current', 'true');
+        drawOpsBead(chip.appendChild(svgEl('svg', { width: 2 * c, height: 2 * c, viewBox: '0 0 ' + 2 * c + ' ' + 2 * c, 'aria-hidden': 'true' })), p[0], labelOf(p[1], [c, c]), OPS_CHIP_R);
+        chip.addEventListener('click', function(){ closeOpsPop(true); setPick(which, p[0]); });
+        grid.appendChild(chip);
+      });
+  };
+  if (ofPane){
+    var pane = isoPaneGroup();
+    if (!pane) return;
+    asPane(function(){ fill(pane, isoImage(G)); });
+  } else fill(G, function(x){ return x; });
+  el.addEventListener('keydown', opsPopKey);
+  el.addEventListener('focusout', function(e){
+    if (e.relatedTarget && !el.contains(e.relatedTarget) && e.relatedTarget !== btn) closeOpsPop(false);
+  });
+  (document.fullscreenElement || document.body).appendChild(el);
+  opsPop = { el: el, btn: btn, key: comboKey(G) };
+  btn.setAttribute('aria-expanded', 'true');
+  btn.setAttribute('aria-controls', el.id);
+  placeOpsPop();
+  focusOpsChip(grid.querySelector('[aria-current]') || grid.firstChild);
+}
+// Under its place in the window, or over it where there is more room.
+function placeOpsPop(){
+  var el = opsPop.el, at = boxOf(opsPop.btn.closest('.ops-pick')), w = window.innerWidth / PAGE_ZOOM, h = window.innerHeight / PAGE_ZOOM;
+  var above = h - at.bottom < el.offsetHeight + 14 && at.top > h - at.bottom;
+  el.classList.toggle('is-above', above);
+  el.style.left = num(Math.max(8, Math.min(at.left, w - el.offsetWidth - 8))) + 'px';
+  el.style.top = num(above ? at.top - el.offsetHeight - 6 : at.bottom + 6) + 'px';
+}
+function closeOpsPop(refocus){
+  if (!opsPop) return;
+  var was = opsPop;
+  opsPop = null;
+  was.btn.setAttribute('aria-expanded', 'false');
+  was.btn.removeAttribute('aria-controls');
+  was.el.remove();
+  if (refocus && was.btn.isConnected) was.btn.focus({ preventScroll: true });
+}
+// Focused, a chip scrolls into sight in the panel alone.
+function focusOpsChip(chip){
+  if (!chip) return;
+  var grid = chip.parentNode, top = chip.offsetTop - 4, bottom = chip.offsetTop + chip.offsetHeight + 4;
+  chip.focus({ preventScroll: true });
+  if (top < grid.scrollTop) grid.scrollTop = top;
+  else if (bottom > grid.scrollTop + grid.clientHeight) grid.scrollTop = bottom - grid.clientHeight;
+}
+function opsPopKey(e){
+  // The ring's own keys stay out of it.
+  e.stopPropagation();
+  if (e.key === 'Escape' || e.key === 'Tab'){ e.preventDefault(); closeOpsPop(true); return; }
+  var chips = Array.from(opsPop.el.querySelectorAll('.ops-chip')), i = chips.indexOf(document.activeElement);
+  var cols = chips.filter(function(x){ return x.offsetTop === chips[0].offsetTop; }).length;
+  var to = { ArrowRight: i + 1, ArrowLeft: i - 1, ArrowDown: i + cols, ArrowUp: i - cols, Home: 0, End: chips.length - 1 }[e.key];
+  if (to === undefined) return;
+  e.preventDefault();
+  focusOpsChip(chips[Math.max(0, Math.min(chips.length - 1, i < 0 ? 0 : to))]);
+}
+document.addEventListener('pointerdown', function(e){
+  if (opsPop && !opsPop.el.contains(e.target) && !opsPop.btn.contains(e.target)) closeOpsPop(false);
+}, true);
+window.addEventListener('resize', function(){ closeOpsPop(false); });
+// x picked for a or b, the other one kept.
+function setPick(which, x){
+  if (!drawn || drawn.G.els.indexOf(x) === -1) return;
+  finishSpin();
+  if (scalarMode()){ if (which === 'a') combineTap(x); return; }
+  var now = opsNow(drawn.G);
+  now[which] = x;
+  combo = { a: now.a, b: now.b, k: null, key: comboKey(drawn.G) };
   comboPicked();
 }
 // The last b picked while two elements were combined: with a taken k times
@@ -20635,8 +20772,9 @@ function swapPicks(){
 // (setCombineMode). Kept for its own group, and let go with the picks.
 var opsKept = null; // { b, key }
 function keptB(G){ return opsKept && opsKept.key === comboKey(G) && G.els.indexOf(opsKept.b) !== -1 ? opsKept.b : null; }
-function drawOpsBead(svg, x, label){
-  var look = drawn.paint(x), attrs = { 'class': 'bead ' + look.cls, cx: OPS_PICK_R + 1, cy: OPS_PICK_R + 1, r: OPS_PICK_R };
+function drawOpsBead(svg, x, label, r){
+  r = r || OPS_PICK_R;
+  var look = drawn.paint(x), attrs = { 'class': 'bead ' + look.cls, cx: r + 1, cy: r + 1, r: r };
   if (look.style) attrs.style = look.style;
   svg.appendChild(svgEl('circle', attrs));
   svg.appendChild(label);
@@ -20683,9 +20821,9 @@ function opsAlgebra(el, X, bead){
 function syncOpsPicks(G){
   var box = $('ops-picks'), resBox = $('ops-result');
   box.hidden = resBox.hidden = IS_PREVIEW || !ringDrawn(G);
+  if (opsPop && (box.hidden || opsPop.key !== comboKey(G))) closeOpsPop(false);
   if (box.hidden) return;
-  var a = comboLive(G) ? combo.a : null;
-  var b = (a !== null || comboBOnly(G)) && combo.k === null && G.els.indexOf(combo.b) !== -1 ? combo.b : null;
+  var now = opsNow(G), a = now.a, b = now.b;
   var res = a === null ? null : combo.k !== null ? scalarOf(kGroup(G), a, combo.k) : b !== null ? comboResult(G) : null;
   if (!scalarMode() && combo.k === null) opsKept = b === null ? null : { b: b, key: comboKey(G) };
   // b picked alone is told to the other ring as a is (tellCombine).
@@ -20719,7 +20857,7 @@ function syncOpsPicks(G){
     drawOpsBead(svg, x, labelOf(y, [c, c]));
     return true;
   };
-  var both = function(X, to){
+  var both = function(X, to, other){
     var labelOf = beadLabels(X, OPS_PICK_R), row = line(X, given);
     [['a', a], ['b', scalarMode() ? keptB(G) : b]].forEach(function(p){
       var out = p[0] === 'b' && scalarMode();
@@ -20734,15 +20872,23 @@ function syncOpsPicks(G){
       el.appendChild(document.createElement('span')).textContent = '=';
       // Only a and b here take a bead dropped on them.
       if (!bead(el, X, labelOf, to, p[1]) && !out) el.setAttribute('data-place', p[0]);
+      var open = el.appendChild(document.createElement('span'));
+      open.className = 'ops-open';
+      open.setAttribute('data-n', (other ? 2 : 0) + (p[0] === 'b' ? 1 : 0));
     });
     opsAlgebra(pick(line(X, result)), X, function(el, which){ bead(el, X, labelOf, to, { a: a, b: b, c: res }[which]); });
   };
   both(G, function(x){ return x; });
-  if (paired) asPane(function(){ both(pane, phi); });
-  var focused = opsSwapEls.indexOf(document.activeElement);
+  if (paired) asPane(function(){ both(pane, phi, true); });
+  var kept = opsSwapEls.concat(opsOpenEls), focused = kept.indexOf(document.activeElement);
   opsSwapEls.forEach(function(btn){
     btn.disabled = scalarMode() || (a === null && b === null);
     btn.title = translate('cyclicGroups.opsSwap');
+    btn.setAttribute('aria-label', btn.title);
+  });
+  opsOpenEls.forEach(function(btn, n){
+    btn.disabled = scalarMode() && n % 2 === 1;
+    btn.title = translate('cyclicGroups.opsPickOpen', { x: n % 2 ? 'b' : 'a' });
     btn.setAttribute('aria-label', btn.title);
   });
   // Drawn anew only when something in it changed: the ring's own redraws
@@ -20753,8 +20899,9 @@ function syncOpsPicks(G){
   box.replaceChildren.apply(box, given);
   resBox.replaceChildren.apply(resBox, result);
   box.querySelectorAll('.ops-swap').forEach(function(room, i){ room.replaceWith(opsSwapEls[i]); });
-  // Where the other ring's line is gone, its button is too.
-  if (focused !== -1) (opsSwapEls[focused].isConnected ? opsSwapEls[focused] : opsSwapEls[0]).focus({ preventScroll: true });
+  box.querySelectorAll('.ops-open').forEach(function(room){ room.replaceWith(opsOpenEls[+room.getAttribute('data-n')]); });
+  // Where the other ring's line is gone, its buttons are too: this ring's.
+  if (focused !== -1) (kept[focused].isConnected ? kept[focused] : focused < 2 ? opsSwapEls[0] : opsOpenEls[focused % 2]).focus({ preventScroll: true });
 }
 // A bead pulled off the ring (see pullOff) comes along with the pointer, and
 // let go over an empty a or b in the Element operations window it is picked
@@ -28584,7 +28731,7 @@ window.addEventListener('keydown', function(e){
   if (e.key !== ' ' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || state.autoRotate === 'off' || IS_PREVIEW) return;
   if (!toolOpen) return;
   var t = e.target;
-  if (t.closest && t.closest('textarea, select, [contenteditable], [role="menu"], [role="listbox"], .ec-reels')) return;
+  if (t.closest && t.closest('textarea, select, [contenteditable], [role="menu"], [role="listbox"], .ec-reels, .ops-pop')) return;
   if (t.tagName === 'INPUT' && !/^(range|checkbox|radio|button|submit|reset|color)$/.test(t.type)) return;
   e.preventDefault();
   e.stopPropagation();
@@ -30306,7 +30453,7 @@ window.addEventListener('keydown', function(e){
   // The ring behind the intro takes no keys.
   if (!toolOpen) return;
   var t = e.target;
-  if (t.closest && t.closest('textarea, [contenteditable], [role="menu"], [role="listbox"], .fmap, .fsl-pair, .lb-row, .ec-reels')) return;
+  if (t.closest && t.closest('textarea, [contenteditable], [role="menu"], [role="listbox"], .fmap, .fsl-pair, .lb-row, .ec-reels, .ops-pop')) return;
   if (t.tagName === 'INPUT' && !/^(range|checkbox|radio|button|submit|reset|color)$/.test(t.type)) return;
   // A formula map takes the arrows itself (its knob moves along its radios),
   // so do a formula's two sliders (their knobs step the notches),
@@ -30356,7 +30503,7 @@ window.addEventListener('wheel', function(e){
   if (!arrangeScrollOn || arrangeGenScrollEl.disabled || e.ctrlKey || !e.deltaY || !drawn || IS_PREVIEW || IS_MOBILE || logWheelTakes(e)) return;
   if (!toolOpen) return;
   var t = e.target;
-  if (t.closest && t.closest('textarea, [contenteditable], [role="menu"], [role="listbox"], .bar-menu, .ec-reels')) return;
+  if (t.closest && t.closest('textarea, [contenteditable], [role="menu"], [role="listbox"], .bar-menu, .ec-reels, .ops-pop')) return;
   if (zoomWheelAt(t)) return;
   // The time cylinder zooms on the wheel itself.
   if (t.closest && t.closest('.dhc-svg')) return;
@@ -30379,7 +30526,7 @@ window.addEventListener('wheel', function(e){
   if (e.ctrlKey || !e.deltaY || !drawn || IS_PREVIEW || logWheelTakes(e)) return;
   if (!toolOpen) return;
   var t = e.target;
-  if (t.closest && t.closest('textarea, [contenteditable], [role="menu"], [role="listbox"], .bar-menu, .ec-reels')) return;
+  if (t.closest && t.closest('textarea, [contenteditable], [role="menu"], [role="listbox"], .bar-menu, .ec-reels, .ops-pop')) return;
   if (zoomWheelAt(t)) return;
   // The time cylinder zooms on the wheel itself.
   if (t.closest && t.closest('.dhc-svg')) return;
