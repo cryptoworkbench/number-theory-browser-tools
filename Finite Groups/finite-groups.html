@@ -1415,13 +1415,16 @@
   .flog-note{ margin:0; max-width:300px; font-size:.8rem; line-height:1.35; color:var(--text-dim); text-align:center; align-self:center; }
   /* The side of the circle it stands on: the a ∗ b / aᵏ choice's control
      (.combine-seg), larger, each half the ring's polygon with log( ) at the
-     corner it stands at on that side (see flogSideIcon). */
+     corner it stands at on that side (see sideIcon); in the Nth degree
+     root's window with the radical there. */
   .fset-gen > .flog-side{ margin-top:8px; align-self:center; direction:ltr; }
   .flog-side > button{ --half:var(--surface); display:grid; place-items:center; padding:8px 4px; }
   .flog-side > button:hover{ --half:color-mix(in srgb, var(--accent) 10%, var(--surface)); }
   .flog-side > button[aria-pressed="true"]{ --half:color-mix(in srgb, var(--accent) 24%, var(--surface)); }
   .flog-side svg{ display:block; width:140px; height:80px; }
   .flog-side path{ fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; opacity:.65; }
+  .flog-side path.is-sign{ opacity:1; }
+  .flog-side path.is-halo{ stroke:var(--half); stroke-width:4.5; opacity:1; }
   .flog-side text{ fill:currentColor; font-family:var(--font-math); font-style:normal; font-size:16px; dominant-baseline:central; paint-order:stroke; stroke:var(--half); stroke-width:2px; stroke-linejoin:round; }
   /* Under them, in every group, Reset, greyed out while all of the window's
      settings are at their defaults (syncFlogReset). */
@@ -21883,7 +21886,7 @@ function syncFlogWin(G){
     ctl.appendChild(boxedBaseRow(flogBaseRow(G, base)));
     ctl.appendChild(flogFollowButton(G, 'expr'));
     ctl.appendChild(flogFollowButton(G, 'arrange'));
-    ctl.appendChild(flogSideSeg(G));
+    ctl.appendChild(sideSeg(G, flogSide, ['cyclicGroups.flogSideLeftTip', 'cyclicGroups.flogSideRightTip'], flogSideSign, setFlogSide));
   }
   flogBodyEl.replaceChildren(ctl);
   var back = heldAt && flogBodyEl.querySelector(heldAt);
@@ -21893,30 +21896,33 @@ function syncFlogWin(G){
     ringWins().forEach(function(w){ if (w !== flogEl) unstack(flogEl, flogWin, w); });
   }
 }
-// The side of the circle the label stands on: a two-sided control, as the
-// Element operations window's a ∗ b / aᵏ.
-function flogSideSeg(G){
+// The side of the circle a label stands on, the logarithm's or the Nth
+// degree root's: a two-sided control, as the Element operations window's
+// a ∗ b / aᵏ. now is the side it is on, tips the left and the right half's,
+// sign draws the label's sign round a point in an icon, set takes the side
+// clicked.
+function sideSeg(G, now, tips, sign, set){
   var seg = document.createElement('div');
   seg.className = 'combine-seg flog-side';
   seg.setAttribute('role', 'group');
   seg.setAttribute('aria-label', translate('cyclicGroups.flogSide'));
-  ['left', 'right'].forEach(function(side){
+  ['left', 'right'].forEach(function(side, i){
     var btn = document.createElement('button');
     btn.type = 'button';
-    btn.setAttribute('aria-pressed', side === flogSide ? 'true' : 'false');
-    var tip = translate(side === 'left' ? 'cyclicGroups.flogSideLeftTip' : 'cyclicGroups.flogSideRightTip');
+    btn.setAttribute('aria-pressed', side === now ? 'true' : 'false');
+    var tip = translate(tips[i]);
     btn.title = tip;
     btn.setAttribute('aria-label', tip);
-    btn.appendChild(flogSideIcon(G.order, side));
-    btn.addEventListener('click', function(){ if (side !== flogSide) setFlogSide(side); });
+    btn.appendChild(sideIcon(G.order, side, sign));
+    btn.addEventListener('click', function(){ if (side !== now) set(side); });
     seg.appendChild(btn);
   });
   return seg;
 }
-// A half's icon: the polygon the ring's m beads are the corners of, log( )
+// A half's icon: the polygon the ring's m beads are the corners of, the sign
 // round the corner at the label's place on that side.
-function flogSideIcon(m, side){
-  var R = 33, gap = 8;
+function sideIcon(m, side, sign){
+  var R = 33;
   var svg = svgEl('svg', { viewBox: '-70 -40 140 80', 'aria-hidden': 'true', focusable: 'false' });
   var d = '';
   for (var i = 0; i < m; i++){
@@ -21924,13 +21930,16 @@ function flogSideIcon(m, side){
     d += (i ? 'L' : 'M') + num(p[0]) + ' ' + num(p[1]);
   }
   svg.appendChild(svgEl('path', { d: d + 'Z' }));
-  var pt = polar(0, 0, R, flogPlaceAngle(m, side));
+  sign(svg, polar(0, 0, R, flogPlaceAngle(m, side)));
+  return svg;
+}
+function flogSideSign(svg, pt){
+  var gap = 8;
   [['log(', -gap, 'end'], [')', gap, 'start']].forEach(function(t){
     var text = svgEl('text', { x: num(pt[0] + t[1]), y: num(pt[1]), 'text-anchor': t[2] });
     text.textContent = t[0];
     svg.appendChild(text);
   });
-  return svg;
 }
 function setFlogSide(side){
   if (!drawn) return;
@@ -22063,16 +22072,19 @@ function flogFollowButton(G, what){
   return btn;
 }
 /* ---------- the Nth degree root ---------- */
-// The logarithm's sister, opened from the same menu: the rightmost bead x
+// The logarithm's sister, opened from the same menu: the bead x at its place
 // stands under a radical of the degree picked in its window, followed by its
 // roots, every y that combined with itself that many times gives x, or none.
 // They stand as a plain list: braces mean a repeating pattern on this page.
 // In hybrid mode they are the roots under multiplication, of every residue.
 // It shares the logarithm's label (placeFlog), so only one of the two is on:
-// opening one puts the other off. It always stands on the right.
+// opening one puts the other off. Each keeps its own side of the circle.
 var frootEl = $('froot-win'), frootWin = plotWindow(frootEl, null);
 var frootOn = false, frootOpen = false, frootTaskShown = false, frootNoted = null;
 var FROOT_MAX = 999, frootDeg = 2;
+// The side of the circle it stands on, 'right' or 'left', and what the
+// control for it was last built for.
+var frootSide = 'right', frootSideBuilt = null;
 var frootDegEl = $('froot-degree'), frootResetEl = $('froot-reset');
 function openFroot(){
   var G = drawn && drawn.G;
@@ -22115,12 +22127,21 @@ function syncFrootWin(G){
   }
   if (frootEl.hidden) return;
   if (document.activeElement !== frootDegEl) frootDegEl.value = String(frootDeg);
-  frootResetEl.disabled = frootDeg === 2;
-  var hybrid = hybridOn(G), mult = !hybrid && ecMult(G), noted = [getLang(), frootDeg, hybrid, mult].join('|');
+  frootResetEl.disabled = frootDeg === 2 && frootSide === 'right';
+  var sideFor = [getLang(), G.order, frootSide].join('|');
+  if (sideFor !== frootSideBuilt){
+    frootSideBuilt = sideFor;
+    var was = frootEl.querySelector('.flog-side'), held = !!was && was.contains(document.activeElement);
+    var seg = sideSeg(G, frootSide, ['cyclicGroups.frootSideLeftTip', 'cyclicGroups.frootSideRightTip'], frootSideSign, setFrootSide);
+    if (was) was.replaceWith(seg);
+    else frootDegEl.closest('.fset-gen').appendChild(seg);
+    if (held) seg.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+  }
+  var hybrid = hybridOn(G), mult = !hybrid && ecMult(G), noted = [getLang(), frootDeg, hybrid, mult, frootSide].join('|');
   if (noted !== frootNoted){
     frootNoted = noted;
     var letter = function(v){ return mInline(mi(v), v); };
-    translateInto($('froot-note'), hybrid ? 'cyclicGroups.frootIntroHybrid' : 'cyclicGroups.frootIntro', { x: letter('x'), y: letter('y'), n: frootDeg,
+    translateInto($('froot-note'), 'cyclicGroups.frootIntro' + (hybrid ? 'Hybrid' : '') + (frootSide === 'left' ? 'Left' : ''), { x: letter('x'), y: letter('y'), n: frootDeg,
       eq: mInline(mrow(mult ? mrow(mn(frootDeg), mo('·'), mi('y')) : mEl('msup', [mi('y'), mn(frootDeg)]), mo('='), mi('x')), (mult ? frootDeg + ' · y' : 'y^' + frootDeg) + ' = x') });
   }
   if (spawned){
@@ -22138,6 +22159,12 @@ function setFrootDeg(d){
   frootDeg = clamp(d, 2, FROOT_MAX);
   frootChanged();
 }
+function setFrootSide(side){
+  frootSide = side;
+  // The angles kept are from the other side's place: start again.
+  flogAt = null;
+  frootChanged();
+}
 frootDegEl.addEventListener('input', function(){
   var v = Number(frootDegEl.value);
   if (Number.isInteger(v) && v >= 2 && v <= FROOT_MAX) setFrootDeg(v);
@@ -22149,7 +22176,7 @@ addSpin(frootDegEl.parentNode, function(by){
 });
 frootResetEl.addEventListener('click', function(e){
   frootDeg = 2;
-  frootChanged();
+  setFrootSide('right');
   // Greyed out now, it hands a keyboard's focus to the degree.
   if (e.detail === 0) frootDegEl.focus();
 });
@@ -22195,12 +22222,20 @@ function frootLabel(G, pt, beadR){
   var none = out.appendChild(document.createElement('span'));
   none.className = 'froot-none';
   none.style.fontSize = num(Math.max(11, fs * 0.55)) + 'px';
-  var l = pt[0] - half, r = pt[0] + half, t = pt[1] - half, at = function(x, y){ return num(x) + ' ' + num(y); };
-  var d = 'M' + at(l - fs * 0.56, pt[1] + fs * 0.1) + 'L' + at(l - fs * 0.42, pt[1] + fs * 0.02) + 'L' + at(l - fs * 0.24, pt[1] + half) + 'L' + at(l, t) + 'H' + num(r);
+  var d = frootSign(pt, fs, half);
   g.appendChild(svgEl('path', { 'class': 'froot-halo', d: d, 'stroke-width': num(fs * 0.2) }));
   g.appendChild(svgEl('path', { 'class': 'froot-sign', d: d, 'stroke-width': num(fs * 0.055) }));
-  g.appendChild(svgEl('text', { 'class': 'froot-index', x: num(l - fs * 0.26), y: num(pt[1] - fs * 0.14), 'font-size': num(fs * 0.46), 'text-anchor': 'end' })).textContent = String(frootDeg);
+  g.appendChild(svgEl('text', { 'class': 'froot-index', x: num(pt[0] - half - fs * 0.26), y: num(pt[1] - fs * 0.14), 'font-size': num(fs * 0.46), 'text-anchor': 'end' })).textContent = String(frootDeg);
   return g;
+}
+// The radical round a bead at pt, its line half over and past the bead's
+// centre, for text of size fs.
+function frootSign(pt, fs, half){
+  var l = pt[0] - half, at = function(x, y){ return num(x) + ' ' + num(y); };
+  return 'M' + at(l - fs * 0.56, pt[1] + fs * 0.1) + 'L' + at(l - fs * 0.42, pt[1] + fs * 0.02) + 'L' + at(l - fs * 0.24, pt[1] + half) + 'L' + at(l, pt[1] - half) + 'H' + num(pt[0] + half);
+}
+function frootSideSign(svg, pt){
+  ['is-halo', 'is-sign'].forEach(function(cls){ svg.appendChild(svgEl('path', { 'class': cls, d: frootSign(pt, 20, 9) })); });
 }
 // The roots' beads after =, as the Element operations window draws a and b's,
 // or the word none; and, for the PNG export, = and none in plain text. Each
@@ -22523,7 +22558,7 @@ function placeFlog(){
     flogAt = flogShown = null;
     return;
   }
-  var dir = dirSign(), E = ringExtra(), stepA = 360 / m, T = flogPlaceAngle(m, log ? flogSide : 'right');
+  var dir = dirSign(), E = ringExtra(), stepA = 360 / m, T = flogPlaceAngle(m, log ? flogSide : frootSide);
   var wrap = function(a){ a = ((a % 360) + 360) % 360; return a > 180 ? a - 360 : a; };
   var prev = flogAt && flogAt.key === c.key ? flogAt : null;
   var offs = {}, nearest = null, landed = null;
@@ -31522,6 +31557,7 @@ function isoHref(mode, n, gen, curve){
   q.delete('flogbase0');
   q.delete('froot');
   q.delete('frootdeg');
+  q.delete('frootside');
   q.delete('roots');
   q.delete('rootsmin');
   q.delete('skiplog');
@@ -35103,11 +35139,13 @@ function stateQuery(){
   // The base's default, where the base is another.
   if (flogOn && flogBase0 !== null && (flogFollow || flogBase !== flogBase0)) q.set('flogbase0', String(flogBase0));
   else q.delete('flogbase0');
-  // The Nth degree root: on (open or minimized), and its degree.
+  // The Nth degree root: on (open or minimized), its degree and side.
   if (frootOn) q.set('froot', frootOpen ? 'open' : 'min');
   else q.delete('froot');
   if (frootOn && frootDeg !== 2) q.set('frootdeg', String(frootDeg));
   else q.delete('frootdeg');
+  if (frootOn && frootSide === 'left') q.set('frootside', 'left');
+  else q.delete('frootside');
   q.delete('fmapopen');
   q.delete('fmapmin');
   if (state.subFormulaRowR !== 'none') q.set('subformularowr', state.subFormulaRowR);
@@ -38535,6 +38573,7 @@ function loadState(query, link){
   frootOpen = frootOn && query.get('froot') === 'open';
   var frootQ = intOrNull(query.get('frootdeg'));
   frootDeg = frootQ !== null && frootQ >= 2 && frootQ <= FROOT_MAX ? frootQ : 2;
+  frootSide = query.get('frootside') === 'left' ? 'left' : 'right';
   syncSolidWins();
   if (SUB_FORMULAS.indexOf(query.get('subformularowr')) !== -1) state.subFormulaRowR = query.get('subformularowr');
   if (SUB_FORMULAS.indexOf(query.get('subformularingr')) !== -1) state.subFormulaRingR = query.get('subformularingr');
