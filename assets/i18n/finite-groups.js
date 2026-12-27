@@ -38,7 +38,8 @@
    introBeginFull (the intro lying over the tool on every visit: what the tool
    does, why it is a full-screen application, and its two buttons), introItem
    and introKeys (the right-click menu's entry bringing it back, and its
-   shortcut), introAgain (the only ring's × doing the same), clockFull and
+   shortcut), introAgain (the only ring's × doing the same), introContinue and
+   introContinueFull (the intro's two buttons once that × opened it), clockFull and
    clockFullExit (the corner clock's tooltip, a click on it going into full
    screen or back out of it), opsSwap (the button between a and b in the
    Element operations window), opsPickOpen and opsPickHead (the button there
@@ -1326,6 +1327,8 @@
       introFullscreen: 'Because this tool has so many controls, it is really a full-screen application. It is best used in full screen, and the website\'s usual header is hidden either way. To get back to the rest of the website, use your browser\'s Back and Forward buttons instead of the header. Have fun!',
       introBegin: 'Begin',
       introBeginFull: 'Begin in fullscreen',
+      introContinue: 'Continue',
+      introContinueFull: 'Continue in fullscreen',
       introItem: 'Intro-screen / about',
       introKeys: 'Ctrl + i',
       introAgain: 'Open intro-screen again',
