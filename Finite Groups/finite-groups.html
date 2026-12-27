@@ -2104,7 +2104,12 @@
   .ops-win.is-tall-set > .ops-path{ flex:1 1 0; min-height:0; }
   .ops-win > .ops-path-head{ margin:12px 0 4px; }
   .ops-path-head[hidden]{ display:none; }
-  .ops-path{ overflow:hidden auto; overscroll-behavior:contain; }
+  /* A path too long for its room has no scrollbar: it fades out at an edge
+     with more lines past it, a label there counting them (syncOpsPathMore). */
+  .ops-path{ overflow:hidden auto; overscroll-behavior:contain; scrollbar-width:none; }
+  .ops-path.is-more-below{ -webkit-mask-image:linear-gradient(to bottom, var(--ink) calc(100% - 28px), transparent); mask-image:linear-gradient(to bottom, var(--ink) calc(100% - 28px), transparent); }
+  .ops-path.is-more-above{ -webkit-mask-image:linear-gradient(to bottom, transparent, var(--ink) 28px); mask-image:linear-gradient(to bottom, transparent, var(--ink) 28px); }
+  .ops-path.is-more-above.is-more-below{ -webkit-mask-image:linear-gradient(to bottom, transparent, var(--ink) 28px, var(--ink) calc(100% - 28px), transparent); mask-image:linear-gradient(to bottom, transparent, var(--ink) 28px, var(--ink) calc(100% - 28px), transparent); }
   .ops-path, .ops-stack{ font-size:.84rem; line-height:1.45; color:var(--text-dim); }
   .ops-path[hidden], .ops-path [hidden]{ display:none; }
   .ops-path > p{ margin:0; }
@@ -4708,7 +4713,9 @@
           <div class="ops-picks" id="ops-picks" dir="ltr" hidden></div>
           <div class="ops-picks is-result" id="ops-result" dir="ltr" hidden></div>
           <h3 class="ops-path-head" id="ops-path-head" data-i18n="cyclicGroups.opsPathHead" hidden>Path summary</h3>
-          <div class="ops-path" id="ops-path" role="group" aria-labelledby="ops-path-head" hidden></div><div class="curve-grip" id="ops-grip" aria-hidden="true" title="Drag to resize; double-click to reset" data-i18n-title="cyclicGroups.resizeTitle"></div>
+          <div class="ops-path" id="ops-path" role="group" aria-labelledby="ops-path-head" hidden></div>
+          <button type="button" class="sub-more" id="ops-more-top" tabindex="-1" aria-hidden="true" hidden></button>
+          <button type="button" class="sub-more" id="ops-more" tabindex="-1" aria-hidden="true" hidden></button><div class="curve-grip" id="ops-grip" aria-hidden="true" title="Drag to resize; double-click to reset" data-i18n-title="cyclicGroups.resizeTitle"></div>
         </section>
         <section class="curve-plot combine-win" id="combine-win" aria-labelledby="combine-win-title" hidden>
           <div class="lap-key-head"><h2 id="combine-win-title"></h2><button type="button" class="fs-win-btn lap-key-min" id="combine-win-dock" title="Put it back in its place under the ring" aria-label="Put it back in its place under the ring" data-i18n-title="cyclicGroups.combineCardDock" data-i18n-aria-label="cyclicGroups.combineCardDock"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M10.5 1.5 6 6"/><path d="M6 2.5V6h3.5"/><path d="M4.5 2.5H2v7.5h7.5V7.5"/></svg></button><button type="button" class="fs-win-btn lap-key-min" id="combine-win-min" title="Minimize" aria-label="Minimize" data-i18n-title="cyclicGroups.lapKeyMin" data-i18n-aria-label="cyclicGroups.lapKeyMin"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="6" x2="9" y2="6"/></svg></button></div>
@@ -20717,7 +20724,8 @@ function runOpsStack(out, set, up, at){
   layer.style.left = num(there.left - here.left) + 'px';
   layer.style.top = num(there.top - here.top) + 'px';
   opsStack = { el: layer, anims: anims, ms: ms, up: up };
-  anims[0].onfinish = stopOpsStack;
+  syncOpsPathMore();
+  anims[0].onfinish = function(){ stopOpsStack(); syncOpsPathMore(); };
 }
 // First in the Element operations window, which beads a and b are: each
 // letter, an equals sign and the picked bead as the ring draws it, or an
@@ -21364,10 +21372,56 @@ function opsPathList(el, G, members, H, ends, again, cls){
 // The window as large as the path needs: up to its usual width, then
 // downwards; where that is taller than the room between the rows and the
 // bottom bar, as much wider as it takes (locked, over the other ring too),
-// and only a path too long for the whole room scrolls, showing its end.
+// and only a path too long for the whole room scrolls, showing its end,
+// the lines past its edges counted (syncOpsPathMore).
 // A width or a height the grips gave it (opsSize) is kept instead, within
 // the room: with a width alone it still grows downwards.
 function fitOpsPath(){
+  sizeOpsPath();
+  opsLines = null;
+  syncOpsPathMore();
+}
+// The lines of the path as they are wrapped, from its scrolled top, as
+// { top, bottom }: those of its lists by their members, of its text by its
+// own boxes. Kept until the path is fitted anew or its width changes.
+var opsLines = null;
+function opsPathLines(){
+  var key = opsPathEl.clientWidth + ' ' + opsPathEl.scrollHeight;
+  if (opsLines && opsLines.key === key) return opsLines;
+  var from = boxOf(opsPathEl).top - opsPathEl.scrollTop, lines = [], line = null;
+  var add = function(r){
+    if (!r.height) return;
+    var top = r.top - from, bottom = r.bottom - from;
+    if (!line || (top + bottom) / 2 > line.bottom) lines.push(line = { top: top, bottom: bottom });
+    else { line.top = Math.min(line.top, top); line.bottom = Math.max(line.bottom, bottom); }
+  };
+  Array.prototype.forEach.call(opsPathEl.children, function(p){
+    if (p.hidden) return;
+    line = null;
+    if (p.classList.contains('ops-path-walk')){
+      p.querySelectorAll('math, .ops-path-gap').forEach(function(el){ add(boxOf(el)); });
+      return;
+    }
+    var text = document.createRange();
+    text.selectNodeContents(p);
+    Array.prototype.forEach.call(text.getClientRects(), function(r){ add({ top: r.top / PAGE_ZOOM, bottom: r.bottom / PAGE_ZOOM, height: r.height }); });
+  });
+  return (opsLines = { key: key, lines: lines });
+}
+function syncOpsPathMore(){
+  if (!opsWin) return;
+  // The laps on their way to the pile carry the lines along: counted once
+  // they are there.
+  if (opsStack){
+    $('ops-more-top').hidden = $('ops-more').hidden = true;
+    opsPathEl.classList.remove('is-more-above', 'is-more-below');
+    return;
+  }
+  var scrolls = !!opsPathEl.offsetParent && opsPathEl.scrollHeight > opsPathEl.clientHeight + 1;
+  var from = scrolls ? boxOf(opsPathEl).top - opsPathEl.scrollTop : 0;
+  syncMoreLabels(opsPathEl, $('ops-more-top'), $('ops-more'), 2, scrolls ? opsPathLines().lines.map(function(l){ return { top: l.top + from, bottom: l.bottom + from }; }) : []);
+}
+function sizeOpsPath(){
   stopOpsStack();
   if (!opsWin || opsWinEl.hidden) return;
   var brace = opsPathEl.querySelector('.ops-path-walk:not([hidden]) > .is-first .ops-open');
@@ -26439,6 +26493,13 @@ opsPathEl.addEventListener('keydown', function(e){
   e.stopPropagation();
   turnOpsLaps();
 });
+// The counts of the path's lines past its edges; a click scrolls a page
+// that way.
+opsPathEl.addEventListener('scroll', syncOpsPathMore, { passive: true });
+if (window.ResizeObserver) new ResizeObserver(syncOpsPathMore).observe(opsPathEl);
+[['ops-more-top', -0.8], ['ops-more', 0.8]].forEach(function(b){
+  $(b[0]).addEventListener('click', function(){ opsPathEl.scrollBy({ top: b[1] * opsPathEl.clientHeight, behavior: 'smooth' }); });
+});
 // The path and the root relations' table take the wheel while they have more
 // to scroll to.
 function listScrolls(t){
@@ -30713,7 +30774,8 @@ var subMoreEl = $('sub-more'), subMoreTopEl = $('sub-more-top');
 function syncSubMore(){ syncMoreLabels(subgroupsEl, subMoreTopEl, subMoreEl, 4); }
 // A scrolling list's two labels: over its top edge the rows hidden, wholly
 // or in part, above it, over its bottom edge those below (rows: the list's
-// shown children, which the labels never are, or those given), each level
+// shown children, which the labels never are, or those given, as elements
+// or as the boxes they take up), each level
 // with its edge, inset by gap.
 function syncMoreLabels(listEl, topEl, bottomEl, gap, rows){
   var top = listEl.scrollTop, rest = listEl.scrollHeight - listEl.clientHeight - top;
@@ -30721,8 +30783,8 @@ function syncMoreLabels(listEl, topEl, bottomEl, gap, rows){
   listEl.classList.toggle('is-more-below', rest > 1);
   var box = boxOf(listEl), above = 0, below = 0;
   Array.prototype.forEach.call(rows || listEl.children, function(row){
-    if (row.hidden || row.classList.contains('sub-gcd-divider')) return;
-    var r = boxOf(row);
+    if (row.nodeType && (row.hidden || row.classList.contains('sub-gcd-divider'))) return;
+    var r = row.nodeType ? boxOf(row) : row;
     if (top > 1 && r.top < box.top - 1) above++;
     if (rest > 1 && r.bottom > box.bottom + 1) below++;
   });
