@@ -1998,7 +1998,7 @@
   .ops-win .lap-key-head > h2{ flex:1 1 auto; min-width:0; }
   /* First in it, a = and b =, their letters as the buttons under them write
      them, each with the bead picked for it (syncOpsPicks), an empty place
-     until one is; a line for either ring where the other combines too. */
+     until one is, and c =, what they combine to; a line for either ring where the other combines too. */
   .ops-picks{ margin:4px 0 10px; }
   .ops-picks[hidden]{ display:none; }
   .ops-picks > p{ margin:0; font-size:.78rem; color:var(--text-dim); }
@@ -2013,7 +2013,7 @@
   .ops-swap:disabled{ opacity:.45; color:var(--text-dim); border-color:var(--panel-border); cursor:default; }
   /* A bead pulled off the ring (see carryBead): the empty places light up
      for it, the one it is over closed, and its own place on the ring fades. */
-  .ops-picks.is-awaiting .ops-pick-none{ stroke:var(--accent); }
+  .ops-picks.is-awaiting [data-place] .ops-pick-none{ stroke:var(--accent); }
   .ops-pick.is-over .ops-pick-none{ stroke-width:2.4; stroke-dasharray:none; }
   .ops-carried{ position:fixed; left:0; top:0; z-index:950; pointer-events:none; }
   .ops-carried > svg{ position:absolute; display:block; overflow:visible; filter:drop-shadow(0 4px 6px var(--scrim)); transition:transform .12s; }
@@ -20581,7 +20581,8 @@ function runOpsStack(out, set, up, at){
 }
 // First in the Element operations window, which beads a and b are: each
 // letter, an equals sign and the picked bead as the ring draws it, or an
-// empty place while none is picked; for a taken k times, a alone. While the
+// empty place while none is picked; for a taken k times, a alone. After them
+// c, the result: a ∗ b or aᵏ, empty until there is one. While the
 // other ring combines the images, its beads stand on a line of their own,
 // each line named by its group, as the paths are.
 var OPS_PICK_R = 17;
@@ -20618,6 +20619,7 @@ function syncOpsPicks(G){
   if (box.hidden) return;
   var a = comboLive(G) ? combo.a : null;
   var b = (a !== null || comboBOnly(G)) && combo.k === null && G.els.indexOf(combo.b) !== -1 ? combo.b : null;
+  var res = a === null ? null : combo.k !== null ? scalarOf(kGroup(G), a, combo.k) : b !== null ? comboResult(G) : null;
   // b picked alone is told to the other ring as a is (tellCombine).
   var shared = a !== null ? pathShared() : b !== null && twoRings() && !!isoOrder() && !timesOn(G);
   var pane = !IS_ISOPANE && shared ? isoPaneGroup() : null, phi = pane ? isoImage(G) : null;
@@ -20626,7 +20628,7 @@ function syncOpsPicks(G){
     if (paired) out.push(Object.assign(document.createElement('p'), { textContent: X.label }));
     var row = document.createElement('div');
     row.className = 'ops-picks-row';
-    (scalarMode() ? [['a', a]] : [['a', a], ['b', b]]).forEach(function(pick){
+    (scalarMode() ? [['a', a], ['c', res]] : [['a', a], ['b', b], ['c', res]]).forEach(function(pick){
       if (pick[0] === 'b') row.appendChild(document.createElement('span')).className = 'ops-swap';
       var el = row.appendChild(document.createElement('span')), x = pick[1], y = x === null ? undefined : to(x);
       el.className = 'ops-pick';
@@ -20634,7 +20636,8 @@ function syncOpsPicks(G){
       el.appendChild(document.createElement('span')).textContent = '=';
       var svg = el.appendChild(svgEl('svg', { width: 2 * c, height: 2 * c, viewBox: '0 0 ' + 2 * c + ' ' + 2 * c }));
       if (y === undefined){
-        el.setAttribute('data-place', pick[0]);
+        // Only a and b take a bead dropped on them.
+        if (pick[0] !== 'c') el.setAttribute('data-place', pick[0]);
         svg.setAttribute('aria-hidden', 'true');
         svg.appendChild(svgEl('circle', { 'class': 'ops-pick-none', cx: c, cy: c, r: OPS_PICK_R - 1 }));
         return;
@@ -26082,7 +26085,7 @@ function isoTakeCombine(d, m){
 // elements are expressed as powers of a generator g, a second line under
 // it writes the same chain in powers, g^i ∗ g^j ≡ … ≡ g^(i+j) ≡ g^k, each
 // term set in a column under its plain counterpart. A scalar combination
-// names its given first, a = …, k = …, then writes one chain A ≡ aᵏ ≡ …,
+// names its given first, a = …, k = …, then writes one chain c ≡ aᵏ ≡ …,
 // in powers of g while they are on, (gⁱ)ᵏ ≡ g^(i × k) ≡ g^m, else the
 // power and its plain value, never the k terms themselves.
 var COMBINE_LINE = 26, COMBINE_GAP = 5;
@@ -26189,7 +26192,7 @@ function curvePowerRow(G, a, k, c, g, log, mod){
   var B = function(x){ return baseText(G, x); };
   var R = function(v){ return v < 0 ? '(' + signed(v) + ')' : String(v); };
   var size = '|' + curveName(G) + '|';
-  var r = [['c', 'A'], [null, '≡'], [['a', 'a'], ['b', 'ᵏ']], [null, '≡']];
+  var r = [['c', 'c'], [null, '≡'], [['a', 'a'], ['b', 'ᵏ']], [null, '≡']];
   if (log){
     // Signed, the exponents are written nearest 0, i and the result m.
     // Coloured as the groups of numbers colour them: P plain wherever it is
@@ -26246,7 +26249,7 @@ function curveRows(G, y, mod){
     // exponent reduced in a step of its own.
     if (!ecMult(G)) return [curvePowerRow(G, a, k, c, g, log, mod)];
     // k blue, as b is.
-    var r = [['c', 'A'], [null, '≡'], [['b', 'k'], [null, ' ·']], ['a', 'a'], [null, '≡'], [['b', signed(k)], [null, ' ·']], ['a', elText(G, a)], [null, '≡']];
+    var r = [['c', 'c'], [null, '≡'], [['b', 'k'], [null, ' ·']], ['a', 'a'], [null, '≡'], [['b', signed(k)], [null, ' ·']], ['a', elText(G, a)], [null, '≡']];
     var e = k;
     if (Math.abs(k) >= N){
       r.push([[null, '('], ['b', signed(k)], [null, ' % |⟨'], ['a', elText(G, a)], [null, '⟩|) · '], ['a', elText(G, a)]], [null, '≡']);
@@ -26394,7 +26397,7 @@ function sqmRows(G, mod){
     if (mult) return [['b', String(p)], ['a', sym]];
     return (neg ? [[null, '('], ['a', sym], [null, ')']] : [['a', sym]]).concat([['b', superscript(p)]]);
   };
-  var head = [['c', 'A'], [null, '≡'], mult ? [['b', 'k'], [null, ' · '], ['a', 'a']] : [['a', 'a'], ['b', 'ᵏ']], [null, '≡'], pw(e)];
+  var head = [['c', 'c'], [null, '≡'], mult ? [['b', 'k'], [null, ' · '], ['a', 'a']] : [['a', 'a'], ['b', 'ᵏ']], [null, '≡'], pw(e)];
   if (!e){
     head.push([null, '≡'], ['c', E(P.identity)], [null, mod]);
     var only = [head];
@@ -26590,7 +26593,7 @@ function drawCombineLine(G, y){
     addCombineRoot(given);
     fitLater = given;
     y += COMBINE_LINE;
-    var r = [['c', 'A'], [null, '≡'], [['a', 'a'], ['b', 'ᵏ']], [null, '≡']];
+    var r = [['c', 'c'], [null, '≡'], [['a', 'a'], ['b', 'ᵏ']], [null, '≡']];
     var inv = P.inv[a], base = k >= 0 ? a : inv, e = Math.abs(k);
     if (k < 0) r.push([[null, '('], ['a', B(a)], [null, '⁻¹)'], ['b', superscript(-k)]], [null, '≡'], [['a', B(inv)], ['b', superscript(-k)]], [null, '≡']);
     else r.push([['a', B(a)], ['b', supSigned(k)]], [null, '≡']);
@@ -26619,14 +26622,14 @@ function drawCombineLine(G, y){
     // k is blue, as b is: a's exponent (yellow) and k mix into the green
     // product. g itself stays plain wherever it is written, the reduced
     // power and g × m included; only the plain values after it are green.
-    var r = [['c', 'A'], [null, '≡'], [['a', 'a'], ['b', 'ᵏ']], [null, '≡']];
+    var r = [['c', 'c'], [null, '≡'], [['a', 'a'], ['b', 'ᵏ']], [null, '≡']];
     if (two){
       // Powers of g: (gⁱ)ᵏ ≡ g^(i × k), then, g having order |G|, the
       // exponent reduced mod |G| in steps of its own: g^(ik % |G|), |G|
       // resolved (through φ(n) multiplicatively), ≡ g^m.
       var i = X(log[a]), ik = i * k, m = log[c];
       r.push([[null, '(' + B(g)], ['a', supSigned(i)], [null, ')'], ['b', supSigned(k)]], [null, '≡']);
-      // The line shown repeats A ≡ aᵏ ≡ (gⁱ)ᵏ ≡, every ≡ in the powers
+      // The line shown repeats c ≡ aᵏ ≡ (gⁱ)ᵏ ≡, every ≡ in the powers
       // line's columns (unfolded under it), then writes g^(i × k) as i × k
       // g's under ∏ (∑ additively), and again with i × k worked out.
       if (foldShown(G)){
