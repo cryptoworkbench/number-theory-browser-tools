@@ -1453,7 +1453,11 @@
   .froot-index{ fill:var(--text); font-family:var(--font-math); pointer-events:none; }
   .flog.is-root .flog-math-box{ grid-template-rows:100%; }
   .froot-out{ justify-self:start; display:flex; align-items:center; gap:.28em; padding-inline-start:.28em; color:var(--text); }
-  .froot-beads{ pointer-events:none; }
+  /* A root, a click on which proves it on the ring (proveRoot). */
+  .froot-bead{ cursor:pointer; outline:none; }
+  .froot-bead > .bead{ stroke-width:2; }
+  .froot-bead:hover > .bead{ stroke:color-mix(in srgb, var(--text) 45%, transparent); }
+  .froot-bead:focus-visible > .bead{ stroke:var(--accent); }
   .froot-none{ font-family:var(--font-sans); color:var(--text-dim); }
   #froot-degree{ font:inherit; color:var(--text); background:var(--bg-1); border:1px solid var(--panel-border-strong); border-radius:var(--radius-ctl); }
   .froot-degree{ display:flex; align-items:center; justify-content:center; gap:8px; margin:2px 0; font-size:.85rem; color:var(--text); }
@@ -22142,9 +22146,11 @@ function frootLabel(G, pt, beadR){
   return g;
 }
 // The roots' beads after =, as the Element operations window draws a and b's,
-// or the word none; and, for the PNG export, = and none in plain text.
+// or the word none; and, for the PNG export, = and none in plain text. Each
+// is a button that proves it, as in the root relations' table.
 function fillFroot(lab, list){
-  var f = lab.froot, none = lab.querySelector('.froot-none');
+  var had = lab.contains(document.activeElement) ? document.activeElement.getAttribute('data-root') : null;
+  var f = lab.froot, hybrid = hybridOn(f.G), x = flogShown.el, none = lab.querySelector('.froot-none');
   lab.querySelectorAll('.froot-plain, .froot-beads').forEach(function(el){ el.remove(); });
   var plain = function(x, size, text){
     lab.appendChild(svgEl('text', { 'class': 'flog-label is-plain froot-plain', x: num(x), y: num(f.pt[1]), 'font-size': num(size), 'text-anchor': 'start', 'stroke-width': num(size * 0.16) })).textContent = text;
@@ -22155,13 +22161,26 @@ function fillFroot(lab, list){
   var g = lab.appendChild(svgEl('g', { 'class': 'froot-beads' })), labelOf = beadLabels(f.G, f.r), step = frootStep(f), rows = Math.ceil(list.length / f.cols);
   list.forEach(function(y, i){
     var p = [f.x + f.r + (i % f.cols) * step, f.pt[1] + (Math.floor(i / f.cols) - (rows - 1) / 2) * step];
-    var look = drawn.paint(y), attrs = { 'class': 'bead ' + look.cls, cx: num(p[0]), cy: num(p[1]), r: num(f.r) };
+    var look = drawn.paint(y), attrs = { 'class': 'bead ' + look.cls, cx: num(p[0]), cy: num(p[1]), r: num(f.r), 'data-el': y };
     if (look.style) attrs.style = look.style;
-    g.appendChild(svgEl('circle', attrs));
-    // Not the ring's own bead, which is looked up by its element.
-    var label = g.appendChild(labelOf(y, p));
-    label.removeAttribute('data-el');
+    var say = translate(hybrid ? 'cyclicGroups.rootsProveMul' : 'cyclicGroups.rootsProve', { y: elText(f.G, y), d: frootDeg, el: elText(f.G, x) });
+    var btn = g.appendChild(svgEl('g', { 'class': 'froot-bead', role: 'button', tabindex: 0, 'data-root': y, 'aria-label': say }));
+    btn.appendChild(svgEl('title', {})).textContent = say;
+    btn.appendChild(svgEl('circle', attrs));
+    btn.appendChild(labelOf(y, p));
+    if (had === String(y)) btn.focus({ preventScroll: true });
   });
+}
+flogLayerEl.addEventListener('click', function(e){ proveFroot(e.target.closest('.froot-bead')); });
+flogLayerEl.addEventListener('keydown', function(e){
+  var btn = e.target.closest('.froot-bead');
+  if (!btn || (e.key !== 'Enter' && e.key !== ' ') || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (!e.repeat) proveFroot(btn);
+});
+function proveFroot(btn){
+  if (btn && drawn) proveRoot(+btn.getAttribute('data-root'), frootDeg, hybridOn(drawn.G) ? 'power' : undefined);
 }
 // From one bead's centre to the next one's.
 function frootStep(f){ return 2 * f.r + Math.max(3, f.r * 0.3); }
@@ -22381,20 +22400,21 @@ function takeRootProof(d){
 // aᵏ of x, whatever was being combined, by the k-fold button mode if given;
 // x null sets k alone.
 function drawPower(x, k, mode){
-  // Where the Element operations window grows over the table, the table moves
-  // out from under it; one laid over the other before stays as it was.
-  var over = function(){
-    if (opsWinEl.hidden || rootsWinEl.hidden) return false;
-    var o = boxOf(opsWinEl), t = boxOf(rootsWinEl);
+  // Where the Element operations window grows over the table or the Nth
+  // degree root's window, that moves out from under it; one laid over the
+  // other before stays as it was.
+  var asked = [[rootsWinEl, rootsWin], [frootEl, frootWin]], over = function(w){
+    if (opsWinEl.hidden || w[0].hidden) return false;
+    var o = boxOf(opsWinEl), t = boxOf(w[0]);
     return o.left < t.right && t.left < o.right && o.top < t.bottom && t.top < o.bottom;
-  }, was = over();
+  }, was = asked.map(over);
   slowStop();
   state.combineK = k;
   if (mode || !scalarMode()) state.combineMode = mode || 'scalar';
   syncCombineMode();
   if (!IS_ISOPANE) keepLockClear();
   combineTap(x);
-  if (!was && over()) unstack(rootsWinEl, rootsWin, opsWinEl);
+  asked.forEach(function(w, i){ if (!was[i] && over(w)) unstack(w[0], w[1], opsWinEl); });
   mirrorToUrl(drawn.G);
 }
 // The counts of the rows past the table's edges, the upper one under its
@@ -28374,7 +28394,8 @@ ringSvgEl.addEventListener('pointerdown', function(e){
   if (e.button !== 0 || !drawn) return;
   // A press on the notes or the combination's lines selects their text,
   // the gaps between a line's terms included.
-  if (e.target.closest('.ring-note, .ring-combine, .ring-combine-hit, .ring-combine-copy')) return;
+  // So does one on a root in the Nth degree root's label, which proves it.
+  if (e.target.closest('.ring-note, .ring-combine, .ring-combine-hit, .ring-combine-copy, .froot-bead')) return;
   if (Array.prototype.some.call(ringDynamicEl.querySelectorAll('text.ring-combine'), function(t){
     var r = t.getBoundingClientRect();
     return e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY >= r.top - 2 && e.clientY <= r.bottom + 2;
