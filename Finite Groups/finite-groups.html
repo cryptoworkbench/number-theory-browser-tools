@@ -4665,7 +4665,7 @@
           <div class="flog-foot"><label for="flog-bg" data-i18n="cyclicGroups.flogBg">Background</label><select id="flog-bg"><option value="none" data-i18n="cyclicGroups.flogBgNone">No background</option><option value="normal" data-i18n="cyclicGroups.flogBgNormal" selected>Normal background</option><option value="solid" data-i18n="cyclicGroups.flogBgSolid">Always solid background</option></select><button type="button" class="look-reset" id="flog-reset" data-i18n="cyclicGroups.lookReset" title="Set every Logarithm setting back to its default" data-i18n-title="cyclicGroups.flogResetTitle" disabled>Reset</button></div>
         </section>
         <section class="curve-plot roots-win" id="roots-win" aria-labelledby="roots-title" hidden>
-          <div class="lap-key-head"><h2 id="roots-title"></h2><button type="button" class="fs-win-btn lap-key-min" id="roots-min" title="Minimize" aria-label="Minimize" data-i18n-title="cyclicGroups.lapKeyMin" data-i18n-aria-label="cyclicGroups.lapKeyMin"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="6" x2="9" y2="6"/></svg></button><button type="button" class="fs-win-btn lap-key-min is-close" id="roots-close" title="Close" aria-label="Close" data-i18n-title="cyclicGroups.dhClose" data-i18n-aria-label="cyclicGroups.dhClose"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="3" x2="9" y2="9"/><line x1="9" y1="3" x2="3" y2="9"/></svg></button></div>
+          <div class="lap-key-head"><h2 id="roots-title"></h2><button type="button" class="fs-win-btn lap-key-min" id="roots-fill" aria-pressed="false"></button><button type="button" class="fs-win-btn lap-key-min" id="roots-max" aria-pressed="false"></button><button type="button" class="fs-win-btn lap-key-min" id="roots-min" title="Minimize" aria-label="Minimize" data-i18n-title="cyclicGroups.lapKeyMin" data-i18n-aria-label="cyclicGroups.lapKeyMin"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="6" x2="9" y2="6"/></svg></button><button type="button" class="fs-win-btn lap-key-min is-close" id="roots-close" title="Close" aria-label="Close" data-i18n-title="cyclicGroups.dhClose" data-i18n-aria-label="cyclicGroups.dhClose"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="3" x2="9" y2="9"/><line x1="9" y1="3" x2="3" y2="9"/></svg></button></div>
           <p class="roots-note" id="roots-intro"></p>
           <div class="roots-body" id="roots-body"></div>
           <button type="button" class="sub-more" id="roots-more-top" tabindex="-1" aria-hidden="true" hidden></button>
@@ -4690,7 +4690,7 @@
           <div class="curve-grip" id="genexp-grip" aria-hidden="true" title="Drag to resize; double-click to reset" data-i18n-title="cyclicGroups.resizeTitle"></div>
         </section>
         <section class="curve-plot ops-win" id="ops-win" aria-labelledby="ops-win-title" hidden>
-          <div class="lap-key-head"><h2 id="ops-win-title" data-i18n="cyclicGroups.combineModeLabel">Element operations</h2><button type="button" class="fs-win-btn lap-key-min" id="ops-win-min" title="Minimize" aria-label="Minimize" data-i18n-title="cyclicGroups.lapKeyMin" data-i18n-aria-label="cyclicGroups.lapKeyMin"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="6" x2="9" y2="6"/></svg></button></div>
+          <div class="lap-key-head"><h2 id="ops-win-title" data-i18n="cyclicGroups.combineModeLabel">Element operations</h2><button type="button" class="fs-win-btn lap-key-min" id="ops-fill" aria-pressed="false"></button><button type="button" class="fs-win-btn lap-key-min" id="ops-max" aria-pressed="false"></button><button type="button" class="fs-win-btn lap-key-min" id="ops-win-min" title="Minimize" aria-label="Minimize" data-i18n-title="cyclicGroups.lapKeyMin" data-i18n-aria-label="cyclicGroups.lapKeyMin"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><line x1="3" y1="6" x2="9" y2="6"/></svg></button></div>
           <div class="ops-picks" id="ops-picks" dir="ltr" hidden></div>
           <div class="ops-picks is-result" id="ops-result" dir="ltr" hidden></div>
           <h3 class="ops-path-head" id="ops-path-head" data-i18n="cyclicGroups.opsPathHead" hidden>Path summary</h3>
@@ -15087,25 +15087,48 @@ function unstackSubWin(){
 // The Dock button: down into the strip, or up out of it, as the Cayley
 // table's. Fill and Maximize beside it work as the time cylinder's do.
 var subFillBtnEl = $('sub-fill'), subMaxBtnEl = $('sub-max');
-function syncSubBtns(){
+// A window's Fill and Maximize buttons as its win.max says.
+function syncFillBtns(win, fillBtn, maxBtn){
   // As the time cylinder's: Fill, or back to its own size once filled;
   // Maximize, or back to the size it had before once maximized.
-  var kind = subWin && subWin.max ? subWin.max.kind : null;
+  var kind = win && win.max ? win.max.kind : null;
   // Tiled (a half or a quarter, see WIN_TILES), Fill fills it.
-  if (WIN_TILES[kind]) kind = null;
+  if (kind && WIN_TILES[kind]) kind = null;
   var fillTip = translate(kind ? 'cyclicGroups.dhCylUnfill' : 'cyclicGroups.dhCylFill');
-  subFillBtnEl.title = fillTip;
-  subFillBtnEl.setAttribute('aria-label', fillTip);
-  subFillBtnEl.setAttribute('aria-pressed', kind === 'fill' ? 'true' : 'false');
+  fillBtn.title = fillTip;
+  fillBtn.setAttribute('aria-label', fillTip);
+  fillBtn.setAttribute('aria-pressed', kind === 'fill' ? 'true' : 'false');
   var fd = kind
     ? ['M4.5 2v2.5H2', 'M7.5 2v2.5H10', 'M10 7.5H7.5V10', 'M2 7.5h2.5V10']
     : ['M2 4.5V2h2.5', 'M7.5 2H10v2.5', 'M10 7.5V10H7.5', 'M4.5 10H2V7.5'];
-  subFillBtnEl.replaceChildren(svgIcon(fd.map(function(p){ return ['path', { d: p }]; })));
+  fillBtn.replaceChildren(svgIcon(fd.map(function(p){ return ['path', { d: p }]; })));
   var maxTip = translate(kind === 'max' ? 'cyclicGroups.dhCylUnmax' : 'cyclicGroups.dhCylMax');
-  subMaxBtnEl.title = maxTip;
-  subMaxBtnEl.setAttribute('aria-label', maxTip);
-  subMaxBtnEl.setAttribute('aria-pressed', kind === 'max' ? 'true' : 'false');
-  subMaxBtnEl.replaceChildren(svgIcon(kind === 'max' ? [['rect', { x: 3.5, y: 3.5, width: 5, height: 5, rx: 0.8 }]] : [['rect', { x: 2, y: 2, width: 8, height: 8, rx: 1 }]]));
+  maxBtn.title = maxTip;
+  maxBtn.setAttribute('aria-label', maxTip);
+  maxBtn.setAttribute('aria-pressed', kind === 'max' ? 'true' : 'false');
+  maxBtn.replaceChildren(svgIcon(kind === 'max' ? [['rect', { x: 3.5, y: 3.5, width: 5, height: 5, rx: 0.8 }]] : [['rect', { x: 2, y: 2, width: 8, height: 8, rx: 1 }]]));
+}
+// The same two buttons for another window (Element operations, the root
+// relations): each fills or maximizes it, or, pressed, puts it back; Fill
+// steps a maximized one down to filled.
+var fillBtnSyncs = [];
+function addFillBtns(win, fillBtn, maxBtn){
+  var sync = function(){ syncFillBtns(win, fillBtn, maxBtn); };
+  [[fillBtn, 'fill'], [maxBtn, 'max']].forEach(function(b){
+    b[0].addEventListener('click', function(){
+      if (win.max && win.max.kind === b[1]){
+        var m = win.restore();
+        win.place(m.at.x, m.at.y);
+      } else win.fill(b[1]);
+      b[0].focus({ preventScroll: true });
+    });
+  });
+  win.onMax = sync;
+  fillBtnSyncs.push(sync);
+  sync();
+}
+function syncSubBtns(){
+  syncFillBtns(subWin, subFillBtnEl, subMaxBtnEl);
   var docked = state.subDock, tip = translate(docked ? 'cyclicGroups.plotFloat' : 'cyclicGroups.plotDock');
   subDockBtnEl.title = tip;
   subDockBtnEl.setAttribute('aria-label', tip);
@@ -21967,8 +21990,11 @@ function flogFollowButton(G, what){
 var rootsWinEl = $('roots-win'), rootsBodyEl = $('roots-body');
 var rootsWin = plotWindow(rootsWinEl, $('roots-grip'), false, null, true);
 rootsWin.tiles = true;
-// Tiled, it keeps under the top rows (see tileRoom).
+// Tiled or maximized, it keeps under the top rows (see tileRoom); maximized,
+// it takes in the bottom bar, as the subgroups window does.
 rootsWin.underRows = true;
+rootsWin.overBar = true;
+addFillBtns(rootsWin, $('roots-fill'), $('roots-max'));
 // No taller than its whole table needs.
 rootsWin.fitH = function(){ return rootsWinEl.offsetHeight - rootsBodyEl.clientHeight + rootsBodyEl.scrollHeight; };
 var rootsEl = null, rootsOpen = false, rootsKey = null, rootsTaskShown = false, rootsBuilt = null;
@@ -22014,7 +22040,9 @@ function syncRootsWin(G){
   }
   if (rootsWinEl.hidden){ rootsBuilt = null; return; }
   fillRoots(G, rootsEl);
-  if (spawned){
+  // Back from the bar filled, maximized or tiled, it is so again.
+  if (spawned && rootsWin.max) rootsWin.fill(rootsWin.max.kind);
+  else if (spawned){
     rootsWin.place(rootsWin.at.x, rootsWin.at.y);
     ringWins().forEach(function(w){ if (w !== rootsWinEl) unstack(rootsWinEl, rootsWin, w); });
   }
@@ -26095,6 +26123,8 @@ opsWin.sizeBy = function(w, h){
 // tile puts back (win.max), as its own.
 opsWin.tiles = true;
 opsWin.underRows = true;
+// Maximized by its button, it takes in the bottom bar.
+opsWin.overBar = true;
 opsWin.size = function(w, h){
   if (opsWin.max && !opsWin.max.ops) opsWin.max.ops = opsSize;
   opsSize = w === null ? { w: null, h: null } : { w: w, h: h };
@@ -26109,6 +26139,7 @@ opsWin.restore = function(){
   }
   return m;
 };
+addFillBtns(opsWin, $('ops-fill'), $('ops-max'));
 // Never narrower than the choice, nor lower than the choice with k (under
 // it, in a narrow one) and the result, a line of the path and its count.
 function opsFoot(){
@@ -26181,7 +26212,7 @@ function listScrolls(t){
 // Larger with k beside the choice, or a longer path: at an edge it moves
 // back inside.
 if (window.ResizeObserver) new ResizeObserver(function(){
-  if (!opsWinEl.hidden && drawn) opsWin.place(opsWin.at.x, opsWin.at.y);
+  if (!opsWinEl.hidden && drawn && !opsWin.max) opsWin.place(opsWin.at.x, opsWin.at.y);
 }).observe(opsWinEl);
 // The subgroups list's window: free in width and height, and still while
 // the list is under the ring or on the page; no wider than its widest line
@@ -37950,7 +37981,7 @@ function syncKeepTopIdLabels(){
   else translateInto(mul, 'cyclicGroups.keepTopIdShort', { e: identityE('×') });
 }
 syncKeepTopIdLabels();
-onLangChange(function(){ render(); syncClock(); syncKeepTopIdLabels(); syncBezoutAsk(); syncSubBtns(); syncSubMergeBtn(); syncGenExpMaxBtn(); syncAutoRotate(); syncDirToggle(); postLookAll(); syncIsoPaneLabels(); if (IS_ISOPANE) drawSideLock(paneExprCoupled); });
+onLangChange(function(){ render(); syncClock(); syncKeepTopIdLabels(); syncBezoutAsk(); syncSubBtns(); fillBtnSyncs.forEach(function(f){ f(); }); syncSubMergeBtn(); syncGenExpMaxBtn(); syncAutoRotate(); syncDirToggle(); postLookAll(); syncIsoPaneLabels(); if (IS_ISOPANE) drawSideLock(paneExprCoupled); });
 
 // The browser tab names the group shown, so tabs opened from the
 // isomorphism links tell apart. NT.i18n rewrites <title> from its
