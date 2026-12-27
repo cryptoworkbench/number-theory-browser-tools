@@ -1626,7 +1626,7 @@
       wheelRawAlways: 'Always',
       wheelRawVisible: 'Only when the cell containing the raw result is visible.',
       ringRawAlwaysTip: 'Show ‘raw’ results before reduction: always',
-      winLookLabel: 'Overall look and feel',
+      winLookLabel: 'Webtool\'s theme',
       lookBlurBeads: 'Prevent windows from solidifying above circle of beads',
       lookMenusSolid: 'Keep menus solid',
       lookReset: 'Reset',
