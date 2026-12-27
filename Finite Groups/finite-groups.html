@@ -15819,7 +15819,8 @@ function drawNecklace(G, paint){
   var beads = turned(arrangement(G));
   var box = ringBox();
   // Past MAX_DRAW elements the ring is not drawn: a note stands in its
-  // place, and what is drawn on it (its combinations) goes with it.
+  // place, and what is drawn on it (its combinations) goes with it. The
+  // Element operations window works on, its panels giving a and b.
   var big = !ringDrawn(G);
   if (big){
     var bigNote = drawText('ring-too-big', box.cx, box.cy, translate('cyclicGroups.ringTooBig', { group: G.label, count: G.order, max: MAX_DRAW }));
@@ -20820,7 +20821,7 @@ function opsAlgebra(el, X, bead){
 }
 function syncOpsPicks(G){
   var box = $('ops-picks'), resBox = $('ops-result');
-  box.hidden = resBox.hidden = IS_PREVIEW || !ringDrawn(G);
+  box.hidden = resBox.hidden = IS_PREVIEW;
   if (opsPop && (box.hidden || opsPop.key !== comboKey(G))) closeOpsPop(false);
   if (box.hidden) return;
   var now = opsNow(G), a = now.a, b = now.b;
@@ -21002,7 +21003,7 @@ function asPane(fn){
 var opsPathHeadEl = $('ops-path-head');
 function syncOpsPath(G, quiet){
   syncOpsPicks(G);
-  var box = $('ops-path'), off = IS_PREVIEW || !ringDrawn(G), live = comboLive(G);
+  var box = $('ops-path'), off = IS_PREVIEW, live = comboLive(G);
   var still = !off && (live ? combo.k === 0 : scalarMode() && state.combineK === 0 && !combineModeEl.classList.contains('is-out'));
   var P = kGroup(G), sw = off ? null : still ? { walk: [P.identity], per: 1 } : scalarWalk(G);
   opsPathHeadEl.hidden = box.hidden = !sw;
@@ -27375,7 +27376,8 @@ combineModeBtns.power.addEventListener('click', function(){ setCombineMode('powe
 // and locked; going down is instant.
 var SLOW_GROW = 520, SLOW_BACK = 300, SLOW_RECOLOR = 520;
 var slowRun = null, slowAnim = null, slowLive = null, slowGen = 0;
-function slowOn(){ return state.combineSlow && scalarMode(); }
+// With no ring drawn there are no arrows to wait for.
+function slowOn(){ return state.combineSlow && scalarMode() && !(drawn && !ringDrawn(drawn.G)); }
 // Whether going to k draws new arrows: further from 0 the same way, or
 // any k the other side of 0, which starts again from 0.
 function slowGrows(k){
@@ -27806,7 +27808,7 @@ function abSlowOn(){ return state.combineSlowAb && !scalarMode(); }
 function abSlowStart(){
   var G = drawn && drawn.G;
   abAnim = abLive = null;
-  if (!G || !abSlowOn() || !ringRawShown(G, 'ab') || combo.a === null || combo.b === null || combo.k !== null || !comboLive(G)) return;
+  if (!G || !ringDrawn(G) || !abSlowOn() || !ringRawShown(G, 'ab') || combo.a === null || combo.b === null || combo.k !== null || !comboLive(G)) return;
   var A = abAnim = { a: combo.a, b: combo.b, key: combo.key, t0: performance.now() };
   watchSlowStop();
   requestAnimationFrame(function(){ abTick(A); });
