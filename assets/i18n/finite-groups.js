@@ -166,7 +166,7 @@
    exchange worked with G as g, and its window), and swapIsoHead (the ring
    menu's Isomorphic swap section), swapIsoMenu (its Swap for an isomorphic
    group, and swapIsoReduce, its Reduce to the group's structure
-   ⟨ℤ/|G|ℤ, +⟩ above it, with swapIsoReduceKeys its Ctrl + r and reduceSure, reduceSureSub, reduceSureSubLock, reduceSureGo and reduceSureNo its last question, and swapOtherMenu, its
+   ⟨ℤ/|G|ℤ, +⟩ above it, with swapIsoReduceKeys its Ctrl + ↓ and reduceSure, reduceSureSub, reduceSureSubLock, reduceSureGo and reduceSureNo its last question, and swapOtherMenu, its
    sibling for a group isomorphic to the other ring's while the two are not
    isomorphic), and genInWhole and
    genInProper (the tip on the subgroup row's ∈, ⟨h⟩ the whole group or not), and
@@ -1446,7 +1446,7 @@
       ctxBeadDownload: 'Download',
       swapIsoMenu: 'Swap for an isomorphic group',
       swapIsoReduce: 'Reduce to {group}',
-      swapIsoReduceKeys: 'Ctrl + r',
+      swapIsoReduceKeys: 'Ctrl + ↓',
       reduceSure: 'Are you sure you want to reduce this group to its structure: {group}?',
       reduceSureSub: 'Are you sure you want to reduce this group to the structure of its selected subgroup {g}: {group}?',
       reduceSureSubLock: 'This breaks the isomorphism locking this ring to the other. Are you sure you want to reduce this group to the structure of its selected subgroup {g}: {group}?',
