@@ -2024,6 +2024,11 @@
   .ops-limits{ display:grid; gap:7px; margin-inline-start:-4px; font-size:.82rem; line-height:1; }
   .ops-pick > svg{ display:block; flex:none; }
   .ops-pick-none{ fill:none; stroke:var(--text-dim); stroke-width:1.3; stroke-dasharray:3 3; }
+  /* The swap button and b = beside a while a is taken k times, which has no
+     b: crossed out, as the choice is where it does not apply. */
+  .ops-rest{ position:relative; --out-line:color-mix(in srgb, var(--role-warn) 75%, var(--pointer-ink)); display:inline-flex; gap:18px; cursor:not-allowed; }
+  .ops-rest > *{ opacity:.4; filter:grayscale(1); pointer-events:none; }
+  .ops-rest::after{ content:""; position:absolute; inset:0; opacity:1; filter:none; pointer-events:none; background:linear-gradient(to top right, transparent calc(50% - 0.75px), var(--out-line) calc(50% - 0.75px), var(--out-line) calc(50% + 0.75px), transparent calc(50% + 0.75px)), linear-gradient(to bottom right, transparent calc(50% - 0.75px), var(--out-line) calc(50% - 0.75px), var(--out-line) calc(50% + 0.75px), transparent calc(50% + 0.75px)); }
   /* Between them the button that swaps them, on either ring's line. */
   .ops-swap{ align-self:center; width:26px; height:24px; min-width:0; margin:0 -5px; padding:0; }
   .ops-swap > svg{ display:block; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; }
@@ -20598,7 +20603,7 @@ function runOpsStack(out, set, up, at){
 }
 // First in the Element operations window, which beads a and b are: each
 // letter, an equals sign and the picked bead as the ring draws it, or an
-// empty place while none is picked; for a taken k times, a alone. Under the
+// empty place while none is picked; for a taken k times, b stays out of use. Under the
 // choice of operation (#ops-result) the calculation of c, the result (see
 // opsAlgebra), its place empty until there is one. While the
 // other ring combines the images, its beads stand on a line of their own,
@@ -20625,6 +20630,11 @@ function swapPicks(){
   combo = { a: b, b: a, k: null, key: comboKey(G) };
   comboPicked();
 }
+// The last b picked while two elements were combined: with a taken k times
+// it stays on show, out of use (.ops-rest), and is b again on the way back
+// (setCombineMode). Kept for its own group, and let go with the picks.
+var opsKept = null; // { b, key }
+function keptB(G){ return opsKept && opsKept.key === comboKey(G) && G.els.indexOf(opsKept.b) !== -1 ? opsKept.b : null; }
 function drawOpsBead(svg, x, label){
   var look = drawn.paint(x), attrs = { 'class': 'bead ' + look.cls, cx: OPS_PICK_R + 1, cy: OPS_PICK_R + 1, r: OPS_PICK_R };
   if (look.style) attrs.style = look.style;
@@ -20677,6 +20687,7 @@ function syncOpsPicks(G){
   var a = comboLive(G) ? combo.a : null;
   var b = (a !== null || comboBOnly(G)) && combo.k === null && G.els.indexOf(combo.b) !== -1 ? combo.b : null;
   var res = a === null ? null : combo.k !== null ? scalarOf(kGroup(G), a, combo.k) : b !== null ? comboResult(G) : null;
+  if (!scalarMode() && combo.k === null) opsKept = b === null ? null : { b: b, key: comboKey(G) };
   // b picked alone is told to the other ring as a is (tellCombine).
   var shared = a !== null ? pathShared() : b !== null && twoRings() && !!isoOrder() && !timesOn(G);
   var pane = !IS_ISOPANE && shared ? isoPaneGroup() : null, phi = pane ? isoImage(G) : null;
@@ -20710,13 +20721,19 @@ function syncOpsPicks(G){
   };
   var both = function(X, to){
     var labelOf = beadLabels(X, OPS_PICK_R), row = line(X, given);
-    (scalarMode() ? [['a', a]] : [['a', a], ['b', b]]).forEach(function(p){
+    [['a', a], ['b', scalarMode() ? keptB(G) : b]].forEach(function(p){
+      var out = p[0] === 'b' && scalarMode();
+      if (out){
+        row = row.appendChild(document.createElement('span'));
+        row.className = 'ops-rest';
+        row.setAttribute('aria-disabled', 'true');
+      }
       if (p[0] === 'b') row.appendChild(document.createElement('span')).className = 'ops-swap';
       var el = pick(row);
       el.appendChild(document.createElement('i')).textContent = p[0];
       el.appendChild(document.createElement('span')).textContent = '=';
       // Only a and b here take a bead dropped on them.
-      if (!bead(el, X, labelOf, to, p[1])) el.setAttribute('data-place', p[0]);
+      if (!bead(el, X, labelOf, to, p[1]) && !out) el.setAttribute('data-place', p[0]);
     });
     opsAlgebra(pick(line(X, result)), X, function(el, which){ bead(el, X, labelOf, to, { a: a, b: b, c: res }[which]); });
   };
@@ -20724,7 +20741,7 @@ function syncOpsPicks(G){
   if (paired) asPane(function(){ both(pane, phi); });
   var focused = opsSwapEls.indexOf(document.activeElement);
   opsSwapEls.forEach(function(btn){
-    btn.disabled = a === null && b === null;
+    btn.disabled = scalarMode() || (a === null && b === null);
     btn.title = translate('cyclicGroups.opsSwap');
     btn.setAttribute('aria-label', btn.title);
   });
@@ -26071,6 +26088,7 @@ function combinePick(x){
   if (x === null){
     if (combo.a === null && combo.b === null) return;
     combo = { a: null, b: null, k: null, key: null };
+    opsKept = null;
     // With the result gone, so is keeping it on top.
     setTopResult(false);
   } else if (comboBOnly(drawn.G) && !scalarMode()){
@@ -27165,6 +27183,7 @@ $('combine-k-mod').addEventListener('click', function(){
 });
 function setCombineMode(mode){
   if (state.combineMode === mode) return;
+  var kept = drawn && scalarMode() ? keptB(drawn.G) : null;
   state.combineMode = mode;
   if (!scalarMode()) setTopResult(false);
   syncCombineMode();
@@ -27175,8 +27194,12 @@ function setCombineMode(mode){
     else if (scalarMode()) combineScalar(state.combineK, combo.a);
     else if (combo.k !== null){
       combo.k = null;
-      redrawRing();
-      tellCombine();
+      combo.b = kept;
+      if (kept !== null) comboPicked();
+      else {
+        redrawRing();
+        tellCombine();
+      }
     // From a + b to a × b or back, the same two elements combined anew.
     } else if (combo.b !== null) comboPicked();
   }
