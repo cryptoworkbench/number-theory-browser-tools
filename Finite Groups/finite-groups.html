@@ -2007,7 +2007,8 @@
   /* First in it, a = and b =, their letters as the buttons under them write
      them, each with the bead picked for it (syncOpsPicks), an empty place
      until one is; a line for either ring where the other combines too. Under
-     the choice of operation, c =, what they combine to, in the same way. */
+     the choice of operation the calculation itself, its beads in their
+     places, a ∗ b = c or aᵏ = c, in the same way (see opsAlgebra). */
   .ops-picks{ margin:4px 0 10px; }
   .ops-picks.is-result{ margin:10px 0 2px; }
   .ops-picks[hidden]{ display:none; }
@@ -2015,6 +2016,12 @@
   .ops-picks-row{ display:flex; flex-wrap:wrap; gap:4px 18px; }
   .ops-pick{ display:inline-flex; align-items:center; gap:7px; font-family:var(--font-math); font-size:1.5rem; line-height:1.2; color:var(--text); white-space:nowrap; }
   .ops-pick > i{ font-style:italic; }
+  .ops-pick sub{ font-size:.6em; font-style:italic; vertical-align:-.3em; line-height:0; }
+  /* k raised at the bead's upper right, or, on a big operator's right, its
+     limits one over the other. */
+  .ops-pick > .ops-exp{ align-self:flex-start; margin-inline-start:-4px; font-size:.95rem; line-height:1; }
+  .ops-pick > .ops-bigop{ fill:none; stroke:currentColor; stroke-width:1.3; stroke-linecap:round; stroke-linejoin:round; }
+  .ops-limits{ display:grid; gap:7px; margin-inline-start:-4px; font-size:.82rem; line-height:1; }
   .ops-pick > svg{ display:block; flex:none; }
   .ops-pick-none{ fill:none; stroke:var(--text-dim); stroke-width:1.3; stroke-dasharray:3 3; }
   /* Between them the button that swaps them, on either ring's line. */
@@ -12114,15 +12121,13 @@ $('fset-tabs-0').addEventListener('keydown', function(e){
 // The Formulas tab's Element scaling formulas: whether the powers line of
 // a ∗ b and aᵏ keeps general, in g's powers alone, or writes its group's
 // own operation, ∑ or ∏ (state.combineGen), and with it Element operations'
-// choice (combineOwnOp). One setting for both rings: the pane follows. A
-// curve's group has the powers alone, so with nothing but curves on show
-// there is nothing to choose.
+// choice (combineOwnOp) and its calculation of c (opsAlgebra). One setting
+// for both rings: the pane follows. A curve's powers line and choice stay
+// general, so with nothing but curves on show it is for that calculation.
 function syncScaleForms(){
   var shown = [barGroup(0), fsetShared() ? barGroup(1) : null].filter(Boolean), sel = $('scale-form'), label = $('scale-label');
   var curves = shown.length > 0 && shown.every(function(G){ return !!G.pts; });
-  sel.value = curves || state.combineGen ? 'general' : 'own';
-  sel.disabled = curves;
-  label.classList.toggle('is-off', curves);
+  sel.value = state.combineGen ? 'general' : 'own';
   sel.title = label.title = translate(curves ? 'cyclicGroups.scaleFormCurve' : 'cyclicGroups.scaleFormTip');
 }
 skinSelect($('scale-form'));
@@ -20594,8 +20599,8 @@ function runOpsStack(out, set, up, at){
 // First in the Element operations window, which beads a and b are: each
 // letter, an equals sign and the picked bead as the ring draws it, or an
 // empty place while none is picked; for a taken k times, a alone. Under the
-// choice of operation (#ops-result) c, the result: a ∗ b or aᵏ, empty until
-// there is one. While the
+// choice of operation (#ops-result) the calculation of c, the result (see
+// opsAlgebra), its place empty until there is one. While the
 // other ring combines the images, its beads stand on a line of their own,
 // each line named by its group, as the paths are.
 var OPS_PICK_R = 17;
@@ -20626,6 +20631,45 @@ function drawOpsBead(svg, x, label){
   svg.appendChild(svgEl('circle', attrs));
   svg.appendChild(label);
 }
+// How X's own operation is written: '+', '×' or, on a curve, 'ec'; '' for
+// the general ∗, with the settings window's Notation on general. Hybrid
+// mode has two operations, so there it is always the chosen one's sign.
+function opsSign(X){
+  if (hybridOn(X)) return timesOn(X) || powerOn(X) ? '×' : '+';
+  return state.combineGen ? '' : X.pts ? 'ec' : X.mode === 'multiplicative' ? '×' : '+';
+}
+// The calculation of c in X, written into el with bead(el, 'a'), 'b' and
+// 'c' for its elements: a ∗ b = c or aᵏ = c, or in X's own operation
+// a + b, a × b or a +_EC b, and for aᵏ the big operator, ∑ or ∏, with
+// its limits, before a.
+function opsAlgebra(el, X, bead){
+  var sign = opsSign(X), put = function(host, tag, text, cls){
+    var t = host.appendChild(document.createElement(tag));
+    if (cls) t.className = cls;
+    t.textContent = text;
+    return t;
+  };
+  if (!scalarMode()){
+    bead(el, 'a');
+    var op = put(el, 'span', sign === 'ec' ? '+' : sign || '∗');
+    if (sign === 'ec') put(op, 'sub', 'EC');
+    bead(el, 'b');
+  } else if (sign){
+    var prod = sign === '×', big = el.appendChild(svgEl('svg', { 'class': 'ops-bigop', width: 22, height: 28, viewBox: '1.2 .8 9.6 10.6', role: 'img', 'aria-label': prod ? '∏' : '∑' }));
+    big.appendChild(svgEl('path', { d: bigOpPath(prod) }));
+    var lim = put(el, 'span', '', 'ops-limits');
+    put(lim, 'span', signed(state.combineK));
+    var low = put(lim, 'span', '');
+    put(low, 'i', 'i');
+    low.appendChild(document.createTextNode('=1'));
+    bead(el, 'a');
+  } else {
+    bead(el, 'a');
+    put(el, 'span', signed(state.combineK), 'ops-exp');
+  }
+  put(el, 'span', '=');
+  bead(el, 'c');
+}
 function syncOpsPicks(G){
   var box = $('ops-picks'), resBox = $('ops-result');
   box.hidden = resBox.hidden = IS_PREVIEW || !ringDrawn(G);
@@ -20637,43 +20681,53 @@ function syncOpsPicks(G){
   var shared = a !== null ? pathShared() : b !== null && twoRings() && !!isoOrder() && !timesOn(G);
   var pane = !IS_ISOPANE && shared ? isoPaneGroup() : null, phi = pane ? isoImage(G) : null;
   var paired = !!pane && phi(a !== null ? a : b) !== undefined, given = [], result = [], c = OPS_PICK_R + 1;
-  var line = function(X, labelOf, to, out, picks){
+  // One line of a ring's, under its group's name where there are two.
+  var line = function(X, out){
     if (paired) out.push(Object.assign(document.createElement('p'), { textContent: X.label }));
     var row = document.createElement('div');
     row.className = 'ops-picks-row';
-    picks.forEach(function(pick){
-      if (pick[0] === 'b') row.appendChild(document.createElement('span')).className = 'ops-swap';
-      var el = row.appendChild(document.createElement('span')), x = pick[1], y = x === null ? undefined : to(x);
-      el.className = 'ops-pick';
-      el.appendChild(document.createElement('i')).textContent = pick[0];
-      el.appendChild(document.createElement('span')).textContent = '=';
-      var svg = el.appendChild(svgEl('svg', { width: 2 * c, height: 2 * c, viewBox: '0 0 ' + 2 * c + ' ' + 2 * c }));
-      if (y === undefined){
-        // Only a and b take a bead dropped on them.
-        if (pick[0] !== 'c') el.setAttribute('data-place', pick[0]);
-        svg.setAttribute('aria-hidden', 'true');
-        svg.appendChild(svgEl('circle', { 'class': 'ops-pick-none', cx: c, cy: c, r: OPS_PICK_R - 1 }));
-        return;
-      }
-      svg.setAttribute('role', 'img');
-      svg.setAttribute('aria-label', elText(X, y));
-      drawOpsBead(svg, x, labelOf(y, [c, c]));
-    });
     out.push(row);
+    return row;
   };
+  var pick = function(row){
+    var el = row.appendChild(document.createElement('span'));
+    el.className = 'ops-pick';
+    return el;
+  };
+  // x's bead, or the empty place there is without one.
+  var bead = function(el, X, labelOf, to, x){
+    var y = x === null ? undefined : to(x);
+    var svg = el.appendChild(svgEl('svg', { width: 2 * c, height: 2 * c, viewBox: '0 0 ' + 2 * c + ' ' + 2 * c }));
+    if (y === undefined){
+      svg.setAttribute('aria-hidden', 'true');
+      svg.appendChild(svgEl('circle', { 'class': 'ops-pick-none', cx: c, cy: c, r: OPS_PICK_R - 1 }));
+      return false;
+    }
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', elText(X, y));
+    drawOpsBead(svg, x, labelOf(y, [c, c]));
+    return true;
+  };
+  var both = function(X, to){
+    var labelOf = beadLabels(X, OPS_PICK_R), row = line(X, given);
+    (scalarMode() ? [['a', a]] : [['a', a], ['b', b]]).forEach(function(p){
+      if (p[0] === 'b') row.appendChild(document.createElement('span')).className = 'ops-swap';
+      var el = pick(row);
+      el.appendChild(document.createElement('i')).textContent = p[0];
+      el.appendChild(document.createElement('span')).textContent = '=';
+      // Only a and b here take a bead dropped on them.
+      if (!bead(el, X, labelOf, to, p[1])) el.setAttribute('data-place', p[0]);
+    });
+    opsAlgebra(pick(line(X, result)), X, function(el, which){ bead(el, X, labelOf, to, { a: a, b: b, c: res }[which]); });
+  };
+  both(G, function(x){ return x; });
+  if (paired) asPane(function(){ both(pane, phi); });
   var focused = opsSwapEls.indexOf(document.activeElement);
   opsSwapEls.forEach(function(btn){
     btn.disabled = a === null && b === null;
     btn.title = translate('cyclicGroups.opsSwap');
     btn.setAttribute('aria-label', btn.title);
   });
-  var both = function(X, to){
-    var labelOf = beadLabels(X, OPS_PICK_R);
-    line(X, labelOf, to, given, scalarMode() ? [['a', a]] : [['a', a], ['b', b]]);
-    line(X, labelOf, to, result, [['c', res]]);
-  };
-  both(G, function(x){ return x; });
-  if (paired) asPane(function(){ both(pane, phi); });
   // Drawn anew only when something in it changed: the ring's own redraws
   // would take the buttons from under a click on them.
   var drew = given.concat(result).map(function(el){ return el.outerHTML; }).join('');
@@ -26931,6 +26985,8 @@ document.addEventListener('keydown', function(e){
 var combineKEl = $('combine-k');
 var combineModeEl = $('combine-mode');
 var combineModeBtns = { element: $('combine-mode-element'), scalar: $('combine-mode-scalar'), times: $('combine-mode-times'), power: $('combine-mode-power') };
+// The big operator ∏ or ∑ as a path, in a 12-high box.
+function bigOpPath(prod){ return prod ? 'M2 1.8H10M3.6 1.8V10.4M8.4 1.8V10.4M2.4 10.4H4.8M7.2 10.4H9.6' : 'M9.6 2.6V1.8H2.4L6.4 6 2.4 10.2H9.6V9.4'; }
 // The ∑ and ∏ buttons (hybrid mode's, and the one k-fold button's in the
 // group's own operation): the whole operation, a taken k times: the
 // big operator, drawn, its limits k and i=1 at its upper and lower right, as
@@ -26939,7 +26995,7 @@ function sumPowIcon(prod){
   var icon = svgEl('svg', { 'class': 'combine-op-icon', 'data-op': prod ? 'prod' : 'sum', viewBox: '-16.5 0 44 12', 'aria-hidden': 'true', focusable: 'false' });
   icon.appendChild(svgEl('text', { 'class': 'is-term', x: -16, y: 8.9 })).textContent = 'c';
   icon.appendChild(svgEl('text', { 'class': 'is-term', x: -8.8, y: 8.9 })).textContent = '=';
-  icon.appendChild(svgEl('path', { d: prod ? 'M2 1.8H10M3.6 1.8V10.4M8.4 1.8V10.4M2.4 10.4H4.8M7.2 10.4H9.6' : 'M9.6 2.6V1.8H2.4L6.4 6 2.4 10.2H9.6V9.4' }));
+  icon.appendChild(svgEl('path', { d: bigOpPath(prod) }));
   icon.appendChild(svgEl('text', { x: 11.2, y: 3.8 })).textContent = 'k';
   var low = icon.appendChild(svgEl('text', { x: 11.2, y: 12.4 }));
   low.appendChild(svgEl('tspan', {})).textContent = 'i';
