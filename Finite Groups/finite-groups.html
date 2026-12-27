@@ -2253,6 +2253,7 @@
   /* A k that combines like a smaller one: ≡ its reduction, beside the field. */
   .combine-k-mod{ display:inline-grid; justify-items:start; padding:3px 6px; border:0; border-radius:var(--radius-ctl); background:none; font-family:var(--font-math); font-size:1rem; color:var(--text); white-space:nowrap; cursor:pointer; }
   .combine-k-mod > span{ grid-area:1 / 1; direction:ltr; }
+  .combine-k-mod sub{ font-size:.7em; line-height:0; vertical-align:-.25em; }
   .combine-k-mod-size, .combine-k-mod.is-idle{ visibility:hidden; }
   .combine-k-mod:hover{ background:color-mix(in srgb, var(--accent) 14%, transparent); }
   .combine-k-mod:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; }
@@ -27795,16 +27796,19 @@ function kReduction(G){
   var P = kGroup(G), tail = P.tail[combo.a], per = P.orders[combo.a] - tail;
   return k >= tail + per ? { k: k, tail: tail, per: per, to: tail + (k - tail) % per } : null;
 }
-// It shows beside the field: ≡ k mod |⟨a⟩|, or under ∏ worked out,
-// ≡ tail + ((k − tail) % per) ≡ tail + the remainder ≡ the smaller k;
-// with the formula slider at No-derivation, the smaller k alone there too.
+// It shows beside the field, in as many terms as the formula slider asks
+// for: Complete all three, ≡ tail + ((k − tail) % per) ≡ tail + the
+// remainder ≡ the smaller k, Compact without the middle one, No-derivation
+// the smaller k alone. Without a tail the remainder is the smaller k already,
+// so Complete names the lap's length first: ≡ k % |⟨a⟩| ≡ k % per ≡ it, under
+// ∏ with a small × after ⟨a⟩, which without it is the subgroup under +.
 function syncCombineKMod(G){
   var el = $('combine-k-mod'), k = state.combineK, n = G ? G.order : 0;
   // Its room is kept while scalar mode is on, as wide as the widest
   // reduction ≡ |G| − 1, so the field beside it never shifts.
   el.hidden = !scalarMode() || !n;
   if (el.hidden) return;
-  var red = kReduction(G), on = !!red, power = powerOn(G), worked = power && !state.subBare;
+  var red = kReduction(G), on = !!red, power = powerOn(G), level = formulaLevel();
   el.classList.toggle('is-idle', !on);
   el.disabled = !on;
   // Its two spans written into, not made again: under the window's :has()
@@ -27819,13 +27823,26 @@ function syncCombineKMod(G){
     el.append(shown, size);
   }
   var text = '';
-  if (on && worked && red.tail) text = '≡ ' + red.tail + ' + (' + (k - red.tail) + ' % ' + red.per + ') ≡ ' + red.tail + ' + ' + (red.to - red.tail) + ' ≡ ' + red.to;
-  else if (on) text = '≡ ' + (worked ? k + ' % ' + red.per + ' ≡ ' : '') + red.to;
+  if (on){
+    var terms = [red.to];
+    if (level > 0) terms.unshift(red.tail ? red.tail + ' + (' + (k - red.tail) + ' % ' + red.per + ')' : k + ' % ' + red.per);
+    if (level > 1 && red.tail) terms.splice(1, 0, red.tail + ' + ' + (red.to - red.tail));
+    else if (level > 1) terms.unshift(k + ' % |' + (comboLive(G) ? '⟨' + elText(G, combo.a) + '⟩' + (power ? '×' : '') : '𝐺') + '|');
+    text = '≡ ' + terms.join(' ≡ ');
+  }
   // It may break before a ≡ only.
   text = text.replace(/ (?!≡)/g, '\u00a0');
   var changed = shown.textContent !== text;
-  setTextData(shown, text);
-  setTextData(size, worked ? text : '≡\u00a0' + (n - 1));
+  var put = function(span, t){
+    var at = t.indexOf('⟩×|') + 1;
+    if (!at){ setTextData(span, t); return; }
+    if (span.textContent === t && span.children.length) return;
+    var sub = document.createElement('sub');
+    sub.textContent = '×';
+    span.replaceChildren(t.slice(0, at), sub, t.slice(at + 1));
+  };
+  put(shown, text);
+  put(size, level > 0 ? text : '≡\u00a0' + (n - 1));
   // The window makes room for it on the one line.
   if (changed) fitOpsPath();
   if (!on){ el.removeAttribute('title'); el.removeAttribute('aria-label'); return; }
