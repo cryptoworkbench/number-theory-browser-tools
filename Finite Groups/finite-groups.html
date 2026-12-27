@@ -27796,14 +27796,15 @@ function kReduction(G){
   return k >= tail + per ? { k: k, tail: tail, per: per, to: tail + (k - tail) % per } : null;
 }
 // It shows beside the field: ≡ k mod |⟨a⟩|, or under ∏ worked out,
-// ≡ tail + ((k − tail) % per) ≡ tail + the remainder ≡ the smaller k.
+// ≡ tail + ((k − tail) % per) ≡ tail + the remainder ≡ the smaller k;
+// with the formula slider at No-derivation, the smaller k alone there too.
 function syncCombineKMod(G){
   var el = $('combine-k-mod'), k = state.combineK, n = G ? G.order : 0;
   // Its room is kept while scalar mode is on, as wide as the widest
   // reduction ≡ |G| − 1, so the field beside it never shifts.
   el.hidden = !scalarMode() || !n;
   if (el.hidden) return;
-  var red = kReduction(G), on = !!red, power = powerOn(G);
+  var red = kReduction(G), on = !!red, power = powerOn(G), worked = power && !state.subBare;
   el.classList.toggle('is-idle', !on);
   el.disabled = !on;
   // Its two spans written into, not made again: under the window's :has()
@@ -27818,13 +27819,13 @@ function syncCombineKMod(G){
     el.append(shown, size);
   }
   var text = '';
-  if (on && power && red.tail) text = '≡ ' + red.tail + ' + (' + (k - red.tail) + ' % ' + red.per + ') ≡ ' + red.tail + ' + ' + (red.to - red.tail) + ' ≡ ' + red.to;
-  else if (on) text = '≡ ' + (power ? k + ' % ' + red.per + ' ≡ ' : '') + red.to;
+  if (on && worked && red.tail) text = '≡ ' + red.tail + ' + (' + (k - red.tail) + ' % ' + red.per + ') ≡ ' + red.tail + ' + ' + (red.to - red.tail) + ' ≡ ' + red.to;
+  else if (on) text = '≡ ' + (worked ? k + ' % ' + red.per + ' ≡ ' : '') + red.to;
   // It may break before a ≡ only.
   text = text.replace(/ (?!≡)/g, '\u00a0');
   var changed = shown.textContent !== text;
   setTextData(shown, text);
-  setTextData(size, power ? text : '≡\u00a0' + (n - 1));
+  setTextData(size, worked ? text : '≡\u00a0' + (n - 1));
   // The window makes room for it on the one line.
   if (changed) fitOpsPath();
   if (!on){ el.removeAttribute('title'); el.removeAttribute('aria-label'); return; }
