@@ -376,7 +376,7 @@
    (the time cylinder menu's switch keeping every bead on every layer in
    polygon mode, off showing only the polygons' corners), and dhCylMax and
    dhCylUnmax (the time cylinder head's maximize button, covering the Ring
-   window's rows and bottom bar too, and putting it back), and genExpMax
+   window's bottom bar too, never its rows, and putting it back), and genExpMax
    and genExpUnmax (the element expression table's maximize button,
    filling the Ring window under its rows and above its bottom bar, and
    putting it back), and dhReplay
@@ -1802,7 +1802,7 @@
       dhCylKeepBeads: 'Keep all beads on every layer',
       dhReplay: 'Replay',
       dhCylRawTip: 'Show ‘raw’ results before reduction',
-      dhCylMax: 'Maximize over the whole Ring window, its rows and bottom bar included',
+      dhCylMax: 'Maximize under the top rows, over the bottom bar too',
       dhCylUnmax: 'Back to the size it had before',
       dhCylWheel: 'Congruence wheel floor',
       dhCylWheelNo: 'Only for the integers modulo n, not a curve’s points',
