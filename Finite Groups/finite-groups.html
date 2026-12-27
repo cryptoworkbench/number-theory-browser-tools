@@ -1414,7 +1414,7 @@
   .roots-table .roots-none{ color:var(--text-dim); font-size:.82rem; }
   .flog-note{ margin:0; max-width:300px; font-size:.8rem; line-height:1.35; color:var(--text-dim); text-align:center; align-self:center; }
   /* The side of the circle it stands on: the a ∗ b / aᵏ choice's control
-     (.combine-seg), larger, each half the ring's polygon with log( ) at the
+     (.combine-seg), larger, each half the ring's polygon with log( ), its base in it, at the
      corner it stands at on that side (see sideIcon); in the Nth degree
      root's window with the radical there. */
   .fset-gen > .flog-side{ margin-top:8px; align-self:center; direction:ltr; }
@@ -21886,7 +21886,7 @@ function syncFlogWin(G){
     ctl.appendChild(boxedBaseRow(flogBaseRow(G, base)));
     ctl.appendChild(flogFollowButton(G, 'expr'));
     ctl.appendChild(flogFollowButton(G, 'arrange'));
-    ctl.appendChild(sideSeg(G, flogSide, ['cyclicGroups.flogSideLeftTip', 'cyclicGroups.flogSideRightTip'], flogSideSign, setFlogSide));
+    ctl.appendChild(sideSeg(G, flogSide, ['cyclicGroups.flogSideLeftTip', 'cyclicGroups.flogSideRightTip'], flogSideSign(G, base), setFlogSide));
   }
   flogBodyEl.replaceChildren(ctl);
   var back = heldAt && flogBodyEl.querySelector(heldAt);
@@ -21920,7 +21920,8 @@ function sideSeg(G, now, tips, sign, set){
   return seg;
 }
 // A half's icon: the polygon the ring's m beads are the corners of, the sign
-// round the corner at the label's place on that side.
+// round the corner at the label's place on that side. A sign that says how far
+// left it reaches has the view moved along when that is past the edge.
 function sideIcon(m, side, sign){
   var R = 33;
   var svg = svgEl('svg', { viewBox: '-70 -40 140 80', 'aria-hidden': 'true', focusable: 'false' });
@@ -21930,16 +21931,30 @@ function sideIcon(m, side, sign){
     d += (i ? 'L' : 'M') + num(p[0]) + ' ' + num(p[1]);
   }
   svg.appendChild(svgEl('path', { d: d + 'Z' }));
-  sign(svg, polar(0, 0, R, flogPlaceAngle(m, side)));
+  var left = sign(svg, polar(0, 0, R, flogPlaceAngle(m, side)));
+  if (left < -70) svg.setAttribute('viewBox', num(left) + ' -40 140 80');
   return svg;
 }
-function flogSideSign(svg, pt){
-  var gap = 8;
-  [['log(', -gap, 'end'], [')', gap, 'start']].forEach(function(t){
-    var text = svgEl('text', { x: num(pt[0] + t[1]), y: num(pt[1]), 'text-anchor': t[2] });
-    text.textContent = t[0];
-    svg.appendChild(text);
+// The logarithm's sign in small, its base in it: log_b( and ). Its reach is
+// the group's longest base's, so the icon stays put from base to base.
+function flogSideSign(G, base){
+  var fs = 16, sub = fs * 0.6, gap = 8, wide = 0;
+  G.generators.forEach(function(g){
+    var w = 0;
+    Array.from(mapAt(G, g)).forEach(function(c){ w += /\d/.test(c) ? 0.52 : 0.34; });
+    wide = Math.max(wide, w * sub);
   });
+  return function(svg, pt){
+    var open = svgEl('text', { x: num(pt[0] - gap), y: num(pt[1]), 'text-anchor': 'end' });
+    var low = svgEl('tspan', { 'font-size': num(sub), dy: num(fs * 0.3) }), brace = svgEl('tspan', { dy: num(-fs * 0.3) });
+    low.textContent = mapAt(G, base);
+    brace.textContent = '(';
+    open.append('log', low, brace);
+    var close = svgEl('text', { x: num(pt[0] + gap), y: num(pt[1]), 'text-anchor': 'start' });
+    close.textContent = ')';
+    svg.append(open, close);
+    return pt[0] - gap - fs * 1.7 - wide - 3;
+  };
 }
 function setFlogSide(side){
   if (!drawn) return;
