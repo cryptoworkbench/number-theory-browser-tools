@@ -20639,15 +20639,13 @@ var opsPicksDrew = null, opsSwapEls = [0, 1].map(function(){
 function swapPicks(){
   if (!drawn) return;
   var G = drawn.G, now = opsNow(G), a = now.a, b = scalarMode() ? keptB(G) : now.b;
-  if (a === null && b === null) return;
+  if (b === null && (a === null || scalarMode())) return;
   finishSpin();
-  // With a taken k times, the b out of use becomes a, and a the b kept.
+  // With a taken k times, the b out of use becomes a, and a the b kept;
+  // without that b there is nothing to swap.
   if (scalarMode()){
     opsKept = a === null ? null : { b: a, key: comboKey(G) };
-    if (b !== null){ combineTap(b); return; }
-    combo = { a: null, b: null, k: null, key: null };
-    slowStop();
-    comboPicked();
+    combineTap(b);
     return;
   }
   combo = { a: b, b: a, k: null, key: comboKey(G) };
@@ -20893,7 +20891,7 @@ function syncOpsPicks(G){
   if (paired) asPane(function(){ both(pane, phi, true); });
   var kept = opsSwapEls.concat(opsOpenEls), focused = kept.indexOf(document.activeElement);
   opsSwapEls.forEach(function(btn){
-    btn.disabled = a === null && (scalarMode() ? keptB(G) : b) === null;
+    btn.disabled = scalarMode() ? keptB(G) === null : a === null && b === null;
     btn.title = translate('cyclicGroups.opsSwap');
     btn.setAttribute('aria-label', btn.title);
   });
