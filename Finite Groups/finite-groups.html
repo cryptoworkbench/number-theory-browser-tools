@@ -1990,6 +1990,14 @@
   .combine-mode.is-hybrid .combine-seg > button, .combine-seg > button:not([hidden]):has(> .combine-op-icon){ display:grid; place-items:center; }
   .combine-mode.is-hybrid .combine-seg > button:nth-child(odd){ border-inline-start:0; }
   .combine-mode.is-hybrid .combine-seg > button:nth-child(n+3){ border-top:1px solid var(--panel-border); }
+  /* k and its buttons level with the row whose operation takes it, ∑'s or,
+     under it, ∏'s: centred beside the grid with a row's height of margin on
+     the other row's side. Wrapped under the grid (is-k-under, syncKRow)
+     they have no row to be level with. */
+  .combine-mode.is-hybrid{ --k-row:29px; }
+  .ops-win .combine-mode.is-hybrid{ --k-row:36px; }
+  .combine-mode.is-hybrid:not(.is-k-under) > :is(.combine-k-spin, .combine-top, .combine-k-mod, .combine-stop){ margin-bottom:var(--k-row); }
+  .combine-mode.is-hybrid.is-power:not(.is-k-under) > :is(.combine-k-spin, .combine-top, .combine-k-mod, .combine-stop){ margin-top:var(--k-row); margin-bottom:0; }
   /* The window for that choice (see syncOpsWin): k and its own buttons to the
      right of the choice, the stop button last. A phone keeps it in the row. */
   :root.is-mobile .ops-win{ display:none !important; }
@@ -26955,6 +26963,14 @@ function combineOwnOp(){
   }
   return state.mode === 'multiplicative' ? 'multiplicative' : 'additive';
 }
+// Whether k has wrapped under the hybrid grid, in a row or window too narrow
+// for both: its margin beside the grid (see the CSS) does not change that.
+function syncKRow(){
+  var box = $('combine-mode'), spin = $('combine-k').parentNode;
+  if (!box.classList.contains('is-hybrid') || !spin.offsetParent) return;
+  box.classList.toggle('is-k-under', boxOf(spin).top >= boxOf(box.querySelector('.combine-seg')).bottom);
+}
+if (window.ResizeObserver) new ResizeObserver(syncKRow).observe(combineModeEl);
 // Called from syncControls, which may run before the lines above have.
 function syncCombineMode(){
   var scalar = scalarMode(), el = $('combine-mode-element'), sc = $('combine-mode-scalar'), tm = $('combine-mode-times'), pw = $('combine-mode-power'), k = $('combine-k');
@@ -26981,6 +26997,7 @@ function syncCombineMode(){
   setTextData(tm, 'c = a × b');
   tm.hidden = pw.hidden = !hybrid;
   box.classList.toggle('is-hybrid', hybrid);
+  box.classList.toggle('is-power', power);
   // Their tips name a, b and k in italics, as the buttons write them, and
   // hybrid mode's ∑'s and ∏'s the group a is scaled within, of the modulus
   // on show. Outside hybrid mode the other languages keep their own shorter
@@ -27003,6 +27020,7 @@ function syncCombineMode(){
   pw.setAttribute('aria-pressed', String(power));
   k.parentNode.hidden = !scalar;
   $('combine-top').hidden = !scalar;
+  syncKRow();
   // A focused field keeps what is being typed while it reads this k; a k
   // stepped elsewhere (the wheel, the spin buttons) still shows in it.
   // With slow arrows a typed k waits for Enter, so the field keeps it.
