@@ -1605,6 +1605,10 @@
      everything in its room, the controls between locked rings and the bottom
      bar included; the rows too, but for one kept under them (underRows). */
   .fs-win-body.is-ring > .curve-plot.is-max{ z-index:8; }
+  /* While one is, the other floating windows share its layer, so the last
+     pressed or opened lies in front (raiseWin), over the maximized one too;
+     the outline of a tile comes right under the window dragged. */
+  .fs-win-body.is-ring:has(> .curve-plot:is(.is-max, .is-maxed):not([hidden])) > :is(.curve-plot:not(.is-docked, .is-docked-foot), .win-tile-ghost){ z-index:8; }
   /* Filled or maximized edge to edge by its buttons, as the time cylinder's,
      its corners square; smashed into an edge or a corner it keeps them round. */
   .fs-win-body.is-ring > .curve-plot.is-win-filled{ border-radius:0; }
@@ -18674,6 +18678,24 @@ function raiseWin(w){
   after.sort(function(a, b){ return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1; });
   after.forEach(function(o){ parent.insertBefore(o, w); });
 }
+// Opened, back from the bar or out of the strip while another is maximized, a
+// window comes up in front of it, not behind it where nothing could reach it.
+if (window.MutationObserver){
+  var winShowWatch = new MutationObserver(function(records){
+    var seen = [];
+    records.forEach(function(rec){
+      var w = rec.target;
+      if (seen.indexOf(w) !== -1) return;
+      if (rec.attributeName === 'hidden' ? rec.oldValue === null : (rec.oldValue || '').split(/\s+/).indexOf('is-docked') === -1) return;
+      if (w.hidden || w.classList.contains('is-docked') || ringWins().indexOf(w) === -1) return;
+      if (!ringWins().some(function(o){ return o !== w && !o.hidden && o.parentNode === w.parentNode && (o.classList.contains('is-max') || o.classList.contains('is-maxed')); })) return;
+      seen.push(w);
+      raiseWin(w);
+    });
+  });
+  // From the page: some of ringWins' are not set yet as this runs.
+  Array.from(document.querySelectorAll('section.curve-plot')).concat(subgroupsPanelEl).forEach(function(w){ winShowWatch.observe(w, { attributes: true, attributeOldValue: true, attributeFilter: ['hidden', 'class'] }); });
+}
 // Dragged, a window's place against the ring is checked as it goes.
 var winDragFrame = 0;
 document.addEventListener('pointermove', function(){
@@ -25803,7 +25825,7 @@ function plotWindow(el, gripEl, acrossLocked, fitW, free){
       tileGhost.className = 'win-tile-ghost';
       tileGhost.setAttribute('aria-hidden', 'true');
     }
-    if (tileGhost.parentNode !== body) body.insertBefore(tileGhost, el);
+    if (tileGhost.parentNode !== body || (tileGhost.nextElementSibling !== el && !tileGhost.classList.contains('is-on'))) body.insertBefore(tileGhost, el);
     var t = WIN_TILES[kind], room = tileRoom(body, t), left = roomLeft(body), w = roomRight(body) - left, h = room.bottom - room.top;
     var op = tileGhost.offsetParent || body, ob = boxOf(op), st = tileGhost.style;
     st.left = num(left + t[0] * w - ob.left - op.clientLeft) + 'px';
