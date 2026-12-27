@@ -39,7 +39,8 @@
    does, why it is a full-screen application, and its two buttons), introItem
    and introKeys (the right-click menu's entry bringing it back, and its
    shortcut), introAgain (the only ring's × doing the same), introContinue and
-   introContinueFull (the intro's two buttons once that × opened it), clockFull and
+   introContinueFull (the intro's two buttons once that × opened it), cayleyMoreCols
+   (the count of the columns past a side edge of the Cayley table), clockFull and
    clockFullExit (the corner clock's tooltip, a click on it going into full
    screen or back out of it), opsSwap (the button between a and b in the
    Element operations window), opsPickOpen and opsPickHead (the button there
@@ -1331,6 +1332,7 @@
       introContinueFull: 'Continue in fullscreen',
       introItem: 'Intro-screen / about',
       introKeys: 'Ctrl + i',
+      cayleyMoreCols: { one: '+{count} more column', other: '+{count} more columns' },
       introAgain: 'Open intro-screen again',
       nightOnly: 'Finite Groups is only shown in the night theme',
       introQrLabel: 'QR code for the address of this page',
