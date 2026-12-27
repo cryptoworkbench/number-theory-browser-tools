@@ -21836,6 +21836,13 @@ function openFlog(){
 // The logarithm and the Nth degree root can both be on, each on a side of
 // the circle of its own: one moved to the other's side sends that one across.
 function otherSide(side){ return side === 'left' ? 'right' : 'left'; }
+// Whether both show on G's ring (see placeFlog).
+function bothLabels(G){ return flogOn && frootOn && flogAvail(G) && G.generators.length > 0 && G.order > 1; }
+// Both windows, whose side icons show both labels.
+function syncLabelWins(G){
+  syncFlogWin(G);
+  syncFrootWin(G);
+}
 function closeFlog(){
   flogOn = flogOpen = false;
   flogLab.at = null;
@@ -21870,7 +21877,7 @@ function syncFlogWin(G){
   if (flogFollow === 'arrange' && flogArrangeBase(G) === null) flogFollow = null;
   if (flogEl.hidden){ flogBuilt = null; return; }
   var base = G.generators.length ? flogBaseOf(G) : null;
-  var built = [G.key, G.generators.join(','), base, flogFollow, flogArrangeBase(G) !== null, flogWheelOn, flogSide, getLang()].join('|');
+  var both = bothLabels(G), built = [G.key, G.generators.join(','), base, flogFollow, flogArrangeBase(G) !== null, flogWheelOn, flogSide, both && frootDeg, getLang()].join('|');
   if (built === flogBuilt) return;
   flogBuilt = built;
   // Focus inside comes back to the same control.
@@ -21886,7 +21893,7 @@ function syncFlogWin(G){
     ctl.appendChild(boxedBaseRow(flogBaseRow(G, base)));
     ctl.appendChild(flogFollowButton(G, 'expr'));
     ctl.appendChild(flogFollowButton(G, 'arrange'));
-    ctl.appendChild(sideSeg(G, flogSide, ['cyclicGroups.flogSideLeftTip', 'cyclicGroups.flogSideRightTip'], flogSideSign(G, base), setFlogSide));
+    ctl.appendChild(sideSeg(G, flogSide, ['cyclicGroups.flogSideLeftTip', 'cyclicGroups.flogSideRightTip'], flogSideSign(G, base, both), both ? frootSideSign : null, setFlogSide));
   }
   flogBodyEl.replaceChildren(ctl);
   var back = heldAt && flogBodyEl.querySelector(heldAt);
@@ -21899,9 +21906,9 @@ function syncFlogWin(G){
 // The side of the circle a label stands on, the logarithm's or the Nth
 // degree root's: a two-sided control, as the Element operations window's
 // a ∗ b / aᵏ. now is the side it is on, tips the left and the right half's,
-// sign draws the label's sign round a point in an icon, set takes the side
-// clicked.
-function sideSeg(G, now, tips, sign, set){
+// sign draws the label's sign round a point in an icon, other the other
+// label's while that shows too, else null, set takes the side clicked.
+function sideSeg(G, now, tips, sign, other, set){
   var seg = document.createElement('div');
   seg.className = 'combine-seg flog-side';
   seg.setAttribute('role', 'group');
@@ -21913,16 +21920,17 @@ function sideSeg(G, now, tips, sign, set){
     var tip = translate(tips[i]);
     btn.title = tip;
     btn.setAttribute('aria-label', tip);
-    btn.appendChild(sideIcon(G.order, side, sign));
+    btn.appendChild(sideIcon(G.order, side, sign, other));
     btn.addEventListener('click', function(){ if (side !== now) set(side); });
     seg.appendChild(btn);
   });
   return seg;
 }
 // A half's icon: the polygon the ring's m beads are the corners of, the sign
-// round the corner at the label's place on that side. A sign that says how far
-// left it reaches has the view moved along when that is past the edge.
-function sideIcon(m, side, sign){
+// round the corner at the label's place on that side, the other label's round
+// the one across, where it then is. A sign that says how far left it reaches
+// has the view moved along when that is past the edge.
+function sideIcon(m, side, sign, other){
   var R = 33;
   var svg = svgEl('svg', { viewBox: '-70 -40 140 80', 'aria-hidden': 'true', focusable: 'false' });
   var d = '';
@@ -21931,19 +21939,26 @@ function sideIcon(m, side, sign){
     d += (i ? 'L' : 'M') + num(p[0]) + ' ' + num(p[1]);
   }
   svg.appendChild(svgEl('path', { d: d + 'Z' }));
-  var left = sign(svg, polar(0, 0, R, flogPlaceAngle(m, side)));
-  if (left < -70) svg.setAttribute('viewBox', num(left) + ' -40 140 80');
+  [[other, otherSide(side)], [sign, side]].forEach(function(l){
+    var left = l[0] && l[0](svg, polar(0, 0, R, flogPlaceAngle(m, l[1])));
+    if (left < -70) svg.setAttribute('viewBox', num(left) + ' -40 140 80');
+  });
   return svg;
 }
 // The logarithm's sign in small, its base in it: log_b( and ). Its reach is
-// the group's longest base's, so the icon stays put from base to base.
-function flogSideSign(G, base){
-  var fs = 16, sub = fs * 0.6, gap = 8, wide = 0;
+// the group's longest base's, so the icon stays put from base to base; both:
+// the root's sign is in the icon as well, and a long base (a curve's point)
+// has it smaller, to stay clear of that one.
+function flogSideSign(G, base, both){
+  var gap = 8, wide = 0;
   G.generators.forEach(function(g){
     var w = 0;
     Array.from(mapAt(G, g)).forEach(function(c){ w += /\d/.test(c) ? 0.52 : 0.34; });
-    wide = Math.max(wide, w * sub);
+    wide = Math.max(wide, w);
   });
+  // How far it reaches, in its own size.
+  wide = 1.7 + wide * 0.6;
+  var fs = both ? Math.min(16, 46 / wide) : 16, sub = fs * 0.6;
   return function(svg, pt){
     var open = svgEl('text', { x: num(pt[0] - gap), y: num(pt[1]), 'text-anchor': 'end' });
     var low = svgEl('tspan', { 'font-size': num(sub), dy: num(fs * 0.3) }), brace = svgEl('tspan', { dy: num(-fs * 0.3) });
@@ -21953,7 +21968,7 @@ function flogSideSign(G, base){
     var close = svgEl('text', { x: num(pt[0] + gap), y: num(pt[1]), 'text-anchor': 'start' });
     close.textContent = ')';
     svg.append(open, close);
-    return pt[0] - gap - fs * 1.7 - wide - 3;
+    return pt[0] - gap - fs * wide - 3;
   };
 }
 function setFlogSide(side){
@@ -21964,9 +21979,8 @@ function setFlogSide(side){
   if (frootOn && frootSide === side){
     frootSide = otherSide(side);
     frootLab.at = null;
-    syncFrootWin(drawn.G);
   }
-  syncFlogWin(drawn.G);
+  syncLabelWins(drawn.G);
   placeFlog();
   mirrorToUrl(drawn.G);
 }
@@ -22004,7 +22018,7 @@ function setFlogBase(g){
   if (!drawn) return;
   flogFollow = null;
   flogBase = g;
-  syncFlogWin(drawn.G);
+  syncLabelWins(drawn.G);
   placeFlog();
   mirrorToUrl(drawn.G);
 }
@@ -22063,7 +22077,7 @@ function flogFollowButton(G, what){
     flogBase = flogBaseOf(G);
     flogFollow = flogFollow === what ? null : what;
     if (!drawn) return;
-    syncFlogWin(drawn.G);
+    syncLabelWins(drawn.G);
     placeFlog();
     mirrorToUrl(drawn.G);
   });
@@ -22122,11 +22136,12 @@ function syncFrootWin(G){
   }
   if (frootEl.hidden) return;
   if (document.activeElement !== frootDegEl) frootDegEl.value = String(frootDeg);
-  var sideFor = [getLang(), G.order, frootSide, frootDeg].join('|');
+  var both = bothLabels(G), base = both ? flogBaseOf(G) : null;
+  var sideFor = [getLang(), G.key, G.order, frootSide, frootDeg, both, base].join('|');
   if (sideFor !== frootSideBuilt){
     frootSideBuilt = sideFor;
     var was = frootEl.querySelector('.flog-side'), held = !!was && was.contains(document.activeElement);
-    var seg = sideSeg(G, frootSide, ['cyclicGroups.frootSideLeftTip', 'cyclicGroups.frootSideRightTip'], frootSideSign, setFrootSide);
+    var seg = sideSeg(G, frootSide, ['cyclicGroups.frootSideLeftTip', 'cyclicGroups.frootSideRightTip'], frootSideSign, both ? flogSideSign(G, base, true) : null, setFrootSide);
     if (was) was.replaceWith(seg);
     else frootDegEl.closest('.fset-gen').appendChild(seg);
     if (held) seg.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
@@ -22145,7 +22160,7 @@ function syncFrootWin(G){
 }
 function frootChanged(){
   if (!drawn) return;
-  syncFrootWin(drawn.G);
+  syncLabelWins(drawn.G);
   placeFlog();
   mirrorToUrl(drawn.G);
 }
@@ -22160,7 +22175,6 @@ function setFrootSide(side){
   if (flogOn && flogSide === side){
     flogSide = otherSide(side);
     flogLab.at = null;
-    if (drawn) syncFlogWin(drawn.G);
   }
   frootChanged();
 }
