@@ -1427,9 +1427,6 @@
   .flog-side path.is-halo{ stroke:var(--half); stroke-width:4.5; opacity:1; }
   .flog-side text{ fill:currentColor; font-family:var(--font-math); font-style:normal; font-size:16px; dominant-baseline:central; paint-order:stroke; stroke:var(--half); stroke-width:2px; stroke-linejoin:round; }
   .flog-side .froot-index{ font-size:9.2px; dominant-baseline:auto; }
-  /* The side the other of the two stands on cannot be picked. */
-  .flog-side.combine-seg > button[aria-disabled="true"]{ --half:var(--surface); color:var(--text-dim); background:none; cursor:default; }
-  .flog-side > button[aria-disabled="true"] > svg{ opacity:.35; }
   .flog-math{ overflow:visible; pointer-events:none; }
   .flog-math-box{ position:relative; display:grid; align-items:center; width:100%; height:100%; direction:ltr; }
   .flog-math-box math{ display:inline math; white-space:nowrap; color:var(--text); font-family:var(--font-math); font-weight:400; text-shadow:0 0 .08em var(--bg-1), 0 0 .08em var(--bg-1), 0 0 .16em var(--bg-1), 0 0 .16em var(--bg-1); }
@@ -21837,7 +21834,7 @@ function openFlog(){
   mirrorToUrl(G);
 }
 // The logarithm and the Nth degree root can both be on, each on a side of
-// the circle of its own: the side one stands on is not the other's to pick.
+// the circle of its own: one moved to the other's side sends that one across.
 function otherSide(side){ return side === 'left' ? 'right' : 'left'; }
 function closeFlog(){
   flogOn = flogOpen = false;
@@ -21873,7 +21870,7 @@ function syncFlogWin(G){
   if (flogFollow === 'arrange' && flogArrangeBase(G) === null) flogFollow = null;
   if (flogEl.hidden){ flogBuilt = null; return; }
   var base = G.generators.length ? flogBaseOf(G) : null;
-  var built = [G.key, G.generators.join(','), base, flogFollow, flogArrangeBase(G) !== null, flogWheelOn, flogSide, frootOn, getLang()].join('|');
+  var built = [G.key, G.generators.join(','), base, flogFollow, flogArrangeBase(G) !== null, flogWheelOn, flogSide, getLang()].join('|');
   if (built === flogBuilt) return;
   flogBuilt = built;
   // Focus inside comes back to the same control.
@@ -21889,7 +21886,7 @@ function syncFlogWin(G){
     ctl.appendChild(boxedBaseRow(flogBaseRow(G, base)));
     ctl.appendChild(flogFollowButton(G, 'expr'));
     ctl.appendChild(flogFollowButton(G, 'arrange'));
-    ctl.appendChild(sideSeg(G, flogSide, ['cyclicGroups.flogSideLeftTip', 'cyclicGroups.flogSideRightTip'], flogSideSign, setFlogSide, frootOn ? 'cyclicGroups.flogSideTaken' : null));
+    ctl.appendChild(sideSeg(G, flogSide, ['cyclicGroups.flogSideLeftTip', 'cyclicGroups.flogSideRightTip'], flogSideSign, setFlogSide));
   }
   flogBodyEl.replaceChildren(ctl);
   var back = heldAt && flogBodyEl.querySelector(heldAt);
@@ -21903,9 +21900,8 @@ function syncFlogWin(G){
 // degree root's: a two-sided control, as the Element operations window's
 // a ∗ b / aᵏ. now is the side it is on, tips the left and the right half's,
 // sign draws the label's sign round a point in an icon, set takes the side
-// clicked. taken: the tip of the half now is not, greyed out, while the
-// other of the two stands on that side, else null.
-function sideSeg(G, now, tips, sign, set, taken){
+// clicked.
+function sideSeg(G, now, tips, sign, set){
   var seg = document.createElement('div');
   seg.className = 'combine-seg flog-side';
   seg.setAttribute('role', 'group');
@@ -21914,12 +21910,11 @@ function sideSeg(G, now, tips, sign, set, taken){
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.setAttribute('aria-pressed', side === now ? 'true' : 'false');
-    var off = !!taken && side !== now, tip = translate(off ? taken : tips[i]);
-    if (off) btn.setAttribute('aria-disabled', 'true');
+    var tip = translate(tips[i]);
     btn.title = tip;
     btn.setAttribute('aria-label', tip);
     btn.appendChild(sideIcon(G.order, side, sign));
-    btn.addEventListener('click', function(){ if (side !== now && !off) set(side); });
+    btn.addEventListener('click', function(){ if (side !== now) set(side); });
     seg.appendChild(btn);
   });
   return seg;
@@ -21951,6 +21946,11 @@ function setFlogSide(side){
   flogSide = side;
   // The angles kept are from the other side's place: start again.
   flogLab.at = null;
+  if (frootOn && frootSide === side){
+    frootSide = otherSide(side);
+    frootLab.at = null;
+    syncFrootWin(drawn.G);
+  }
   syncFlogWin(drawn.G);
   placeFlog();
   mirrorToUrl(drawn.G);
@@ -22107,11 +22107,11 @@ function syncFrootWin(G){
   }
   if (frootEl.hidden) return;
   if (document.activeElement !== frootDegEl) frootDegEl.value = String(frootDeg);
-  var sideFor = [getLang(), G.order, frootSide, frootDeg, flogOn].join('|');
+  var sideFor = [getLang(), G.order, frootSide, frootDeg].join('|');
   if (sideFor !== frootSideBuilt){
     frootSideBuilt = sideFor;
     var was = frootEl.querySelector('.flog-side'), held = !!was && was.contains(document.activeElement);
-    var seg = sideSeg(G, frootSide, ['cyclicGroups.frootSideLeftTip', 'cyclicGroups.frootSideRightTip'], frootSideSign, setFrootSide, flogOn ? 'cyclicGroups.frootSideTaken' : null);
+    var seg = sideSeg(G, frootSide, ['cyclicGroups.frootSideLeftTip', 'cyclicGroups.frootSideRightTip'], frootSideSign, setFrootSide);
     if (was) was.replaceWith(seg);
     else frootDegEl.closest('.fset-gen').appendChild(seg);
     if (held) seg.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
@@ -22142,6 +22142,11 @@ function setFrootSide(side){
   frootSide = side;
   // The angles kept are from the other side's place: start again.
   frootLab.at = null;
+  if (flogOn && flogSide === side){
+    flogSide = otherSide(side);
+    flogLab.at = null;
+    if (drawn) syncFlogWin(drawn.G);
+  }
   frootChanged();
 }
 frootDegEl.addEventListener('input', function(){
