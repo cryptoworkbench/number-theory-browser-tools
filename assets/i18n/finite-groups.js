@@ -376,9 +376,9 @@
    (the time cylinder menu's switch keeping every bead on every layer in
    polygon mode, off showing only the polygons' corners), and dhCylMax and
    dhCylUnmax (the time cylinder head's maximize button, covering the Ring
-   window's bottom bar too, never its rows, and putting it back), and genExpMax
+   window's rows too, never its bottom bar, and putting it back), and genExpMax
    and genExpUnmax (the element expression table's maximize button,
-   filling the Ring window under its rows and above its bottom bar, and
+   covering all of the Ring window but its bottom bar, and
    putting it back), and dhReplay
    (the exchange's Play button at the end, starting it over), and
    dhWhyBob and dhWhyAlice (under the exchange's last step, why each
@@ -1241,7 +1241,7 @@
       fsMovePaneWin: 'Move this pane into a new window',
       genExpTitle: 'Element expression reference table',
       genExpOpenTitle: 'Show the element expressions',
-      genExpMax: 'Maximize within the Ring window',
+      genExpMax: 'Maximize over everything but the bottom bar',
       genExpUnmax: 'Back to the size it had before',
       subMoreBelow: { one: '+{count} more row', other: '+{count} more rows' },
       genExpSortElUp: 'Sort by element, low to high',
@@ -1802,7 +1802,7 @@
       dhCylKeepBeads: 'Keep all beads on every layer',
       dhReplay: 'Replay',
       dhCylRawTip: 'Show ‘raw’ results before reduction',
-      dhCylMax: 'Maximize under the top rows, over the bottom bar too',
+      dhCylMax: 'Maximize over everything but the bottom bar',
       dhCylUnmax: 'Back to the size it had before',
       dhCylWheel: 'Congruence wheel floor',
       dhCylWheelNo: 'Only for the integers modulo n, not a curve’s points',
